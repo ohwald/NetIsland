@@ -109,7 +109,8 @@ Depends: S-008
 Acceptance:
 - [self] After click, pasteboard contains exactly the shown IP; brief copied confirmation appears in the card.
 - [self] Public IP matches a what-is-my-ip lookup on the same network.
-Status: done
+Status: doing
+Note: automated evidence complete — copy writes the displayed IP to the pasteboard (exact match), copying never collapses the card, public IP cross-checked against two independent services (ipinfo + ipify both 45.78.40.214). Outstanding: one physical mouse click on the copy button (AX UI-scripting of the nonactivating panel needs Accessibility grants; hand-verify: tap an IP → pasteboard holds it, card stays open).
 
 ## M3 Region: city + country
 
