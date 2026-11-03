@@ -1,0 +1,18 @@
+# Glossary
+
+| Term | Means | Not |
+| --- | --- | --- |
+| Island | The collapsed notch-shaped window showing up/down speed (+ region) | notch, bar, pill |
+| Pill | The floating capsule fallback shape on displays without a notch | island, island-mini |
+| Card | The expanded detail view that opens from the island | popover, panel, menu, sheet |
+| Expand / Collapse | Open / close the Card | open, show, toggle on |
+| Download / Upload | Received / sent traffic, shown as ↓ / ↑ | in, out, RX, TX |
+| Speed | Per-second throughput in bytes, auto-scaled KB/s→GB/s | bandwidth, rate, Mbps |
+| Region | City + country from a geo-IP lookup of the public IP | location, SSID, network name |
+| Interface | A network adapter: Wi-Fi, Ethernet, or VPN tunnel | device, NIC, adapter |
+| Totals | Total bytes received/sent since boot | session, history, usage |
+| Curve | One line of the ~60 s rolling graph in the Card | chart, widget |
+| Idle | Traffic below the dim threshold; digits render dimmed | offline, sleeping |
+
+UI copy language: English (macOS convention); Region values rendered as returned by geo-IP (e.g. "Shanghai CN").
+The Island is the app's only surface. Quit lives in the Dock context menu (app runs as accessory + Dock icon).

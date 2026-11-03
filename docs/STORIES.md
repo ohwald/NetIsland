@@ -1,0 +1,210 @@
+# Stories
+
+Backlog for NetIsland, from docs/BRIEF.md + docs/research/. Done 2026-11-03.
+Screens: 01-island.png (collapsed notch state), 02-expanded.png (detail card), 03-pill.png (notchless fallback), 04-icon.png.
+Seed data: none — the app has no user-created data.
+
+## M1 Core loop: live speed in the notch
+
+### S-001 Measure per-interface throughput at 1 Hz
+As the user, my island shows real up/down speed driven by sysctl `NET_RT_IFLIST2` `if_data64` deltas polled at 1 Hz.
+Screens: 01-island.png
+Depends: —
+Acceptance:
+- [unit] Given two consecutive `if_data64` snapshots, speed = (delta bytes)/elapsed; cumulative 64-bit counters never reset mid-session.
+- [self] With a large download running, island numbers move within ~1 s and match Stats' network module within a few percent.
+- [self] Probe: sandboxed build reads counters (research [U]); record 1 KiB batching / 4 GiB truncation findings for this OS build.
+Status: todo
+
+### S-002 Show the collapsed notch island with speed text
+As the user, a black notch-shaped island sits flush around the notch showing `↑x.x ↓x.x` with the auto unit once per row.
+Screens: 01-island.png
+Depends: S-001
+Acceptance:
+- [snap] Island geometry hugs the notch (185×32 / 220×38 pt targets), concave ears + rounded bottom corners, no gap over menu bar.
+- [self] Island renders on launch, centered on the notch screen, above menu bar content.
+UX:
+- Flow: app launches (Dock icon or login) -> island appears only after first successful poll (no placeholder state) -> speeds update in place each second -> click opens Card (S-006); quit via Dock context menu
+- Surface: always-visible borderless overlay window pinned top-center (the app's only surface; nothing modal)
+- States: no-traffic renders `↑0.0 ↓0.0`; poll failure keeps last values and retries — island never blanks; fullscreen and notchless handled in S-013/S-014
+- Words: none spoken on the island besides `↑x.x ↓x.x` (+ region, S-012); arrows carry direction, no color-only meaning
+- Access: VoiceOver label "Network speed. Download 18.4 megabytes per second. Upload 1.2. Shanghai CN. Click for details."; whole value ≥10 pt; layout shift from digit changes suppressed by tabular numerals (S-003)
+Status: todo
+
+### S-003 Auto-scale speed units with stable digits
+As the user, speeds read KB/s → MB/s → GB/s automatically, 1 decimal place, digits never jitter the layout.
+Screens: 01-island.png
+Depends: S-002
+Acceptance:
+- [unit] Format table: 0 → `0.0`; 999.9 KB/s; 1.0 MB/s; 18.4 MB/s; 1.2 GB/s; unit switches at 1000 boundaries.
+- [snap] Digits use tabular/monospaced numerals; row width stable across value changes.
+UX:
+- Flow: each poll -> format(bytes/sec) -> render both rows; unit boundary crossing swaps suffix only, digits keep width
+- Surface: inline text inside the Island (no interaction)
+- States: zero renders `0.0` (dimming is S-016, not here); values ≥1000 TB clamp display to `999.9 TB+`
+- Words: unit suffixes lowercase `KB/s MB/s GB/s`; single decimal; `↑`/`↓` prefix each row
+- Access: VoiceOver reads "18.4 megabytes per second" not the glyphs; Reduce Motion has no effect here (no animation in this story)
+Status: todo
+
+### S-004 Island relaunches into the same state
+As the user, quitting and reopening the app brings the island back, counters restart cleanly from current interface totals.
+Screens: 01-island.png
+Depends: S-002
+Acceptance:
+- [self] Relaunch → island reappears centered, no stale values (first poll renders within 1 s), no double window.
+Status: todo
+
+### S-005 Follow the active interface (VPN-aware)
+As the user, speed reflects the interface actually carrying traffic, including VPN tunnels.
+Screens: 01-island.png
+Depends: S-001
+Acceptance:
+- [unit] Traffic selection picks the interface with the largest delta in the window; utun/ppp/ipsec interfaces rank alongside physical ones.
+- [manual] With VPN on, island speed matches the VPN interface in Stats, not the underlying physical NIC.
+Status: todo
+
+## M2 Detail card: click to expand
+
+### S-006 Click expands the detail card
+As the user, clicking the island springs the card open (width animation), clicking again collapses it.
+Screens: 02-expanded.png
+Depends: S-002
+Acceptance:
+- [snap] Expanded card 300–360 pt wide, same black island language, rounded bottom corners.
+- [self] Expand/collapse animates width (spring ≈0.35 s); collapse stages content → shrink → orderOut; never opacity-only.
+Status: todo
+
+### S-007 Live dual-line traffic graph
+As the user, the card opens on a ~60 s rolling graph, upload and download as separate curves in system accent color variants.
+Screens: 02-expanded.png
+Depends: S-006
+Acceptance:
+- [unit] Ring buffer holds 60 one-second samples; new sample drops the oldest.
+- [snap] Two distinguishable curves with axis-free minimal styling; empty state before 60 s is a partial curve, not a blank card.
+Status: todo
+
+### S-008 Per-interface detail rows
+As the user, each active interface shows one row: type badge (Wi-Fi/Ethernet/VPN), name, IP, live speed.
+Screens: 02-expanded.png
+Depends: S-006
+Acceptance:
+- [snap] Rows ordered by activity; hidden interfaces (loopback, idle) not listed.
+- [self] Plugging/unplugging ethernet or toggling Wi-Fi adds/removes a row within one poll.
+Status: todo
+
+### S-009 Session totals
+As the user, the card shows total bytes received and sent since boot.
+Screens: 02-expanded.png
+Depends: S-006
+Acceptance:
+- [unit] Totals = boot-time `if_data64` baseline + accumulated deltas; matches sum of per-interface counters.
+- [snap] Totals formatted with auto units, aligned with the rest of the card.
+Status: todo
+
+### S-010 Public and private IPs with click-to-copy
+As the user, tapping an IP row (public/private, IPv4/IPv6) copies it to the pasteboard.
+Screens: 02-expanded.png
+Depends: S-008
+Acceptance:
+- [self] After click, pasteboard contains exactly the shown IP; brief copied confirmation appears in the card.
+- [self] Public IP matches a what-is-my-ip lookup on the same network.
+Status: todo
+
+## M3 Region: city + country
+
+### S-011 Fetch region on network change, cache per network
+As the user, the app learns my city+country from a geo-IP HTTPS service when the network changes and caches it until it changes again.
+Screens: 01-island.png, 02-expanded.png
+Depends: S-002
+Acceptance:
+- [unit] Cache keyed by network identity (gateway/route signature); same network → no refetch.
+- [self] Switching Wi-Fi networks updates region within seconds of the next poll; no location permission prompt ever appears.
+- [self] Probe: chosen HTTPS geo-IP endpoint reachable on this network (Clash Verge proxy noted); no ATS exception in Info.plist.
+Status: todo
+
+### S-012 Show region in island and card; degrade offline
+As the user, the collapsed island shows city+country next to speeds; offline, speeds stay and region hides.
+Screens: 01-island.png, 02-expanded.png
+Depends: S-011
+Acceptance:
+- [snap] Island layout holds `↑x.x ↓x.x` + region within notch width; region omitted (not truncated mid-glyph) when unknown.
+- [self] Network off → region disappears after fetch timeout; speeds keep updating at 0.0.
+Status: todo
+
+## M4 Adapt: fullscreen, notchless, hotkey
+
+### S-013 Auto-hide in fullscreen
+As the user, the island hides itself when an app goes fullscreen and returns when it leaves.
+Screens: 01-island.png
+Depends: S-002
+Acceptance:
+- [self] Fullscreen video app → island gone (no floating black bar over content); exit fullscreen → island returns within a second.
+- [self] Probe result: chosen window level (`.statusBar` vs `.mainMenuWindow`) recorded — island must NOT float over fullscreen content while hidden state is on.
+Status: todo
+
+### S-014 Floating pill on notchless displays
+As the user, on Macs or displays without a notch the island becomes a small floating pill at top-center.
+Screens: 03-pill.png
+Depends: S-002
+Acceptance:
+- [snap] Pill = same compact content, rounded capsule, small margin from top edge; no fake notch bar drawn.
+- [self] On external display session, pill shows on the menu-bar screen; mirrored non-notched screens never show a black notch overlay.
+Status: todo
+
+### S-015 Global hotkey toggles the card
+As the user, a global shortcut expands/collapses the card from any app.
+Screens: 02-expanded.png
+Depends: S-006
+Acceptance:
+- [self] Hotkey works while another app has focus; fires once per press; doesn't type into the frontmost app.
+Status: todo
+
+## M5 Polish
+
+### S-016 Idle silencing
+As the user, near-zero traffic dims the speed digits instead of flashing 0.0 constantly.
+Screens: 01-island.png
+Depends: S-003
+Acceptance:
+- [unit] Below threshold (1 KB/s) digits render dimmed; above it, full opacity.
+- [snap] Dimmed state reads clearly in dark and light menu bars.
+Status: todo
+
+### S-017 Dark and light mode contrast
+As the user, island and card stay legible across system appearances and accent colors.
+Screens: 01-island.png, 02-expanded.png
+Depends: S-002, S-007
+Acceptance:
+- [snap] Both appearances + two system accents; text contrast checked, curves distinguishable.
+Status: todo
+
+### S-018 Battery-quiet collapsed state
+As the user, the collapsed island costs almost nothing while idle.
+Screens: 01-island.png
+Depends: S-002
+Acceptance:
+- [self] 30 min collapsed idle on battery: Energy impact ≤ Low in Activity Monitor; no wakeups from animations (collapsed = no timers beyond the 1 Hz poll).
+Status: todo
+
+### S-019 App icon
+As the user, NetIsland has a recognizable island-shaped icon.
+Screens: 04-icon.png
+Depends: —
+Acceptance:
+- [snap] Icon renders at 16/32/128/256/512 pt in light and dark.
+Status: todo
+
+## Later (v2 candidates)
+- Per-process network usage ranking.
+- Wi-Fi SSID/RSSI details (CoreLocation prompt).
+- History graphs + daily/monthly totals reset.
+- Threshold / IP-change notifications.
+- Latency & connectivity checker (ICMP/HTTP).
+- Unit settings (bytes vs bits).
+- Shortcuts / CLI support.
+
+## Dropped
+- Accounts, sync, telemetry/analytics — single-user local app.
+- Paid licensing/subscription — v1 is personal use.
+- Private-API notch tricks (CGS window hijacking) — breaks App Store eligibility.
+- Fake notch overlay on non-notched displays — covers real content, category antipattern.

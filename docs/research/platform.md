@@ -1,0 +1,52 @@
+# Platform
+
+Research for NetIsland. Done 2026-11-03.
+[V] verified in a source, [K] from knowledge, [U] unverified, test first.
+
+## Findings
+
+### Throughput measurement
+- `sysctl(CTL_KERN, KERN_ROUTE, AF_UNSPEC, NET_RT_IFLIST2)` walks `if_msghdr2` records with `struct if_data64` — cumulative `ifi_ibytes`/`ifi_obytes`; throughput = delta between polls [V](https://milen.me/writings/macos-network-metrics-sysctl-net-rt-iflist2).
+- `getifaddrs()` exposes only 32-bit `struct if_data` on macOS — overflows in hours at gigabit speeds; plus `ifi_ibytes` doubling bugs on macOS 11–12 [V](same URL, https://developer.apple.com/forums/thread/712340).
+- Caveats: third-party-signed apps get counters batched in 1 KiB units (anti-fingerprinting); Ventura-era kernel bug truncated values at 4 GiB (rdar://106029568, reportedly fixed); `IFMIB_IFDATA` sysctl path avoids both [V](milen.me).
+- 1 Hz polling is standard (Stats, iStat Menus); sysctl walk of ~30 interfaces is sub-millisecond [K]. Timer must use `.common` run-loop mode or it stalls while menus are open / App Nap suspends [V](https://nosleeplab.com/notes/menu-bar-app-timer-stops-updating).
+
+### Notch window positioning
+- `NSScreen.safeAreaInsets.top > 0` detects notch screens; `auxiliaryTopLeftArea`/`auxiliaryTopRightArea` flank the notch [V](https://developer.apple.com/documentation/appkit/nsscreen/safeareainsets).
+- Open-source pattern (NotchKit/Otto): borderless NSWindow, `.canJoinAllSpaces` + `.stationary`, level `.statusBar` (`.mainMenuWindow` also used), centered on top edge [V](https://github.com/duongductrong/NotchKit/blob/master/Sources/NotchKit/NSScreen+Notch.swift).
+- Fullscreen: `.statusBar` + `.canJoinAllSpaces` floats over fullscreen spaces [K]; menu bar auto-hides in fullscreen so pinned windows overlap content — apps hide or overlay briefly [K]. Notchless/mirrored/external: `safeAreaInsets.top == 0` → pill fallback or hide [K]. Multi-display: pick the screen with the menu bar / first notch screen [K].
+- Private CGS tricks exist (NotchNook-style) but block App Store submission [U].
+
+### MenuBarExtra vs NSStatusItem
+- `MenuBarExtra` label re-renders are flaky above 1 Hz; known refresh bugs (FB13683957) [V](https://github.com/feedback-assistant/reports/issues/477).
+- `NSStatusItem` custom view updates reliably at multi-Hz; wide text causes item jitter — monospaced digits [V](https://multi.app/blog/pushing-the-limits-nsstatusitem).
+- For notch-resident UI the borderless window is the vehicle; keep an NSStatusItem only as notch-less fallback [K].
+
+### Permissions & region
+- `CWWiFiClient.interface()?.ssid()` returns nil without Location Services authorization (macOS 14+); needs `NSLocationWhenInUseUsageDescription` + prompt [V](https://developer.apple.com/forums/thread/732431).
+- Geo-IP: ip-api.com free = HTTP-only, 45 req/min [V](https://ip-api.com/); ipinfo.io Lite = HTTPS, 50k req/month, key required [V](https://ipinfo.io/developers). Query once per network change, cache per SSID/gateway [K].
+- Region via geo-IP needs **no permission prompt** — SSID does [V](above).
+
+### Sandbox
+- sysctl network MIB reads are not on the sandbox restricted list; sandboxed App Store monitors exist ("NET Status") [U](https://apps.apple.com/is/app/net-status/id6761996121) — unverified claim, test.
+- `.statusBar`/`.mainMenuWindow` levels work sandboxed; private CGS APIs do not [K]. CoreLocation works sandboxed with entitlement [K].
+
+### Local collision check
+Installed monitor/menu-bar/notch apps on this Mac: `eu.exelban.Stats`, `me.waydabber.BetterDummy`, `me.guillaumeb.MonitorControl`, `com.tw93.MoleApp`, `com.RuoG.Pixiu`, `net.activitywatch.ActivityWatch`, `io.github.clash-verge-rev.clash-verge-rev`, `com.raphaelamorim.canario`. No notch app installed. `com.nux.NetIsland` — no collision.
+
+## Decision table
+
+|Decision|Choice|Basis|
+|---|---|---|
+|Throughput source|sysctl `NET_RT_IFLIST2` → `if_data64`, 1 Hz|.statusBar poll [V](milen.me); getifaddrs 32-bit overflow|
+|Notch detection|`safeAreaInsets.top > 0`|[V](Apple docs)|
+|Notch UI vehicle|borderless NSWindow, `.canJoinAllSpaces`, `.fullScreenAuxiliary`, `.statusBar` level|[V](NotchKit) + [U] level probe|
+|Notchless fallback|floating pill + optional NSStatusItem|[V](NotchNook/NotchBay pattern)|
+|Region|geo-IP (ipinfo Lite HTTPS / ip-api free), cached per network|[V](vendor docs); no prompt|
+|SSID|defer; CoreLocation when-in-use if ever shipped|[V](forums 732431)|
+|Timer|1 Hz Timer on `.common` run loop|[V](nosleeplab)|
+
+## Open questions (each needs a probe before trusting)
+- [U] Sandboxed app + `NET_RT_IFLIST2` — build a sandboxed probe that prints `ifi_ibytes` deltas; also reveals 1 KiB batching / 4 GiB truncation on this macOS build.
+- [U] Window level that survives fullscreen spaces — throwaway borderless window test with `.statusBar` vs `.mainMenuWindow` vs `CGShieldingWindowLevel()`.
+- [U] geo-IP service reachability from this network (Clash Verge installed → proxy may affect results).
