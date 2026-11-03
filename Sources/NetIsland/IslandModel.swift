@@ -46,6 +46,8 @@ final class IslandModel {
     private(set) var hovered = false
     /// A fullscreen app covers the notch screen: the island hides.
     private(set) var fullscreen = false
+    /// No notch on this screen: the island renders as a floating capsule.
+    private(set) var pill = false
     /// Called when the fullscreen verdict flips; the controller orders the
     /// panel out and back.
     var onFullscreenChange: ((Bool) -> Void)?
@@ -90,6 +92,13 @@ final class IslandModel {
     func setHovered(_ value: Bool) {
         guard hovered != value, !expanded, !Snapshot.isActive else { return }
         hovered = value
+    }
+
+    /// Pill fallback switches the collapsed material to a capsule; the
+    /// controller sets the matching strip height.
+    func setPill(_ value: Bool) {
+        guard pill != value else { return }
+        pill = value
     }
 
     func setIslandHeight(_ height: CGFloat) {

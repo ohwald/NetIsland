@@ -12,9 +12,11 @@ enum Island {
     /// Card content never grows past this height; it scrolls beyond it.
     static let cardMaxHeight: CGFloat = 480
 
-    /// Pill fallback (displays without a notch): capsule height and top margin.
+    /// Pill fallback (displays without a notch): capsule height and top
+    /// margin, sized to fit "↓18.6 ↑3.1 MB/s Hong Kong HK".
     static let pillHeight: CGFloat = 28
     static let pillTopMargin: CGFloat = 8
+    static let pillWidth: CGFloat = 200
 
     /// Collapsed speed flanks: each cluster's width beside the notch
     /// (fits "↓18.6 MB/s" at 11 pt). The notch itself stays clear.

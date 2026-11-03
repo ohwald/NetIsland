@@ -65,10 +65,30 @@ final class IslandWindowController: NSObject {
     }
 
     func show() {
-        guard panel == nil, let screen = Self.notchScreen, let frame = Self.islandFrame(on: screen) else {
-            print("ISLAND no notch screen — island not shown (pill fallback ships in M4)")
+        guard panel == nil else { return }
+        if let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }),
+           let frame = Self.islandFrame(on: screen) {
+            setUpPanel(frame: frame, on: screen, pill: false)
+            model.setIslandHeight(screen.safeAreaInsets.top)
+        } else if let screen = NSScreen.main {
+            // Notchless display: a floating capsule near the top edge.
+            setUpPanel(frame: Self.pillFrame(on: screen), on: screen, pill: true)
+            model.setIslandHeight(Island.pillHeight)
+        } else {
+            print("ISLAND no screen — island not shown")
             return
         }
+        model.onExpandedChange = { [weak self] expanded in
+            MainActor.assumeIsolated { self?.resize(expanded: expanded) }
+        }
+        model.onFullscreenChange = { [weak self] hidden in
+            MainActor.assumeIsolated { self?.setFullscreen(hidden) }
+        }
+        model.start()
+    }
+
+    /// Creates the borderless panel with its collapsed frame.
+    private func setUpPanel(frame: NSRect, on screen: NSScreen, pill: Bool) {
         let panel = NSPanel(contentRect: frame,
                             styleMask: [.borderless, .nonactivatingPanel],
                             backing: .buffered,
@@ -90,20 +110,20 @@ final class IslandWindowController: NSObject {
         panel.contentView = hosting
         panel.orderFrontRegardless()
         self.panel = panel
-
-        model.setIslandHeight(screen.safeAreaInsets.top)
-        model.onExpandedChange = { [weak self] expanded in
-            MainActor.assumeIsolated { self?.resize(expanded: expanded) }
-        }
-        model.onFullscreenChange = { [weak self] hidden in
-            MainActor.assumeIsolated { self?.setFullscreen(hidden) }
-        }
-        model.start()
+        model.setPill(pill)
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(screenChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil
         )
+    }
+
+    /// Pill frame for a screen: centered, floating below the top edge.
+    static func pillFrame(on screen: NSScreen) -> NSRect {
+        NSRect(x: screen.frame.midX - Island.pillWidth / 2,
+               y: screen.frame.maxY - Island.pillTopMargin - Island.pillHeight,
+               width: Island.pillWidth,
+               height: Island.pillHeight)
     }
 
     /// Expanded card frame for a screen: same top-center anchor as the island.
@@ -150,14 +170,21 @@ final class IslandWindowController: NSObject {
         }
     }
 
-    /// Dock/Display changes: recompute the frame for the current notch screen.
-    /// and drop the cached frame — the geometry itself changed.
+    /// Dock/Display changes: recompute frame and pill/island mode (the
+    /// cached pre-expand frame no longer applies — geometry changed).
     @objc private func screenChanged() {
-        guard let panel, let screen = Self.notchScreen else { return }
-        preExpandFrame = nil
-        let target = model.expanded ? Self.expandedFrame(on: screen)
-                                    : (Self.islandFrame(on: screen) ?? panel.frame)
-        panel.setFrame(target, display: true)
+        guard let panel else { return }
+        let notch = NSScreen.screens.first { $0.safeAreaInsets.top > 0 }
+        if let screen = notch, let frame = Self.islandFrame(on: screen) {
+            model.setPill(false)
+            model.setIslandHeight(screen.safeAreaInsets.top)
+            panel.setFrame(model.expanded ? Self.expandedFrame(on: screen) : frame, display: true)
+        } else if let screen = NSScreen.main {
+            model.setPill(true)
+            model.setIslandHeight(Island.pillHeight)
+            panel.setFrame(model.expanded ? Self.expandedFrame(on: screen)
+                                          : Self.pillFrame(on: screen), display: true)
+        }
     }
 }
 

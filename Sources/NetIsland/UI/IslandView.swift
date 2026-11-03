@@ -31,11 +31,17 @@ struct IslandView: View {
             let up = SpeedFormat.format(model.upload)
             let shared = SpeedFormat.sharedUnit(down, up)
             ZStack {
-                // Hover material: the island materializes around the notch.
-                IslandShape()
-                    .fill(Surface.island)
-                    .opacity(model.hovered ? 1 : 0)
-                    .accessibilityHidden(true)
+                // Pill screens: always the capsule; notch screens: the
+                // material appears on hover, concave ears toward the notch.
+                if model.pill {
+                    Capsule()
+                        .fill(Surface.island)
+                } else {
+                    IslandShape()
+                        .fill(Surface.island)
+                        .opacity(model.hovered ? 1 : 0)
+                        .accessibilityHidden(true)
+                }
                 HStack(spacing: 0) {
                     flank("↓", down, shared: shared, leading: false)
                         .frame(width: Island.flankWidth)
@@ -75,8 +81,9 @@ struct IslandView: View {
     /// arrow reading first; the shared unit rides on the trailing cluster.
     private func flank(_ arrow: String, _ formatted: (value: String, unit: String),
                        shared: String?, leading: Bool) -> some View {
-        let ink: Color = model.hovered ? Surface.islandText : .primary
-        let muted: Color = model.hovered ? Surface.islandSecondary : .secondary
+        let materialized = model.pill || model.hovered
+        let ink: Color = materialized ? Surface.islandText : .primary
+        let muted: Color = materialized ? Surface.islandSecondary : .secondary
         return HStack(spacing: 2) {
             Text(arrow).foregroundStyle(muted)
             Text(formatted.value).foregroundStyle(ink)

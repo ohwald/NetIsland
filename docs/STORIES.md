@@ -153,7 +153,7 @@ Depends: S-002
 Acceptance:
 - [snap] Pill = same compact content, rounded capsule, small margin from top edge; no fake notch bar drawn.
 - [self] On external display session, pill shows on the menu-bar screen; mirrored non-notched screens never show a black notch overlay.
-Status: todo
+Status: doing
 
 ### S-015 Global hotkey toggles the card
 As the user, a global shortcut expands/collapses the card from any app.
