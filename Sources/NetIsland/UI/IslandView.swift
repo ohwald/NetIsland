@@ -20,11 +20,6 @@ struct IslandView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(expandAnimation, value: model.expanded)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(accessibilityText)
-        .accessibilityAction(named: model.expanded ? "Collapse" : "Expand details") {
-            model.setExpanded(!model.expanded)
-        }
     }
 
     // MARK: Collapsed — speeds flank the notch
@@ -40,6 +35,7 @@ struct IslandView: View {
                 IslandShape()
                     .fill(Surface.island)
                     .opacity(model.hovered ? 1 : 0)
+                    .accessibilityHidden(true)
                 HStack(spacing: 0) {
                     flank("↓", down, shared: shared, leading: false)
                         .frame(width: Island.flankWidth)
@@ -47,7 +43,7 @@ struct IslandView: View {
                     // region, reading as part of the island.
                     Color.clear
                         .frame(width: max(notchWidth, 0))
-                        .overlay { hoverRegion }
+                        .overlay { hoverRegion.accessibilityHidden(true) }
                     flank("↑", up, shared: shared, leading: true)
                         .frame(width: Island.flankWidth)
                 }
@@ -59,7 +55,10 @@ struct IslandView: View {
         .onHover { model.setHovered($0) }
         .onTapGesture { model.setExpanded(true) }
         .animation(Motion.hover, value: model.hovered)
-        .accessibilityHidden(true) // the container's label covers both states
+        // One button element for VoiceOver — no per-fragment chatter.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+        .accessibilityAddTraits(.isButton)
     }
 
     @ViewBuilder
@@ -83,6 +82,8 @@ struct IslandView: View {
             Text(formatted.value).foregroundStyle(ink)
             if shared == nil {
                 Text(formatted.unit).foregroundStyle(muted)
+            } else if !leading {
+                Text(shared!).foregroundStyle(muted)
             }
         }
         .font(.system(size: 11, weight: .semibold).monospacedDigit())
@@ -100,9 +101,12 @@ struct IslandView: View {
             .frame(maxWidth: .infinity)
             .contentShape(.rect)
             .onTapGesture { model.setExpanded(false) }
+            .accessibilityHidden(true) // decorative material; the card speaks
         CardView(model: model)
             .padding(.top, model.islandHeight)
             .opacity(model.collapsing ? 0 : 1)
+            .accessibilityElement(children: .contain)
+            .accessibilityAction(named: "Collapse") { model.setExpanded(false) }
     }
 
     // MARK: Shared
