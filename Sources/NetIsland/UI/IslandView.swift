@@ -137,6 +137,20 @@ struct CardView: View {
         }
     }
 
+    /// Boot-cumulative bytes: quiet caption row under the interfaces. Totals
+    /// are quantities, not rates — the "/s" comes off the unit.
+    private var totalsRow: some View {
+        let inText = SpeedFormat.format(model.totalsIn)
+        let outText = SpeedFormat.format(model.totalsOut)
+        return HStack(spacing: Space.sm) {
+            Text("Since boot").font(.caption).foregroundStyle(Surface.islandSecondary)
+            Spacer()
+            Text("↓\(inText.value) \(inText.unit.replacingOccurrences(of: "/s", with: ""))  ↑\(outText.value) \(outText.unit.replacingOccurrences(of: "/s", with: ""))")
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .foregroundStyle(Surface.islandSecondary)
+        }
+    }
+
     private func speedLabel(down: (value: String, unit: String),
                             up: (value: String, unit: String),
                             shared: String?) -> String {

@@ -100,7 +100,7 @@ Depends: S-006
 Acceptance:
 - [unit] Totals = boot-time `if_data64` baseline + accumulated deltas; matches sum of per-interface counters.
 - [snap] Totals formatted with auto units, aligned with the rest of the card.
-Status: doing
+Status: done
 
 ### S-010 Public and private IPs with click-to-copy
 As the user, tapping an IP row (public/private, IPv4/IPv6) copies it to the pasteboard.
