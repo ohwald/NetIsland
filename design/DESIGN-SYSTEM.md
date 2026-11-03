@@ -19,11 +19,13 @@ tokens, never raw colors, radii, or durations.
   `tools/grid-lint.sh` after layout changes.
 
 ## Surfaces.swift — surfaces and inks
-- **The island exception**: island and card are fixed black in both
-  appearances (`Surface.island`), and their text is fixed white
-  (`Surface.islandText`, `islandSecondary`, `islandHairline`), because the
-  shape must blend with the hardware notch. Nothing outside the island uses
-  these tokens; system surfaces use `.primary/.secondary` and system fills.
+- **The island exception**: the hover material and the expanded card are
+  fixed black in both appearances (`Surface.island`) with fixed white ink
+  (`Surface.islandText`, `islandSecondary`, `islandHairline`) — the
+  material must read as one surface with the hardware notch. The **collapsed
+  flanks are native**: adaptive `.primary`/`.secondary` ink directly on the
+  menu bar, never black-on-black. Nothing outside the island uses the
+  island tokens; system surfaces use `.primary/.secondary` and system fills.
 - `Surface.hover` for hover fills on system surfaces; `Surface.warning`
   (orange) is the one status color, and it always ships with an icon or word.
 - Never redefine a semantic system color.
@@ -38,19 +40,26 @@ tokens, never raw colors, radii, or durations.
 ## Motion.swift — motion
 - Every animation goes through `Motion`; Reduce Motion must disable each
   one (`Motion.expand(reduceMotion:)`, `appear(reduceMotion:)` return nil).
-- Island/card shape changes animate **width, never opacity**; collapse is
-  staged: content fade → `dismissShrink` 0.25 s → order out at 0.65 s.
+- Island/card shape changes animate **width, never opacity**; expand is
+  critically damped (a click carries no momentum — damping 1.0, response
+  0.35); collapse is staged: content fade → `dismissShrink` 0.25 s → order
+  out at 0.65 s.
+- Hover materializes the island: a 0.12 s opacity cross-fade (`Motion.hover`)
+  — materialize, don't slide.
 - Speed digits roll via `.contentTransition(.numericText())` with
-  `Motion.numberRoll`; units ("KB/s") never animate.
-- No loops or pulses anywhere: the collapsed island is silent (battery rule,
+  `Motion.numberRoll`; units ("KB/s") never animate. Digits settle instantly
+  in snapshot mode so captures are deterministic.
+- No loops or pulses anywhere: the collapsed state is silent (battery rule,
   docs/research/reviews.md pattern 1). Search-like updates (a new poll
   value) never use a completion animation beyond the numeric roll.
 
 ## Layout.swift — fixed dimensions
-- Notch size is runtime data (`safeAreaInsets`), never a constant.
-- Card: `cardWidth 340`, `cardMaxHeight 480`, `cardPadding 20` (= `Space.xl`).
+- Notch size is runtime data (`safeAreaInsets` + auxiliary areas), never a
+  constant. The collapsed window spans notch + two flanks
+  (`Island.flankWidth 84` each side); the notch itself stays clear.
+- Card: `cardWidth 340`, `cardHeight 340`, `cardMaxHeight 480`,
+  `cardPadding 20` (= `Space.xl`).
 - Pill fallback: `pillHeight 28`, `pillTopMargin 8`.
-- Island overhang: `earOverhang 12` each side of the notch silhouette.
 - Every value on the 4 pt grid; change tokens here, not in views.
 
 ## Overlay.swift — entrances

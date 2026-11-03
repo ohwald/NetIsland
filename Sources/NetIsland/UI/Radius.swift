@@ -23,7 +23,7 @@ nonisolated enum Radius {
     static let islandEar: CGFloat = 10
     /// Convex bottom corners of island and card.
     static let islandBottom: CGFloat = 16
-/// A capsule (pill fallback) uses height / 2 — see Island.pillHeight.
+    /// A capsule (pill fallback) uses height / 2 — see Island.pillHeight.
 }
 
 /// Stroke widths for curves and hairlines. Spacing lives in Space; these are

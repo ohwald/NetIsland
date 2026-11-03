@@ -53,10 +53,10 @@ final class IslandWindowController: NSObject {
         guard let left = screen.auxiliaryTopLeftArea,
               let right = screen.auxiliaryTopRightArea else { return nil }
         let notchWidth = screen.frame.width - left.width - right.width
-        // The two flanks must leave a plausible notch: present, centered-ish,
-        // and far from the whole screen width.
+        // Collapsed: the speeds flank the notch (Island.flankWidth per side);
+        // the notch itself is never painted over.
         guard notchWidth > 40, notchWidth < screen.frame.width / 2 else { return nil }
-        let width = notchWidth + 2 * Island.earOverhang
+        let width = notchWidth + 2 * Island.flankWidth
         let height = screen.safeAreaInsets.top
         return NSRect(x: screen.frame.midX - width / 2,
                       y: screen.frame.maxY - height,

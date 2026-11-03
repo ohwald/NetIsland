@@ -4,11 +4,11 @@ import SwiftUI
 /// per-feature speed setting and Reduce Motion can apply everywhere.
 /// Never hard-code a duration or spring in a view.
 nonisolated enum Motion {
-    /// Card expand: the notch-app category's signature spring
-    /// (response 0.35, damping 0.75 — docs/research/design.md).
-    /// Animate width, never opacity, when growing the island shape.
+    /// Card expand: critically damped — a click carries no momentum, so no
+    /// overshoot (apple-design defaults). Response 0.35 keeps the category's
+    /// timing. Animate width, never opacity, when growing the island shape.
     static func expand(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.75)
+        reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 1.0)
     }
 
     /// Collapse runs staged: content fades, the shape shrinks, the window

@@ -42,6 +42,8 @@ final class IslandModel {
     /// Card expansion. `collapsing` hides card content before the shrink.
     private(set) var expanded = false
     private(set) var collapsing = false
+    /// Pointer over the collapsed flanks: the island material shows.
+    private(set) var hovered = false
     /// Called by the view on toggle; the window controller resizes the panel.
     var onExpandedChange: ((Bool) -> Void)?
 
@@ -78,6 +80,11 @@ final class IslandModel {
         }
         expanded = true
         onExpandedChange?(true)
+    }
+
+    func setHovered(_ value: Bool) {
+        guard hovered != value, !expanded, !Snapshot.isActive else { return }
+        hovered = value
     }
 
     func setIslandHeight(_ height: CGFloat) {

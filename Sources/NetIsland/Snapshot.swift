@@ -35,29 +35,24 @@ enum Snapshot {
             if only?.contains("island") ?? true || only?.contains("card") ?? true {
                 IslandWindowController.shared.model.seedRegionForSnapshot()
             }
+            // The island strip shows the REAL system menu bar — NSApp
+            // appearance cannot restyle it, so capture once as-is.
+            if only?.contains("island") ?? true {
+                if let island = IslandWindowController.shared.panel,
+                   let screen = island.screen ?? NSScreen.main {
+                    // screencapture -R measures from the primary display's
+                    // TOP-left; NSScreen frames measure from its BOTTOM-left.
+                    let primaryHeight = NSScreen.screens[0].frame.maxY
+                    let strip = NSRect(x: screen.frame.midX - 260,
+                                       y: primaryHeight - screen.frame.maxY,
+                                       width: 520, height: 40)
+                    capture(to: "\(dir)/island.png", window: island, region: strip)
+                } else {
+                    print("SNAPSHOT no island panel")
+                }
+            }
             for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", NSAppearance.Name.darkAqua)] {
                 NSApp.appearance = NSAppearance(named: appearance)
-                if only?.contains("island") ?? true {
-                    try? await Task.sleep(for: .seconds(0.5))
-                    if let island = IslandWindowController.shared.panel {
-                        // A window-only shot is black-on-black against the notch.
-                        // Grab the screen strip around the island instead: notch,
-                        // island, and the menu bar items flanking it.
-                        guard let screen = island.screen ?? NSScreen.main else {
-                            print("SNAPSHOT no screen for island strip")
-                            continue
-                        }
-                        // screencapture -R measures from the primary display's
-                        // TOP-left; NSScreen frames measure from its BOTTOM-left.
-                        let primaryHeight = NSScreen.screens[0].frame.maxY
-                        let strip = NSRect(x: screen.frame.midX - 260,
-                                           y: primaryHeight - screen.frame.maxY,
-                                           width: 520, height: 40)
-                        capture(to: "\(dir)/island-\(name).png", window: island, region: strip)
-                    } else {
-                        print("SNAPSHOT no island panel")
-                    }
-                }
                 if only?.contains("card") ?? true {
                     let island = IslandWindowController.shared.panel
                     // Expand for the shot, collapse afterwards; capture the

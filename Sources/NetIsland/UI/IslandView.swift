@@ -1,9 +1,10 @@
 import NetIslandKit
 import SwiftUI
 
-/// The island surface: collapsed speed strip, or expanded detail card.
-/// One IslandShape morphs between the two heights; the panel resizes with it
-/// (IslandWindowController.resize).
+/// The island surface, in Apple's notch language: collapsed, the speeds
+/// flank the notch in native menu-bar ink (adaptive, nothing painted over
+/// the notch); hovering materializes the black island around them; clicking
+/// expands the detail card.
 struct IslandView: View {
     let model: IslandModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -11,13 +12,11 @@ struct IslandView: View {
     var body: some View {
         let expandAnimation = Motion.expand(reduceMotion: reduceMotion)
         return ZStack(alignment: .top) {
-            IslandShape()
-                .fill(Surface.island)
-                .frame(height: model.expanded ? Island.cardHeight : model.islandHeight)
-                .frame(maxWidth: .infinity)
-                .contentShape(.rect)
-                .onTapGesture { model.setExpanded(!model.expanded) }
-            content
+            if model.expanded {
+                expandedContent
+            } else if model.isReady {
+                flanks
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(expandAnimation, value: model.expanded)
@@ -28,72 +27,98 @@ struct IslandView: View {
         }
     }
 
-    @ViewBuilder
-    private var content: some View {
-        if model.expanded {
-            CardView(model: model)
-                .padding(.top, model.islandHeight)
-                .opacity(model.collapsing ? 0 : 1)
-        } else if model.isReady {
-            speedStrip
-        }
-    }
+    // MARK: Collapsed — speeds flank the notch
 
-    private var speedStrip: some View {
-        let down = SpeedFormat.format(model.download)
-        let up = SpeedFormat.format(model.upload)
-        let shared = SpeedFormat.sharedUnit(down, up)
-        let animating = !reduceMotion && !Snapshot.isActive
-        return HStack(spacing: Space.sm) {
-            direction("↓", down, shared: shared)
-            direction("↑", up, shared: shared)
-            if let shared {
-                Text(shared).foregroundStyle(Surface.islandSecondary)
-            }
-            if let region = model.region, !region.shortText.isEmpty {
-                Text(region.shortText)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Surface.islandSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .frame(maxWidth: 64, alignment: .leading)
+    private var flanks: some View {
+        GeometryReader { geo in
+            let notchWidth = geo.size.width - 2 * Island.flankWidth
+            let down = SpeedFormat.format(model.download)
+            let up = SpeedFormat.format(model.upload)
+            let shared = SpeedFormat.sharedUnit(down, up)
+            ZStack {
+                // Hover material: the island materializes around the notch.
+                IslandShape()
+                    .fill(Surface.island)
+                    .opacity(model.hovered ? 1 : 0)
+                HStack(spacing: 0) {
+                    flank("↓", down, shared: shared, leading: false)
+                        .frame(width: Island.flankWidth)
+                    // The notch itself stays clear; on hover it carries the
+                    // region, reading as part of the island.
+                    Color.clear
+                        .frame(width: max(notchWidth, 0))
+                        .overlay { hoverRegion }
+                    flank("↑", up, shared: shared, leading: true)
+                        .frame(width: Island.flankWidth)
+                }
             }
         }
-        .font(.system(size: 12, weight: .semibold).monospacedDigit())
-        .foregroundStyle(Surface.islandText)
         .frame(height: model.islandHeight)
         .frame(maxWidth: .infinity)
-        .contentTransition(animating ? .numericText() : .identity)
-        .animation(animating ? Motion.numberRoll : nil, value: model.download)
-        .animation(animating ? Motion.numberRoll : nil, value: model.upload)
-        .allowsHitTesting(false) // the tap target is the shape beneath
+        .contentShape(.rect)
+        .onHover { model.setHovered($0) }
+        .onTapGesture { model.setExpanded(true) }
+        .animation(Motion.hover, value: model.hovered)
+        .accessibilityHidden(true) // the container's label covers both states
     }
 
-    /// One direction: arrow, value — the unit shows per-direction only when
-    /// the two directions use different ones.
-    private func direction(_ arrow: String, _ formatted: (value: String, unit: String),
-                           shared: String?) -> some View {
-        HStack(spacing: 2) {
-            Text(arrow).foregroundStyle(Surface.islandSecondary)
-            Text(formatted.value)
-            if shared == nil {
-                Text(formatted.unit).foregroundStyle(Surface.islandSecondary)
-            }
+    @ViewBuilder
+    private var hoverRegion: some View {
+        if model.hovered, let region = model.region, !region.shortText.isEmpty {
+            Text(region.shortText)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Surface.islandSecondary)
+                .lineLimit(1)
         }
     }
+
+    /// One speed cluster. `leading` = sits at the notch's right edge with the
+    /// arrow reading first; the shared unit rides on the trailing cluster.
+    private func flank(_ arrow: String, _ formatted: (value: String, unit: String),
+                       shared: String?, leading: Bool) -> some View {
+        let ink: Color = model.hovered ? Surface.islandText : .primary
+        let muted: Color = model.hovered ? Surface.islandSecondary : .secondary
+        return HStack(spacing: 2) {
+            Text(arrow).foregroundStyle(muted)
+            Text(formatted.value).foregroundStyle(ink)
+            if shared == nil {
+                Text(formatted.unit).foregroundStyle(muted)
+            }
+        }
+        .font(.system(size: 11, weight: .semibold).monospacedDigit())
+        .frame(maxWidth: .infinity, maxHeight: .infinity,
+               alignment: leading ? .leading : .trailing)
+    }
+
+    // MARK: Expanded — the detail card
+
+    @ViewBuilder
+    private var expandedContent: some View {
+        IslandShape()
+            .fill(Surface.island)
+            .frame(height: Island.cardHeight)
+            .frame(maxWidth: .infinity)
+            .contentShape(.rect)
+            .onTapGesture { model.setExpanded(false) }
+        CardView(model: model)
+            .padding(.top, model.islandHeight)
+            .opacity(model.collapsing ? 0 : 1)
+    }
+
+    // MARK: Shared
 
     private var accessibilityText: String {
         if !model.isReady { return "Network speed" }
         let down = SpeedFormat.format(model.download)
         let up = SpeedFormat.format(model.upload)
         let region = model.region.map { " Region \($0.shortText)." } ?? ""
-        let action = model.expanded ? "Double-tap to collapse." : "Click for details."
+        let action = model.expanded ? "Double-tap to collapse." : "Click or hover for details."
         return "Network speed. Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit).\(region) \(model.interfaceName). \(action)"
     }
 }
 
 /// The expanded detail card. Content blocks land here story by story
-/// (S-007 graph, S-008 interface rows, S-009 totals, S-010 IPs).
+/// (S-007 graph ✓, S-008 rows ✓, S-009 totals ✓, S-010 IPs ✓).
 struct CardView: View {
     let model: IslandModel
 
@@ -119,7 +144,7 @@ struct CardView: View {
         .onTapGesture { model.setExpanded(false) }
     }
 
-    /// One row per active interface, busiest first.
+    /// One row per moving interface, busiest first.
     private var interfaceRows: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             ForEach(model.interfaces, id: \.name) { speed in
@@ -173,6 +198,37 @@ struct CardView: View {
         }
     }
 
+    /// Region row: city + country + flag, omitted entirely when unknown.
+    @ViewBuilder
+    private var regionRow: some View {
+        if let region = model.region {
+            HStack(spacing: Space.sm) {
+                Text("Region")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Surface.islandSecondary)
+                    .padding(.horizontal, Space.xs)
+                    .background(Capsule().fill(Surface.islandHairline))
+                Text(region.shortText)
+                    .font(.system(size: 11, weight: .medium))
+                Text(Self.flag(for: region.countryCode))
+                    .font(.system(size: 12))
+                Spacer(minLength: Space.sm)
+            }
+        }
+    }
+
+    /// Regional-indicator flag for an ISO code ("HK" → 🇭🇰); empty when the
+    /// code is not two ASCII letters.
+    static func flag(for countryCode: String) -> String {
+        let letters = countryCode.uppercased().unicodeScalars
+        guard letters.count == 2, letters.allSatisfy({ $0.value >= 65 && $0.value <= 90 }) else {
+            return ""
+        }
+        return String(String.UnicodeScalarView(letters.map {
+            Unicode.Scalar(0x1F1E6 + ($0.value - 65))!
+        }))
+    }
+
     /// An IP rendered as a copy button: tap copies exactly the shown text and
     /// flashes "Copied" in place.
     private func copyButton(_ value: String, loading: Bool = false) -> some View {
@@ -205,37 +261,6 @@ struct CardView: View {
         .disabled(value == "—")
         .help(loading ? "Public IP is loading" : "Copy \(value)")
         .accessibilityLabel(copied ? "Copied" : "Copy \(value)")
-    }
-
-    /// Region row: city + country + flag, omitted entirely when unknown.
-    @ViewBuilder
-    private var regionRow: some View {
-        if let region = model.region {
-            HStack(spacing: Space.sm) {
-                Text("Region")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Surface.islandSecondary)
-                    .padding(.horizontal, Space.xs)
-                    .background(Capsule().fill(Surface.islandHairline))
-                Text(region.shortText)
-                    .font(.system(size: 11, weight: .medium))
-                Text(Self.flag(for: region.countryCode))
-                    .font(.system(size: 12))
-                Spacer(minLength: Space.sm)
-            }
-        }
-    }
-
-    /// Regional-indicator flag for an ISO code ("HK" → 🇭🇰); empty when the
-    /// code is not two ASCII letters.
-    static func flag(for countryCode: String) -> String {
-        let letters = countryCode.uppercased().unicodeScalars
-        guard letters.count == 2, letters.allSatisfy({ $0.value >= 65 && $0.value <= 90 }) else {
-            return ""
-        }
-        return String(String.UnicodeScalarView(letters.map {
-            Unicode.Scalar(0x1F1E6 + ($0.value - 65))!
-        }))
     }
 
     /// Boot-cumulative bytes: quiet caption row under the interfaces. Totals

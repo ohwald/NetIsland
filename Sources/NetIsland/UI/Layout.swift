@@ -16,9 +16,9 @@ enum Island {
     static let pillHeight: CGFloat = 28
     static let pillTopMargin: CGFloat = 8
 
-    /// How far the island silhouette extends past each notch edge, so the
-    /// concave ears (Radius.islandEar) have room to blend.
-    static let earOverhang: CGFloat = 12
+    /// Collapsed speed flanks: each cluster's width beside the notch
+    /// (fits "↓18.6 MB/s" at 11 pt). The notch itself stays clear.
+    static let flankWidth: CGFloat = 84
 
     /// Horizontal padding of content inside the card.
     static let cardPadding: CGFloat = 20

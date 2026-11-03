@@ -18,11 +18,12 @@ Status: todo
 Note (blocked): the large-download Stats comparison is not exercised in this network — every external path (Cloudflare, Aliyun, VS Code CDN) sustains <0.1 MB/s through the Clash TUN (`link#31` default route, no pingable gateway), so no sustained download could be generated. Verified separately on this build (macOS 27.0.1): counters match `netstat -I en0 -b` byte-for-byte at 203 GB received — no 4 GiB truncation, no visible 1 KiB batching for this app's reads; sandboxed self-test (app-sandbox entitlement) reads counters, 10/10 PASS. Unblock: run the comparison on a network that sustains >10 MB/s, island vs Stats during a download.
 
 ### S-002 Show the collapsed notch island with speed text
-As the user, a black notch-shaped island sits flush around the notch showing `↑x.x ↓x.x` with the auto unit once per row.
+As the user, the collapsed state is two native-ink speed clusters flanking the notch — download at its left edge, upload at its right — plus a hover-materialized black island and a click-to-expand card (revision after user feedback; the original black overlay stacked on the notch).
 Screens: 01-island.png
 Depends: S-001
+Revision (2026-11-04, user feedback): the black island no longer stacks over the hardware notch — collapsed = two native ink clusters flanking the notch (adaptive light/dark); hovering materializes the black island (with region) and clicking expands the card. Known trade-off: on a crowded menu bar, system items can overlap the flanks.
 Acceptance:
-- [snap] Island geometry hugs the notch (185×32 / 220×38 pt targets), concave ears + rounded bottom corners, no gap over menu bar.
+- [snap] Flanks sit beside the notch (Island.flankWidth per side), notch area never painted; hover material spans flanks + notch with concave ears.
 - [self] Island renders on launch, centered on the notch screen, above menu bar content.
 UX:
 - Flow: app launches (Dock icon or login) -> island appears only after first successful poll (no placeholder state) -> speeds update in place each second -> click opens Card (S-006); quit via Dock context menu
@@ -128,6 +129,7 @@ Status: done
 As the user, the collapsed island shows city+country next to speeds; offline, speeds stay and region hides.
 Screens: 01-island.png, 02-expanded.png
 Depends: S-011
+Revision (2026-11-04): with the flank redesign, the collapsed state shows speeds only; the region appears on hover (in the notch area) and in the card's Region row. Offline/failed fetch still clears it (NWPathMonitor + nil-signature).
 Acceptance:
 - [snap] Island layout holds `↑x.x ↓x.x` + region within notch width; region omitted (not truncated mid-glyph) when unknown.
 - [self] Network off → region disappears after fetch timeout; speeds keep updating at 0.0.
