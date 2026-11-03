@@ -92,15 +92,20 @@ struct CardView: View {
             GraphLegend()
             TrafficGraph(history: model.history)
                 .frame(height: 88)
+                .allowsHitTesting(false)
             interfaceRows
             Divider().overlay(Surface.islandHairline)
+            publicRow
             totalsRow
             Spacer(minLength: 0)
         }
         .padding(Island.cardPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .foregroundStyle(Surface.islandText)
-        .allowsHitTesting(false) // tap-to-collapse lives on the shape beneath
+        .contentShape(.rect)
+        // Tap anywhere on the card collapses it; the copy buttons take
+        // priority over this gesture.
+        .onTapGesture { model.setExpanded(false) }
     }
 
     /// One row per active interface, busiest first.
@@ -125,16 +130,70 @@ struct CardView: View {
             Text(speed.name)
                 .font(.system(size: 12, weight: .medium))
             Spacer(minLength: Space.sm)
-            Text(model.ipText(for: speed.name) ?? "—")
-                .font(.system(size: 11).monospacedDigit())
-                .foregroundStyle(Surface.islandSecondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: 120, alignment: .trailing)
+            if let ip = model.ipText(for: speed.name) {
+                copyButton(ip)
+            } else {
+                Text("—")
+                    .font(.system(size: 11).monospacedDigit())
+                    .foregroundStyle(Surface.islandSecondary)
+                    .frame(maxWidth: 120, alignment: .trailing)
+            }
             Text(speedLabel(down: down, up: up, shared: shared))
                 .font(.system(size: 11, weight: .medium).monospacedDigit())
                 .frame(minWidth: 96, alignment: .trailing)
         }
+    }
+
+    /// Public IPv4: fetched when the card opens, "…" while loading, "—" when
+    /// the endpoint is unreachable.
+    private var publicRow: some View {
+        HStack(spacing: Space.sm) {
+            Text("Public")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Surface.islandSecondary)
+                .padding(.horizontal, Space.xs)
+                .background(Capsule().fill(Surface.islandHairline))
+            Text("IPv4")
+                .font(.system(size: 10))
+                .foregroundStyle(Surface.islandSecondary)
+            Spacer(minLength: Space.sm)
+            copyButton(model.publicIP ?? (model.publicIPLoading ? "…" : "—"),
+                       loading: model.publicIPLoading)
+        }
+    }
+
+    /// An IP rendered as a copy button: tap copies exactly the shown text and
+    /// flashes "Copied" in place.
+    private func copyButton(_ value: String, loading: Bool = false) -> some View {
+        let copied = model.copied == value
+        return Button {
+            if !loading { model.copy(value) }
+        } label: {
+            HStack(spacing: Space.xs) {
+                if copied {
+                    Text("Copied")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Palette.accentText)
+                } else {
+                    Text(loading ? "…" : value)
+                        .font(.system(size: 11).monospacedDigit())
+                        .foregroundStyle(Surface.islandSecondary)
+                    if !loading, value != "—" {
+                        Image(systemName: "doc.on.doc")
+                            .font(.system(size: 9))
+                            .foregroundStyle(Surface.islandSecondary)
+                    }
+                }
+            }
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .frame(maxWidth: 128, alignment: .trailing)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(value == "—")
+        .help(loading ? "Public IP is loading" : "Copy \(value)")
+        .accessibilityLabel(copied ? "Copied" : "Copy \(value)")
     }
 
     /// Boot-cumulative bytes: quiet caption row under the interfaces. Totals

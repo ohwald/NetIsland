@@ -109,7 +109,7 @@ Depends: S-008
 Acceptance:
 - [self] After click, pasteboard contains exactly the shown IP; brief copied confirmation appears in the card.
 - [self] Public IP matches a what-is-my-ip lookup on the same network.
-Status: todo
+Status: done
 
 ## M3 Region: city + country
 

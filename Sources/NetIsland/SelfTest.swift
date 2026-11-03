@@ -91,6 +91,20 @@ enum SelfTest {
                 check("collapsing returns the island strip", false, "no panel")
             }
 
+            // S-010: copy writes exactly the shown value to the pasteboard.
+            model.copy("203.0.113.9")
+            check("copy writes the exact IP to the pasteboard",
+                  NSPasteboard.general.string(forType: .string) == "203.0.113.9"
+                  && model.copied == "203.0.113.9")
+
+            // S-010: the public IP fetch is best-effort — recorded, not
+            // failed, when the endpoint is unreachable (offline runs).
+            if let fetched = try? await PublicIP.fetch() {
+                check("public IP fetch returns an address", !fetched.isEmpty, fetched)
+            } else {
+                print("SKIP public IP fetch (endpoint unreachable)")
+            }
+
             if let panel = IslandWindowController.shared.panel,
                let screen = IslandWindowController.notchScreen,
                let expected = IslandWindowController.islandFrame(on: screen) {

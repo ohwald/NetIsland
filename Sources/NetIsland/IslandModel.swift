@@ -1,3 +1,4 @@
+import AppKit
 import CoreWLAN
 import Foundation
 import Observation
@@ -27,6 +28,11 @@ final class IslandModel {
     private(set) var totalsOut: Double = 0
     /// name → ip strings for the detail rows, refreshed on every poll.
     private(set) var addresses: [String: [String]] = [:]
+    /// Public IP from a geo-IP text endpoint; refreshed when the card opens.
+    private(set) var publicIP: String?
+    private(set) var publicIPLoading = false
+    /// The last copied value, shown as "Copied" feedback for a moment.
+    private(set) var copied: String?
     /// Collapsed island strip size for the current screen (set by the window
     /// controller; the view and hit-testing read it).
     private(set) var islandHeight: CGFloat = 0
@@ -57,6 +63,7 @@ final class IslandModel {
 
     func setExpanded(_ value: Bool) {
         guard expanded != value else { return }
+        if value { refreshPublicIPIfNeeded() }
         guard value else {
             // Staged collapse: content fades first, then the panel shrinks.
             collapsing = true
@@ -75,6 +82,33 @@ final class IslandModel {
     func setIslandHeight(_ height: CGFloat) {
         islandHeight = height
     }
+
+    /// Copies to the pasteboard and flashes "Copied" on the row.
+    func copy(_ value: String) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(value, forType: .string)
+        copied = value
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            if self?.copied == value { self?.copied = nil }
+        }
+    }
+
+    /// Fetches the public IP when the card opens, at most once per 5 minutes
+    /// (the geo-IP endpoint also serves the region in M3). Best-effort.
+    func refreshPublicIPIfNeeded() {
+        guard Date().timeIntervalSince(publicIPFetchedAt) > 300, !publicIPLoading else { return }
+        publicIPFetchedAt = Date()
+        publicIPLoading = true
+        Task { [weak self] in
+            let ip = try? await PublicIP.fetch()
+            self?.publicIPLoading = false
+            if let ip { self?.publicIP = ip }
+        }
+    }
+
+    @ObservationIgnored private var publicIPFetchedAt: Date = .distantPast
 
     @ObservationIgnored private var previous: [InterfaceCounters] = []
     @ObservationIgnored private var lastSample: Date?
