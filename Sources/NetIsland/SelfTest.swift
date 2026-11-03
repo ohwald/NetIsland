@@ -1,10 +1,9 @@
 import AppKit
-import SwiftData
 import NetIslandKit
 
-/// Self-test for agents: runs the app's real functions on a test store,
-/// prints PASS or FAIL per check, and quits with exit code 0 or 1.
-///   APP_STORE=/tmp/NetIsland-self.store ~/Applications/NetIsland.app/Contents/MacOS/NetIsland --selftest
+/// Self-test for agents: exercises the app's real functions, prints PASS or
+/// FAIL per check, and quits with exit code 0 or 1.
+///   ~/Applications/NetIsland.app/Contents/MacOS/NetIsland --selftest
 /// (tools/selftest.sh does this.) Add a check for every story with logic.
 @MainActor
 enum SelfTest {
@@ -14,33 +13,47 @@ enum SelfTest {
     private static var failures = 0
     private static var count = 0
 
-    static func runIfRequested(model: AppModel) {
+    static func runIfRequested() {
         guard requested else { return }
         // Print each line at once, so a crash keeps the lines before it.
         setvbuf(stdout, nil, _IOLBF, 0)
-        guard Store.isOverridden else {
-            print("SELFTEST refused: set APP_STORE to a file in /tmp")
-            finish(code: 1)
-            return
-        }
         Task {
-            try? await Task.sleep(for: .seconds(0.5))
-            let context = model.container.mainContext
-            func items() -> [Item] { (try? context.fetch(FetchDescriptor<Item>())) ?? [] }
+            try? await Task.sleep(for: .seconds(1.2))
+            let model = IslandWindowController.shared.model
 
-            let before = items().count
-            model.addItem()
-            check("New Item adds one item", items().count == before + 1)
-            check("the new item is selected", model.selection != nil)
+            // S-001: live counters parse on this machine.
+            let counters = Traffic.counters()
+            check("counters() finds interfaces", !counters.isEmpty)
+            check("counters carry traffic",
+                  counters.contains { $0.bytesIn > 0 || $0.bytesOut > 0 })
 
-            if let item = items().first(where: { $0.id == model.selection }) {
-                item.isStarred.toggle()
-                check("starring an item marks it starred", item.isStarred)
-                context.delete(item)
-                try? context.save()
-                check("deleting the item removes it", items().count == before)
+            // S-002/S-004: the model reaches ready after two samples, and the
+            // island panel exists with notch geometry.
+            model.sample()
+            try? await Task.sleep(for: .seconds(1.1))
+            model.sample()
+            check("island model is ready after two samples", model.isReady)
+
+            if let panel = IslandWindowController.shared.panel,
+               let screen = IslandWindowController.notchScreen,
+               let expected = IslandWindowController.islandFrame(on: screen) {
+                check("island panel exists", panel.isVisible)
+                let frame = panel.frame
+                check("island sits on the notch",
+                      abs(frame.origin.y + frame.height - screen.frame.maxY) < 1
+                      && abs(frame.height - screen.safeAreaInsets.top) < 1,
+                      "frame=\(frame) expected=\(expected) insets.top=\(screen.safeAreaInsets.top) screenMaxY=\(screen.frame.maxY)")
+                check("island frame matches notch geometry",
+                      abs(frame.midX - screen.frame.midX) < 1)
+            } else {
+                check("island panel exists", false, "no panel or no notch screen")
             }
-            check("titles are cleaned", ItemTitle.clean("  Buy   milk ") == "Buy milk")
+
+            // S-003: the format acceptance table.
+            check("0 formats as 0.0 KB/s", SpeedFormat.format(0) == ("0.0", "KB/s"))
+            check("1 MB/s formats as 1.0 MB/s", SpeedFormat.format(1_000_000) == ("1.0", "MB/s"))
+            check("18.4 MB/s formats", SpeedFormat.format(18_400_000) == ("18.4", "MB/s"))
+            check("500 B/s lands in KB/s", SpeedFormat.format(500) == ("0.5", "KB/s"))
 
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)

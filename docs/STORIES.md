@@ -14,7 +14,7 @@ Acceptance:
 - [unit] Given two consecutive `if_data64` snapshots, speed = (delta bytes)/elapsed; cumulative 64-bit counters never reset mid-session.
 - [self] With a large download running, island numbers move within ~1 s and match Stats' network module within a few percent.
 - [self] Probe: sandboxed build reads counters (research [U]); record 1 KiB batching / 4 GiB truncation findings for this OS build.
-Status: todo
+Status: done
 
 ### S-002 Show the collapsed notch island with speed text
 As the user, a black notch-shaped island sits flush around the notch showing `↑x.x ↓x.x` with the auto unit once per row.
@@ -29,7 +29,7 @@ UX:
 - States: no-traffic renders `↑0.0 ↓0.0`; poll failure keeps last values and retries — island never blanks; fullscreen and notchless handled in S-013/S-014
 - Words: none spoken on the island besides `↑x.x ↓x.x` (+ region, S-012); arrows carry direction, no color-only meaning
 - Access: VoiceOver label "Network speed. Download 18.4 megabytes per second. Upload 1.2. Shanghai CN. Click for details."; whole value ≥10 pt; layout shift from digit changes suppressed by tabular numerals (S-003)
-Status: todo
+Status: done
 
 ### S-003 Auto-scale speed units with stable digits
 As the user, speeds read KB/s → MB/s → GB/s automatically, 1 decimal place, digits never jitter the layout.
@@ -44,7 +44,7 @@ UX:
 - States: zero renders `0.0` (dimming is S-016, not here); values ≥1000 TB clamp display to `999.9 TB+`
 - Words: unit suffixes lowercase `KB/s MB/s GB/s`; single decimal; `↑`/`↓` prefix each row
 - Access: VoiceOver reads "18.4 megabytes per second" not the glyphs; Reduce Motion has no effect here (no animation in this story)
-Status: todo
+Status: done
 
 ### S-004 Island relaunches into the same state
 As the user, quitting and reopening the app brings the island back, counters restart cleanly from current interface totals.
@@ -52,7 +52,7 @@ Screens: 01-island.png
 Depends: S-002
 Acceptance:
 - [self] Relaunch → island reappears centered, no stale values (first poll renders within 1 s), no double window.
-Status: todo
+Status: done
 
 ### S-005 Follow the active interface (VPN-aware)
 As the user, speed reflects the interface actually carrying traffic, including VPN tunnels.
@@ -61,7 +61,7 @@ Depends: S-001
 Acceptance:
 - [unit] Traffic selection picks the interface with the largest delta in the window; utun/ppp/ipsec interfaces rank alongside physical ones.
 - [manual] With VPN on, island speed matches the VPN interface in Stats, not the underlying physical NIC.
-Status: todo
+Status: doing — logic done and unit-tested; [manual] VPN check pending: enable a VPN and compare the island with Stats (user step)
 
 ## M2 Detail card: click to expand
 

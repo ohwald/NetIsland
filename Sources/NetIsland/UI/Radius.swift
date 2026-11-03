@@ -4,7 +4,7 @@ import SwiftUI
 /// concave "ears" that blend into the notch and a convex bottom
 /// (see docs/research/design.md, NotchShape measurements).
 /// Never hard-code a radius in a view.
-enum Radius {
+nonisolated enum Radius {
     /// Chips and key caps.
     static let xs: CGFloat = 6
     /// Controls.

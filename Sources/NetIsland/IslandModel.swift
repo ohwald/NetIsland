@@ -1,0 +1,69 @@
+import Foundation
+import Observation
+import NetIslandKit
+
+/// Drives the island: samples interface counters once a second and publishes
+/// the speed of the busiest interface. The island renders only after the
+/// first complete sample pair — no placeholder flash.
+@MainActor
+@Observable
+final class IslandModel {
+    private(set) var isReady = false
+    /// Bytes per second, download (received) and upload (sent).
+    private(set) var download = 0.0
+    private(set) var upload = 0.0
+    private(set) var interfaceName = ""
+
+    @ObservationIgnored private var previous: [InterfaceCounters] = []
+    @ObservationIgnored private var lastSample: Date?
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var activity: NSObjectProtocol?
+
+    func start() {
+        guard timer == nil else { return }
+        // App Nap suspends timers of occluded apps; the island must keep
+        // sampling while hidden behind the notch or during fullscreen.
+        activity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiated, .idleSystemSleepDisabled],
+            reason: "NetIsland samples network counters at 1 Hz"
+        )
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sample() }
+        }
+        // .common: keep ticking while menus or other run-loop modes are active.
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+        sample()
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
+        self.activity = nil
+    }
+
+    /// One poll. The first poll only records a baseline; every later one
+    /// publishes speeds for the busiest interface in the window.
+    func sample() {
+        let now = Traffic.counters()
+        defer { lastSample = Date() }
+        guard let last = lastSample else {
+            previous = now
+            return
+        }
+        let elapsed = Date().timeIntervalSince(last)
+        let speeds = Traffic.speeds(from: previous, to: now, elapsed: elapsed)
+        previous = now
+        isReady = true
+        guard let active = Traffic.active(in: speeds) else {
+            // Nothing moved on any interface: keep the interface name.
+            download = 0
+            upload = 0
+            return
+        }
+        download = active.bytesInPerSecond
+        upload = active.bytesOutPerSecond
+        interfaceName = active.name
+    }
+}

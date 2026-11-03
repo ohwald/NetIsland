@@ -1,45 +1,23 @@
 import AppKit
-import SwiftData
 import SwiftUI
 
-// NetIsland
-//   NetIsland                      the app
-//   APP_STORE=<file> NetIsland     use another database (tests, experiments)
-//   APP_SNAPSHOT=<dir> NetIsland   save a PNG of every sidebar page and Settings tab in light and dark mode, then quit
-//   APP_SEED=1 NetIsland           fill an empty /tmp store with sample items (tools/snap.sh)
-//   NetIsland --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
-//   APP_ACCENT=<id> NetIsland      run with another accent from Theme.all (UI/Theme.swift)
-//   APP_GRID=1 NetIsland           draw the 8 pt grid and the layout probes over the window
+// NetIsland — the island panel is an NSPanel (IslandWindow.swift), not a
+// SwiftUI scene; the only scene is Settings (Command-Comma).
+//   APP_SNAPSHOT=<dir> NetIsland          save PNGs of island and Settings, light and dark, then quit
+//   APP_SNAPSHOT_PAGES=island,settings    limit the pages
+//   NetIsland --selftest                  run the self-test and quit 0 or 1 (tools/selftest.sh)
+//   APP_ACCENT=<id> NetIsland             run with another accent from Theme.all (UI/Theme.swift)
+//   APP_GRID=1 NetIsland                  draw the 8 pt grid and layout probes
 
 @main
 struct NetIslandApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model = AppModel(container: Store.makeContainer())
 
     var body: some Scene {
-        Window("NetIsland", id: "main") {
-            ContentView()
-                .environment(model)
-                .themed()
-                .overlay { if GridOverlay.enabled { GridOverlay() } }
-                .frame(minWidth: 760, minHeight: 480)
-        }
-        .modelContainer(model.container)
-        .defaultSize(width: 1100, height: 720)
-        .windowToolbarStyle(.unified)
-        .commands {
-            SidebarCommands()
-            ToolbarCommands()
-            CommandGroup(replacing: .newItem) {
-                Button("New Item") { model.addItem() }
-                    .keyboardShortcut("n")
-            }
-        }
-
         Settings {
             SettingsView()
-                .environment(model)
                 .themed()
+                .overlay { if GridOverlay.enabled { GridOverlay() } }
         }
         .windowResizability(.contentSize)
     }
@@ -48,39 +26,19 @@ struct NetIslandApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Started from a terminal, the process is not a foreground app yet.
+        // The island itself never activates (nonactivating panel).
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
+        IslandWindowController.shared.show()
+        Snapshot.runIfRequested()
+        SelfTest.runIfRequested()
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    /// The island panel hiding itself (fullscreen, M4) must not quit the app.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {
         if SelfTest.requested { exit(SelfTest.exitCode) }
-    }
-}
-
-/// Where the data lives: ~/Library/Application Support/NetIsland/NetIsland.store
-enum Store {
-    /// True when APP_STORE points somewhere else (tests, snapshots, seed data).
-    static var isOverridden: Bool {
-        !(ProcessInfo.processInfo.environment["APP_STORE"] ?? "").isEmpty
-    }
-
-    static var url: URL {
-        if let path = ProcessInfo.processInfo.environment["APP_STORE"], !path.isEmpty {
-            return URL(fileURLWithPath: path)
-        }
-        let dir = URL.applicationSupportDirectory.appending(path: "NetIsland", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appending(path: "NetIsland.store")
-    }
-
-    static func makeContainer() -> ModelContainer {
-        do {
-            return try ModelContainer(for: Item.self, configurations: ModelConfiguration(url: url))
-        } catch {
-            fatalError("Could not open the database at \(url.path): \(error)")
-        }
     }
 }
