@@ -1,0 +1,129 @@
+import Foundation
+import Darwin
+
+/// Cumulative byte counters for one interface, from the kernel's route table.
+public struct InterfaceCounters: Sendable, Equatable {
+    public var name: String
+    public var bytesIn: UInt64
+    public var bytesOut: UInt64
+
+    public init(name: String, bytesIn: UInt64, bytesOut: UInt64) {
+        self.name = name
+        self.bytesIn = bytesIn
+        self.bytesOut = bytesOut
+    }
+}
+
+/// Per-second throughput for one interface, computed from two counter snapshots.
+public struct InterfaceSpeed: Sendable, Equatable {
+    public var name: String
+    public var bytesInPerSecond: Double
+    public var bytesOutPerSecond: Double
+
+    /// Interfaces that never carry user traffic: loopback, AirDrop links.
+    /// VPN tunnels (utun, ipsec, ppp) are *not* hidden — they carry user traffic.
+    static func hidden(_ name: String) -> Bool {
+        name.hasPrefix("lo") || name.hasPrefix("awdl") || name.hasPrefix("llw")
+    }
+
+    public var isVPN: Bool {
+        name.hasPrefix("utun") || name.hasPrefix("ipsec") || name.hasPrefix("ppp")
+            || name.hasPrefix("tun") || name.hasPrefix("tap")
+    }
+
+    public var totalPerSecond: Double { bytesInPerSecond + bytesOutPerSecond }
+}
+
+/// Reads per-interface byte counters via `sysctl(CTL_KERN, KERN_ROUTE, AF_UNSPEC,
+/// NET_RT_IFLIST2)` and turns two snapshots into speeds.
+///
+/// Why not `getifaddrs`: its `if_data` holds only 32-bit counters on macOS and
+/// overflows within hours at gigabit speeds; `NET_RT_IFLIST2` carries
+/// `if_data64` (docs/research/platform.md).
+public enum Traffic {
+    /// The if_msghdr2 message type in the route table (net/route.h RTM_IFINFO2).
+    static let rtmIfInfo2: UInt8 = 0x12
+    /// Offsets inside `if_msghdr2` (arm64, from the macOS SDK's net/if.h and
+    /// net/if_mib.h; verified against `netstat -I en0 -b` byte-for-byte):
+    /// msglen u16 @0, version u8 @2, type u8 @3, ifm_addrs int @4,
+    /// ifm_flags int @8, ifm_index u16 @12; if_data64 @32 holds
+    /// ifi_ibytes u64 @+64 and ifi_obytes u64 @+72.
+    static let indexOffset = 12
+    static let inOffset = 32 + 64
+    static let outOffset = 32 + 72
+
+    /// One snapshot of every named interface's cumulative counters.
+    /// Loopback and Apple-internal links are left out.
+    public static func counters() -> [InterfaceCounters] {
+        var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, AF_UNSPEC, NET_RT_IFLIST2, 0]
+        var length = 0
+        guard sysctl(&mib, 6, nil, &length, nil, 0) == 0, length > 0 else { return [] }
+        var buffer = [UInt8](repeating: 0, count: length)
+        guard sysctl(&mib, 6, &buffer, &length, nil, 0) == 0 else { return [] }
+
+        var result: [InterfaceCounters] = []
+        buffer.withUnsafeBytes { raw in
+            var offset = 0
+            let end = length
+            while offset + 4 <= end {
+                let msglen = Int(raw.loadUnaligned(fromByteOffset: offset, as: UInt16.self))
+                // Short, non-interface messages (addresses, routes) are legal
+                // in the stream — skip them. An undecodable length ends the walk.
+                guard msglen >= 4, offset + msglen <= end else { break }
+                let type = raw.loadUnaligned(fromByteOffset: offset + 3, as: UInt8.self)
+                if type == rtmIfInfo2, msglen >= 64 {
+                    let index = Int(raw.loadUnaligned(fromByteOffset: offset + indexOffset, as: UInt16.self))
+                    let bytesIn = raw.loadUnaligned(fromByteOffset: offset + inOffset, as: UInt64.self)
+                    let bytesOut = raw.loadUnaligned(fromByteOffset: offset + outOffset, as: UInt64.self)
+                    if let name = interfaceName(index), !InterfaceSpeed.hidden(name) {
+                        result.append(InterfaceCounters(name: name, bytesIn: bytesIn, bytesOut: bytesOut))
+                    }
+                }
+                offset += msglen
+            }
+        }
+        return result
+    }
+
+    /// `if_indextoname` into a fixed buffer; nil when the index has no name.
+    static func interfaceName(_ index: Int) -> String? {
+        let index = UInt32(index)
+        var name = [CChar](repeating: 0, count: Int(IFNAMSIZ))
+        guard if_indextoname(index, &name) != nil else { return nil }
+        return String(decoding: name.prefix(while: { $0 != 0 }).map { UInt8(max(0, $0)) }, as: UTF8.self)
+    }
+
+    /// Per-second speeds from two snapshots. Interfaces missing from either
+    /// side (new, gone, or counter reset) produce no sample; a counter that
+    /// moved backwards clamps to zero instead of reporting negative speed.
+    public static func speeds(from previous: [InterfaceCounters],
+                              to now: [InterfaceCounters],
+                              elapsed: TimeInterval) -> [InterfaceSpeed] {
+        guard elapsed > 0 else { return [] }
+        let before = Dictionary(uniqueKeysWithValues: previous.map { ($0.name, $0) })
+        var result: [InterfaceSpeed] = []
+        for after in now {
+            guard let old = before[after.name] else { continue }
+            let inDelta = delta(from: old.bytesIn, to: after.bytesIn)
+            let outDelta = delta(from: old.bytesOut, to: after.bytesOut)
+            result.append(InterfaceSpeed(
+                name: after.name,
+                bytesInPerSecond: Double(inDelta) / elapsed,
+                bytesOutPerSecond: Double(outDelta) / elapsed
+            ))
+        }
+        return result
+    }
+
+    /// Unsigned wrap-safe difference; a reset counter reads as no traffic.
+    static func delta(from old: UInt64, to new: UInt64) -> UInt64 {
+        new >= old ? new - old : 0
+    }
+
+    /// The interface to show: the non-hidden one with the most traffic in the
+    /// window. VPN tunnels compete on equal terms, so island speed follows the
+    /// tunnel when a VPN is on. nil when nothing moved.
+    public static func active(in speeds: [InterfaceSpeed]) -> InterfaceSpeed? {
+        speeds.filter { !InterfaceSpeed.hidden($0.name) }.max { $0.totalPerSecond < $1.totalPerSecond }
+    }
+}
