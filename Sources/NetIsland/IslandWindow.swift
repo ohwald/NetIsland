@@ -111,12 +111,19 @@ final class IslandWindowController: NSObject {
                height: Island.cardHeight)
     }
 
-    /// Expanding resizes the panel to the card; collapsing returns it to the
-    /// island strip. The SwiftUI content animates alongside (same duration).
+    /// Expanding resizes the panel to the card; collapsing restores the
+    /// exact pre-expansion frame (auxiliary areas can shift by a point when
+    /// the menu bar reflows, so the frame is cached, not recomputed).
     func resize(expanded: Bool) {
         guard let panel, let screen = Self.notchScreen else { return }
-        let target = expanded ? Self.expandedFrame(on: screen)
-                              : (Self.islandFrame(on: screen) ?? panel.frame)
+        let target: NSRect
+        if expanded {
+            preExpandFrame = panel.frame
+            target = Self.expandedFrame(on: screen)
+        } else {
+            target = preExpandFrame ?? (Self.islandFrame(on: screen) ?? panel.frame)
+            preExpandFrame = nil
+        }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.35
             context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
@@ -125,9 +132,14 @@ final class IslandWindowController: NSObject {
         }
     }
 
-    /// Dock/Display changes: recompute the frame for the current notch screen.
+    /// The island frame cached when the card opened.
+    private var preExpandFrame: NSRect?
+
+    /// Dock/Display changes: recompute the frame for the current notch screen
+    /// and drop the cached frame — the geometry itself changed.
     @objc private func screenChanged() {
         guard let panel, let screen = Self.notchScreen else { return }
+        preExpandFrame = nil
         let target = model.expanded ? Self.expandedFrame(on: screen)
                                     : (Self.islandFrame(on: screen) ?? panel.frame)
         panel.setFrame(target, display: true)

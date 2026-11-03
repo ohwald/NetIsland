@@ -55,6 +55,18 @@ enum SelfTest {
             check("totals sum cumulative bytes",
                   model.totalsIn == 12_000_000 && model.totalsOut == 0)
             check("interface addresses resolve", !(model.addresses["en0"] ?? []).isEmpty)
+
+            // Row cap: six moving interfaces still show at most four rows.
+            let manyPrev = (0..<6).map { i in
+                InterfaceCounters(name: "utun\(100 + i)", bytesIn: 0, bytesOut: 0)
+            }
+            let manyNow = (0..<6).map { i in
+                InterfaceCounters(name: "utun\(100 + i)", bytesIn: UInt64(2_000_000 + i * 1000), bytesOut: 0)
+            }
+            model.apply(previous: manyPrev, now: manyNow, elapsed: 1)
+            check("row cap holds with many moving interfaces",
+                  model.interfaces.count == 4
+                  && model.interfaces.map(\.name) == ["utun105", "utun104", "utun103", "utun102"])
             // The displayed en0 IPv4 must equal what the system reports.
             let reported = shell("ipconfig getifaddr en0").trimmingCharacters(in: .whitespacesAndNewlines)
             let displayed = Traffic.addresses()["en0"]?.first { !$0.contains(":") }
@@ -81,11 +93,12 @@ enum SelfTest {
             IslandWindowController.shared.model.setExpanded(false)
             try? await Task.sleep(for: .seconds(0.9))
             if let panel = IslandWindowController.shared.panel, let collapsedFrame {
-                // Auxiliary areas can shift ~1 pt when the panel resizes
-                // (menu-bar items reflow), so allow a 2 pt tolerance.
+                // Collapse restores the cached pre-expansion frame exactly
+                // (recomputation would drift with menu-bar reflow).
                 check("collapsing returns the island strip",
-                      abs(panel.frame.width - collapsedFrame.width) < 2
-                      && abs(panel.frame.height - collapsedFrame.height) < 2,
+                      panel.frame.width == collapsedFrame.width
+                      && panel.frame.height == collapsedFrame.height
+                      && panel.frame.origin == collapsedFrame.origin,
                       "frame=\(panel.frame) collapsed=\(collapsedFrame)")
             } else {
                 check("collapsing returns the island strip", false, "no panel")
