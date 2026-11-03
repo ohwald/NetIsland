@@ -51,8 +51,11 @@ enum Snapshot {
                 if only?.contains("card") ?? true {
                     let island = IslandWindowController.shared.panel
                     // Expand for the shot, collapse afterwards; capture the
-                    // wallpaper region so the card shows in context.
-                    IslandWindowController.shared.model.setExpanded(true)
+                    // wallpaper region so the card shows in context. Seed the
+                    // graph so the curves are reviewable.
+                    let model = IslandWindowController.shared.model
+                    model.seedHistoryForSnapshot()
+                    model.setExpanded(true)
                     try? await Task.sleep(for: .seconds(0.9))
                     if let screen = island?.screen ?? NSScreen.main {
                         let primaryHeight = NSScreen.screens[0].frame.maxY

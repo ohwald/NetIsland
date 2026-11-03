@@ -89,6 +89,9 @@ struct CardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.md) {
+            GraphLegend()
+            TrafficGraph(history: model.history)
+                .frame(height: 90)
             Spacer(minLength: 0)
         }
         .padding(Island.cardPadding)

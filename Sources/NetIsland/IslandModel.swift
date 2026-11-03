@@ -2,6 +2,12 @@ import Foundation
 import Observation
 import NetIslandKit
 
+/// One graph sample: bytes per second for the displayed interface.
+struct SpeedSample: Sendable, Equatable {
+    var down: Double
+    var up: Double
+}
+
 /// Drives the island: samples interface counters once a second and publishes
 /// the speed of the busiest interface. The island renders only after the
 /// first complete sample pair — no placeholder flash.
@@ -16,6 +22,8 @@ final class IslandModel {
     /// Collapsed island strip size for the current screen (set by the window
     /// controller; the view and hit-testing read it).
     private(set) var islandHeight: CGFloat = 0
+    /// Last 60 one-second samples for the card graph (oldest first).
+    private(set) var history: [SpeedSample] = []
     /// Card expansion. `collapsing` hides card content before the shrink.
     private(set) var expanded = false
     private(set) var collapsing = false
@@ -94,10 +102,30 @@ final class IslandModel {
             // Nothing moved on any interface: keep the interface name.
             download = 0
             upload = 0
+            recordSample(SpeedSample(down: 0, up: 0))
             return
         }
         download = active.bytesInPerSecond
         upload = active.bytesOutPerSecond
         interfaceName = active.name
+        recordSample(SpeedSample(down: download, up: upload))
+    }
+
+    /// Graph buffer: one sample per poll, 60 kept, oldest drops first.
+    func recordSample(_ sample: SpeedSample) {
+        history.append(sample)
+        if history.count > 60 { history.removeFirst(history.count - 60) }
+    }
+
+    /// Snapshot/preview fixture: a plausible minute of traffic that tapers to
+    /// idle at the end, so appending live samples doesn't draw a cliff.
+    /// Only ever called from snapshot mode.
+    func seedHistoryForSnapshot() {
+        history = (0..<60).map { i in
+            let wave = sin(Double(i) / 9)
+            let taper = i >= 55 ? Double(59 - i) / 5 : 1
+            return SpeedSample(down: (14_000_000 + wave * 6_000_000) * taper,
+                               up: (1_800_000 + cos(Double(i) / 7) * 900_000) * taper)
+        }
     }
 }

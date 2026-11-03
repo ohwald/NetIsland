@@ -49,6 +49,10 @@ enum SelfTest {
             model.apply(previous: idleNow, now: tunnel, elapsed: 1)
             check("moving tunnel wins over busier physical", model.interfaceName == "utun5")
 
+            // S-007: the graph buffer holds at most 60 samples.
+            for _ in 0..<70 { model.apply(previous: idleNow, now: tunnel, elapsed: 1) }
+            check("graph history caps at 60 samples", model.history.count == 60)
+
             // S-006: expansion resizes the panel to the card and back.
             let collapsedFrame = IslandWindowController.shared.panel?.frame
             IslandWindowController.shared.model.setExpanded(true)

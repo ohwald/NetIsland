@@ -82,7 +82,7 @@ Depends: S-006
 Acceptance:
 - [unit] Ring buffer holds 60 one-second samples; new sample drops the oldest.
 - [snap] Two distinguishable curves with axis-free minimal styling; empty state before 60 s is a partial curve, not a blank card.
-Status: todo
+Status: doing
 
 ### S-008 Per-interface detail rows
 As the user, each active interface shows one row: type badge (Wi-Fi/Ethernet/VPN), name, IP, live speed.
