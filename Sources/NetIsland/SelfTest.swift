@@ -162,6 +162,9 @@ enum SelfTest {
                 print("SKIP public IP fetch (endpoint unreachable)")
             }
 
+            // S-015: the global hotkey registered with the system.
+            check("global hotkey ⌥⌘N registered", HotKey.registered)
+
             if let panel = IslandWindowController.shared.panel,
                let screen = IslandWindowController.notchScreen,
                let expected = IslandWindowController.islandFrame(on: screen) {

@@ -161,7 +161,7 @@ Screens: 02-expanded.png
 Depends: S-006
 Acceptance:
 - [self] Hotkey works while another app has focus; fires once per press; doesn't type into the frontmost app.
-Status: todo
+Status: doing
 
 ## M5 Polish
 

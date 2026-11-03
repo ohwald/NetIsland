@@ -71,6 +71,11 @@ final class IslandModel {
         addresses[name]?.first
     }
 
+    /// Click, hotkey, and accessibility action all land here.
+    func toggleExpanded() {
+        setExpanded(!expanded)
+    }
+
     func setExpanded(_ value: Bool) {
         guard expanded != value else { return }
         if value { refreshPublicIPIfNeeded() }

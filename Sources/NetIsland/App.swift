@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         IslandWindowController.shared.show()
+        HotKey.register()
         Snapshot.runIfRequested()
         SelfTest.runIfRequested()
     }
