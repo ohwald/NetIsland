@@ -36,9 +36,11 @@ Two adjacent categories; nobody owns the combination.
 |Alcove|$14.99|direct|✘|✔|✘|
 
 ## Decisions
-1. **Positioning: compact live up/down + region inside the closed notch state; click expands details.** No mainstream notch app does this — the closed state is unused everywhere except Notchy's flyout and Atoll's expanded panel [V](market table). No planned test needed (positioning, not claim).
+1. **Positioning: compact live up/down + region inside the closed notch state; click expands details.** Within the surveyed set, no mainstream notch app does this — the closed state is unused everywhere except Notchy's flyout and Atoll's expanded panel [V](market table). This is a claim about the surveyed apps only [U] beyond them. No planned test needed (positioning, not claim).
 2. **Compact state must be glanceable and calm** (speed + region), expanded view carries detail [V](NetPulse, Atoll, Notchy patterns).
 3. **Privacy/efficiency/local-only measurement + macOS-26 compat are differentiators** — battery-drain and CPU complaints dominate notch apps [V](reviews.md patterns).
+
+Long tail not reviewed in depth (pattern references only): NetPulse, OneNotch, NotchBay, Droppy, MediaMate.
 
 ## Open questions
 - [U] Whether the closed-notch compact readout is sustainable at 1 Hz redraw with negligible CPU — test with the v1 probe build (Energy impact in Activity Monitor).

@@ -34,6 +34,21 @@ enum SelfTest {
             model.sample()
             check("island model is ready after two samples", model.isReady)
 
+            // Deterministic transitions with injected snapshots — no live
+            // traffic needed: idle zeroes, traffic publishes, tunnel wins.
+            let idleNow = [InterfaceCounters(name: "en0", bytesIn: 1_000_000, bytesOut: 500_000),
+                           InterfaceCounters(name: "utun5", bytesIn: 1_000_000, bytesOut: 0)]
+            model.apply(previous: idleNow, now: idleNow, elapsed: 1)
+            check("idle sample zeroes speeds", model.download == 0 && model.upload == 0)
+            let busy = [InterfaceCounters(name: "en0", bytesIn: 19_000_000, bytesOut: 1_500_000)]
+            model.apply(previous: idleNow, now: busy, elapsed: 1)
+            check("traffic sample publishes en0 speed",
+                  model.download == 18_000_000 && model.upload == 1_000_000 && model.interfaceName == "en0")
+            let tunnel = [InterfaceCounters(name: "en0", bytesIn: 10_000_000, bytesOut: 0),
+                          InterfaceCounters(name: "utun5", bytesIn: 2_000_000, bytesOut: 0)]
+            model.apply(previous: idleNow, now: tunnel, elapsed: 1)
+            check("moving tunnel wins over busier physical", model.interfaceName == "utun5")
+
             if let panel = IslandWindowController.shared.panel,
                let screen = IslandWindowController.notchScreen,
                let expected = IslandWindowController.islandFrame(on: screen) {

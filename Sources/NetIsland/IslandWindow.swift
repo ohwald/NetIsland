@@ -46,12 +46,16 @@ final class IslandWindowController: NSObject {
     }
 
     /// Island frame for a screen: centered on the notch, its full height,
-    /// widened by the ear overhang on both sides.
+    /// widened by the ear overhang on both sides. nil when the screen has no
+    /// notch or the auxiliary areas do not describe one.
     static func islandFrame(on screen: NSScreen) -> NSRect? {
         guard screen.safeAreaInsets.top > 0 else { return nil }
-        let left = screen.auxiliaryTopLeftArea ?? .zero
-        let right = screen.auxiliaryTopRightArea ?? .zero
+        guard let left = screen.auxiliaryTopLeftArea,
+              let right = screen.auxiliaryTopRightArea else { return nil }
         let notchWidth = screen.frame.width - left.width - right.width
+        // The two flanks must leave a plausible notch: present, centered-ish,
+        // and far from the whole screen width.
+        guard notchWidth > 40, notchWidth < screen.frame.width / 2 else { return nil }
         let width = notchWidth + 2 * Island.earOverhang
         let height = screen.safeAreaInsets.top
         return NSRect(x: screen.frame.midX - width / 2,

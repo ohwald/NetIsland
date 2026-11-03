@@ -71,7 +71,9 @@ public enum Traffic {
                 // in the stream — skip them. An undecodable length ends the walk.
                 guard msglen >= 4, offset + msglen <= end else { break }
                 let type = raw.loadUnaligned(fromByteOffset: offset + 3, as: UInt8.self)
-                if type == rtmIfInfo2, msglen >= 64 {
+                // Counter reads extend through outOffset + 8: a truncated
+                // record must not be parsed.
+                if type == rtmIfInfo2, msglen >= outOffset + 8 {
                     let index = Int(raw.loadUnaligned(fromByteOffset: offset + indexOffset, as: UInt16.self))
                     let bytesIn = raw.loadUnaligned(fromByteOffset: offset + inOffset, as: UInt64.self)
                     let bytesOut = raw.loadUnaligned(fromByteOffset: offset + outOffset, as: UInt64.self)
@@ -120,10 +122,22 @@ public enum Traffic {
         new >= old ? new - old : 0
     }
 
-    /// The interface to show: the non-hidden one with the most traffic in the
-    /// window. VPN tunnels compete on equal terms, so island speed follows the
-    /// tunnel when a VPN is on. nil when nothing moved.
+    /// The interface to show. A tunnel that is actually moving wins — VPN
+    /// traffic is encapsulated, so the physical NIC underneath double-counts
+    /// it and can otherwise beat the tunnel in raw bytes. macOS keeps several
+    /// utun interfaces alive (system services), so the busiest moving tunnel
+    /// is the user's likely VPN, not the first one. Without moving tunnel
+    /// traffic, the busiest non-hidden interface wins. nil when the list is
+    /// empty.
     public static func active(in speeds: [InterfaceSpeed]) -> InterfaceSpeed? {
-        speeds.filter { !InterfaceSpeed.hidden($0.name) }.max { $0.totalPerSecond < $1.totalPerSecond }
+        let visible = speeds.filter { !InterfaceSpeed.hidden($0.name) }
+        let movingTunnels = visible.filter { $0.isVPN && $0.totalPerSecond > tunnelTrafficFloor }
+        if let tunnel = movingTunnels.max(by: { $0.totalPerSecond < $1.totalPerSecond }) {
+            return tunnel
+        }
+        return visible.max { $0.totalPerSecond < $1.totalPerSecond }
     }
+
+    /// Above this the tunnel counts as "carrying traffic" (1 KB/s).
+    static let tunnelTrafficFloor: Double = 1024
 }

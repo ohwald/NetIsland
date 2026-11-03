@@ -7,8 +7,8 @@ public enum SpeedFormat {
     public static let units = ["KB/s", "MB/s", "GB/s", "TB/s"]
 
     /// 0 → ("0.0", "KB/s"); 1_000_000 → ("1.0", "MB/s");
-    /// 18_400_000 → ("18.4", "MB/s"); anything past 999.9 TB clamps to
-    /// ("999.9", "TB+"). Negative input reads as zero.
+    /// 18_400_000 → ("18.4", "MB/s"); 1.2 GB/s → ("1.2", "GB/s").
+    /// Negative input reads as zero.
     public static func format(_ bytesPerSecond: Double) -> (value: String, unit: String) {
         var value = max(0, bytesPerSecond)
         // -1 = bytes; the first division lands in units[0] (KB/s).
@@ -18,9 +18,6 @@ public enum SpeedFormat {
         while index < units.count - 1, round(value * 10) >= 10000 {
             value /= 1000
             index += 1
-        }
-        if index == units.count - 1, round(value * 10) >= 10000 {
-            return ("999.9", "TB+")
         }
         // Values under 1000 B/s never went through the loop: land them in KB/s.
         if index < 0 {

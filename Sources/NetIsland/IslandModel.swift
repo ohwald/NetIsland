@@ -53,8 +53,13 @@ final class IslandModel {
             return
         }
         let elapsed = Date().timeIntervalSince(last)
-        let speeds = Traffic.speeds(from: previous, to: now, elapsed: elapsed)
+        apply(previous: previous, now: now, elapsed: elapsed)
         previous = now
+    }
+
+    /// Testable core of `sample`: two snapshots in, published state out.
+    func apply(previous: [InterfaceCounters], now: [InterfaceCounters], elapsed: TimeInterval) {
+        let speeds = Traffic.speeds(from: previous, to: now, elapsed: elapsed)
         isReady = true
         guard let active = Traffic.active(in: speeds) else {
             // Nothing moved on any interface: keep the interface name.

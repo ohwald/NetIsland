@@ -47,6 +47,6 @@ Installed monitor/menu-bar/notch apps on this Mac: `eu.exelban.Stats`, `me.wayda
 |Timer|1 Hz Timer on `.common` run loop|[V](nosleeplab)|
 
 ## Open questions (each needs a probe before trusting)
-- [U] Sandboxed app + `NET_RT_IFLIST2` — build a sandboxed probe that prints `ifi_ibytes` deltas; also reveals 1 KiB batching / 4 GiB truncation on this macOS build.
-- [U] Window level that survives fullscreen spaces — throwaway borderless window test with `.statusBar` vs `.mainMenuWindow` vs `CGShieldingWindowLevel()`.
+- ~~[U] Sandboxed app + `NET_RT_IFLIST2`~~ **Resolved 2026-11-04, probe PASS**: an app signed with `com.apple.security.app-sandbox` runs the full self-test 10/10 and reads counters. On this build (macOS 27.0.1) the app's counters match `netstat -I en0 -b` byte-for-byte at 203 GB received — no 4 GiB truncation, no visible 1 KiB batching for this app's reads. Re-check batching on release signing before App Store submission.
+- [U] Window level that survives fullscreen spaces — partially resolved: `.statusBar` renders above menu bar and Dock (island visible in menu-bar strip captures); fullscreen-space behavior is S-013's probe.
 - [U] geo-IP service reachability from this network (Clash Verge installed → proxy may affect results).

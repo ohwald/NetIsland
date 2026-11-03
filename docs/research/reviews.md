@@ -36,6 +36,8 @@ Dislikes that repeat (**our chance to do better**):
 5. **Dark-mode illegibility and jittery digits** — tabular digits + contrast-checked text.
 6. **"I basically never look at it" uninstalls** — value = glanceability, calm idle state.
 
+Source quality note: Notchy's row leans on the vendor's own pages ([V] vendor claims — their FAQ, reviews page, and pros/cons list), not independent reviews; treat its praise as marketing until independently confirmed.
+
 ## Decisions
 1. **Collapsed island is ultra-light: 1 Hz text, no graphs/animations while closed, no visuals by default** — battery complaints kill this category [V](patterns 1). Planned test: Energy impact ≤ "Low" over 30 min idle in Activity Monitor.
 2. **Fullscreen auto-hide + notchless pill fallback in v1** — pattern 2; probe test in scaffold self-test.

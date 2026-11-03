@@ -42,7 +42,7 @@ Acceptance:
 UX:
 - Flow: each poll -> format(bytes/sec) -> render both rows; unit boundary crossing swaps suffix only, digits keep width
 - Surface: inline text inside the Island (no interaction)
-- States: zero renders `0.0` (dimming is S-016, not here); values ≥1000 TB clamp display to `999.9 TB+`
+- States: zero renders `0.0` (dimming is S-016, not here)
 - Words: unit suffixes lowercase `KB/s MB/s GB/s`; single decimal; `↑`/`↓` prefix each row
 - Access: VoiceOver reads "18.4 megabytes per second" not the glyphs; Reduce Motion has no effect here (no animation in this story)
 Status: done

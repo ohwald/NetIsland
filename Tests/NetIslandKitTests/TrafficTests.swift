@@ -19,7 +19,8 @@ struct SpeedFormatTests {
     }
 
     @Test func clampAndNegatives() {
-        #expect(SpeedFormat.format(1_500 * 1_000_000_000_000) == ("999.9", "TB+"))
+        // Beyond TB/s the unit list ends; the number simply grows.
+        #expect(SpeedFormat.format(1_500 * 1_000_000_000_000) == ("1500.0", "TB/s"))
         #expect(SpeedFormat.format(-5) == ("0.0", "KB/s"))
     }
 
@@ -85,10 +86,33 @@ struct TrafficTests {
             InterfaceSpeed(name: "lo0", bytesInPerSecond: 9_000, bytesOutPerSecond: 9_000),
         ]
         let active = Traffic.active(in: speeds)
-        #expect(active?.name == "utun5") // the VPN wins over Wi-Fi; loopback never hidden-included
+        #expect(active?.name == "utun5") // a moving tunnel wins over the busier-looking physical NIC
         #expect(Traffic.active(in: []) == nil)
         let idle = [InterfaceSpeed(name: "en0", bytesInPerSecond: 0, bytesOutPerSecond: 0)]
         #expect(Traffic.active(in: idle)?.name == "en0") // idle still names the fallback interface
+    }
+
+    @Test func idleTunnelYieldsToBusierPhysical() {
+        // A tunnel below the traffic floor must not hijack the display.
+        let speeds = [
+            InterfaceSpeed(name: "en0", bytesInPerSecond: 50_000, bytesOutPerSecond: 5_000),
+            InterfaceSpeed(name: "utun5", bytesInPerSecond: 10, bytesOutPerSecond: 10),
+        ]
+        #expect(Traffic.active(in: speeds)?.name == "en0")
+    }
+
+    @Test func busiestMovingTunnelWinsOverBackgroundTunnels() {
+        // Several tunnels move at once (macOS keeps system utuns alive):
+        // the island follows the busiest one, not an arbitrary first.
+        let speeds = [
+            InterfaceSpeed(name: "utun3", bytesInPerSecond: 500, bytesOutPerSecond: 400),
+            InterfaceSpeed(name: "utun5", bytesInPerSecond: 4_000, bytesOutPerSecond: 4_000),
+            InterfaceSpeed(name: "utun9", bytesInPerSecond: 12_000, bytesOutPerSecond: 12_000),
+            InterfaceSpeed(name: "en0", bytesInPerSecond: 90_000, bytesOutPerSecond: 9_000),
+        ]
+        #expect(Traffic.active(in: speeds)?.name == "utun9")
+        let withoutBusiest = speeds.filter { $0.name != "utun9" }
+        #expect(Traffic.active(in: withoutBusiest)?.name == "utun5")
     }
 
     @Test func hiddenInterfaceRules() {
