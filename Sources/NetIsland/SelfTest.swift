@@ -56,7 +56,7 @@ enum SelfTest {
             // S-011: the region cache is keyed by network signature; a hit
             // publishes with no network, a miss keeps the previous region.
             // Earlier live samples may have started a real fetch — drain it.
-            for _ in 0..<40 where model.isFetchingRegion {
+            for _ in 0..<40 where model.regionInFlight {
                 try? await Task.sleep(for: .milliseconds(200))
             }
             let region = GeoLocation(ip: "203.0.113.9", city: "Hong Kong", countryCode: "HK")
@@ -68,12 +68,22 @@ enum SelfTest {
                   model.region == region)
             // Network gone (nil signature): the stale region must clear once
             // any in-flight fetch drains.
-            for _ in 0..<40 where model.isFetchingRegion {
+            for _ in 0..<40 where model.regionInFlight {
                 try? await Task.sleep(for: .milliseconds(200))
             }
             model.refreshRegion(signature: nil)
             check("no network clears the region", model.region == nil && model.regionSignature == nil)
             model.regionCache["en0/1.2.3.4"] = region
+
+            // S-012: NWPathMonitor offline verdict clears the region even
+            // when the signature itself is unchanged; recovery republishes.
+            model.networkSatisfied = false
+            model.regionCache["en0/1.2.3.4"] = region
+            model.refreshRegion(signature: "en0/1.2.3.4")
+            check("offline clears the region despite unchanged signature", model.region == nil)
+            model.networkSatisfied = true
+            model.refreshRegion(signature: "en0/1.2.3.4")
+            check("recovery republishes the cached region", model.region == region)
 
             // S-008: rows, totals, and addresses from the same snapshots.
             check("detail rows list interfaces busiest first",

@@ -43,6 +43,7 @@ struct IslandView: View {
         let down = SpeedFormat.format(model.download)
         let up = SpeedFormat.format(model.upload)
         let shared = SpeedFormat.sharedUnit(down, up)
+        let animating = !reduceMotion && !Snapshot.isActive
         return HStack(spacing: Space.sm) {
             direction("↓", down, shared: shared)
             direction("↑", up, shared: shared)
@@ -62,9 +63,9 @@ struct IslandView: View {
         .foregroundStyle(Surface.islandText)
         .frame(height: model.islandHeight)
         .frame(maxWidth: .infinity)
-        .contentTransition(.numericText())
-        .animation(reduceMotion ? nil : Motion.numberRoll, value: model.download)
-        .animation(reduceMotion ? nil : Motion.numberRoll, value: model.upload)
+        .contentTransition(animating ? .numericText() : .identity)
+        .animation(animating ? Motion.numberRoll : nil, value: model.download)
+        .animation(animating ? Motion.numberRoll : nil, value: model.upload)
         .allowsHitTesting(false) // the tap target is the shape beneath
     }
 

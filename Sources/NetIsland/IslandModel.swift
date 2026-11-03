@@ -1,6 +1,7 @@
 import AppKit
 import CoreWLAN
 import Foundation
+import Network
 import Observation
 import NetIslandKit
 
@@ -29,9 +30,8 @@ final class IslandModel {
     /// name → ip strings for the detail rows, refreshed on every poll.
     private(set) var addresses: [String: [String]] = [:]
     /// Public IP and region from a geo-IP fetch; refreshed when the network
-    /// changes and when the card opens.
+    /// changes and when the card opens. `publicIPLoading` tracks the fetch.
     private(set) var region: GeoLocation?
-    private(set) var publicIPLoading = false
     /// The last copied value, shown as "Copied" feedback for a moment.
     private(set) var copied: String?
     /// Collapsed island strip size for the current screen (set by the window
@@ -123,6 +123,14 @@ final class IslandModel {
     /// region is worse than no region (S-012).
     func refreshRegion(signature: String?) {
         guard !regionInFlight else { return }
+        guard networkSatisfied else {
+            // Offline: a stale region would read as truth.
+            if region != nil || regionSignature != nil {
+                region = nil
+                regionSignature = nil
+            }
+            return
+        }
         guard let signature else {
             // No network to geolocate: a stale region would read as truth.
             if region != nil || regionSignature != nil {
@@ -158,11 +166,15 @@ final class IslandModel {
 
     /// Region cache keyed by network signature (internal for SelfTest).
     @ObservationIgnored var regionCache: [String: GeoLocation] = [:]
-    /// True while a geo fetch is running (SelfTest waits for it to drain).
-    var isFetchingRegion: Bool { regionInFlight }
+    /// True while a geo fetch is running.
+    private(set) var regionInFlight = false
+    /// Drives the public-row loading state and the offline region rule.
+    var publicIPLoading: Bool { regionInFlight }
+    /// NWPathMonitor verdict (internal for SelfTest). False = offline: the
+    /// region clears and fetches stop until the network recovers.
+    @ObservationIgnored var networkSatisfied = true
     /// The signature the published region belongs to (internal for SelfTest).
     @ObservationIgnored var regionSignature: String?
-    @ObservationIgnored private var regionInFlight = false
     @ObservationIgnored private var regionAttempt: Date = .distantPast
 
     @ObservationIgnored private var previous: [InterfaceCounters] = []
@@ -184,14 +196,30 @@ final class IslandModel {
         // .common: keep ticking while menus or other run-loop modes are active.
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+        // Offline: the region clears (no fetches while unsatisfied); on
+        // recovery the next poll refetches.
+        monitor.pathUpdateHandler = { @Sendable [weak self] path in
+            let satisfied = path.status == .satisfied
+            Task { @MainActor in self?.setNetworkSatisfied(satisfied) }
+        }
+        monitor.start(queue: DispatchQueue(label: "NetIsland.networkPath"))
         sample()
     }
 
     func stop() {
         timer?.invalidate()
         timer = nil
+        monitor.cancel()
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
         self.activity = nil
+    }
+
+    @ObservationIgnored private let monitor = NWPathMonitor()
+
+    func setNetworkSatisfied(_ satisfied: Bool) {
+        guard networkSatisfied != satisfied else { return }
+        networkSatisfied = satisfied
+        refreshRegionIfNeeded()
     }
 
     /// One poll. The first poll only records a baseline; every later one

@@ -10,6 +10,12 @@ import SwiftUI
 /// APP_SNAPSHOT_PAGES=island,settings limits the pages.
 /// Add APP_ACCENT=<id> to see the pages in another accent.
 enum Snapshot {
+    /// True while snapshot mode runs: views settle animations so captures
+    /// are deterministic.
+    static var isActive: Bool {
+        !(ProcessInfo.processInfo.environment["APP_SNAPSHOT"] ?? "").isEmpty
+    }
+
     static func runIfRequested() {
         let env = ProcessInfo.processInfo.environment
         guard let dir = env["APP_SNAPSHOT"], !dir.isEmpty else { return }
@@ -25,6 +31,10 @@ enum Snapshot {
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
             // The island needs two 1 Hz samples before it renders.
             try? await Task.sleep(for: .seconds(2.5))
+            // Seed before any capture: the island strip shows the region too.
+            if only?.contains("island") ?? true || only?.contains("card") ?? true {
+                IslandWindowController.shared.model.seedRegionForSnapshot()
+            }
             for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", NSAppearance.Name.darkAqua)] {
                 NSApp.appearance = NSAppearance(named: appearance)
                 if only?.contains("island") ?? true {
