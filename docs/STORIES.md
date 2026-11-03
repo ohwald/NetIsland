@@ -122,7 +122,7 @@ Acceptance:
 - [unit] Cache keyed by network identity (gateway/route signature); same network → no refetch.
 - [self] Switching Wi-Fi networks updates region within seconds of the next poll; no location permission prompt ever appears.
 - [self] Probe: chosen HTTPS geo-IP endpoint reachable on this network (Clash Verge proxy noted); no ATS exception in Info.plist.
-Status: todo
+Status: done
 
 ### S-012 Show region in island and card; degrade offline
 As the user, the collapsed island shows city+country next to speeds; offline, speeds stay and region hides.
@@ -131,7 +131,7 @@ Depends: S-011
 Acceptance:
 - [snap] Island layout holds `↑x.x ↓x.x` + region within notch width; region omitted (not truncated mid-glyph) when unknown.
 - [self] Network off → region disappears after fetch timeout; speeds keep updating at 0.0.
-Status: doing
+Status: done
 
 ## M4 Adapt: fullscreen, notchless, hotkey
 

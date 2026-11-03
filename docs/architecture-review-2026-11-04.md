@@ -50,3 +50,10 @@ Plan: one commit at M4 start.
 None — no `Strong` cards. The codebase is small, layered correctly, and
 its logic is testable without the app. Re-check at the end of M3 or when
 any file passes 400 lines.
+
+## M3 re-check (2026-11-04)
+Region feature added GeoIP.swift (Kit, 45 lines) and ~80 lines across
+IslandModel/IslandView. Largest files: IslandView ~260, IslandModel ~250 —
+both under the 400-line signal. No new Strong cards. Watch IslandModel:
+M4/M5 layout state should move to an IslandLayout type per the M2
+Speculative card before it passes 300 lines.
