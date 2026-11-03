@@ -157,7 +157,7 @@ struct CardView: View {
                 .font(.system(size: 10))
                 .foregroundStyle(Surface.islandSecondary)
             Spacer(minLength: Space.sm)
-            copyButton(model.publicIP ?? (model.publicIPLoading ? "…" : "—"),
+            copyButton(model.publicIPText ?? (model.publicIPLoading ? "…" : "—"),
                        loading: model.publicIPLoading)
         }
     }

@@ -34,6 +34,10 @@ enum SelfTest {
             model.sample()
             check("island model is ready after two samples", model.isReady)
 
+            // Everything below is deterministic: freeze the sampler so live
+            // polls cannot race the injected-snapshot fixtures.
+            model.stop()
+
             // Deterministic transitions with injected snapshots — no live
             // traffic needed: idle zeroes, traffic publishes, tunnel wins.
             let idleNow = [InterfaceCounters(name: "en0", bytesIn: 1_000_000, bytesOut: 500_000),
@@ -48,6 +52,20 @@ enum SelfTest {
                           InterfaceCounters(name: "utun5", bytesIn: 2_000_000, bytesOut: 0)]
             model.apply(previous: idleNow, now: tunnel, elapsed: 1)
             check("moving tunnel wins over busier physical", model.interfaceName == "utun5")
+
+            // S-011: the region cache is keyed by network signature; a hit
+            // publishes with no network, a miss keeps the previous region.
+            // Earlier live samples may have started a real fetch — drain it.
+            for _ in 0..<40 where model.isFetchingRegion {
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            let region = GeoLocation(ip: "203.0.113.9", city: "Hong Kong", countryCode: "HK")
+            model.regionCache["en0/1.2.3.4"] = region
+            model.refreshRegion(signature: "en0/1.2.3.4")
+            check("region resolves from cache without network", model.region == region)
+            model.refreshRegion(signature: "en0/changed-network")
+            check("unknown signature keeps previous region until fetch lands",
+                  model.region == region)
 
             // S-008: rows, totals, and addresses from the same snapshots.
             check("detail rows list interfaces busiest first",
@@ -120,8 +138,8 @@ enum SelfTest {
 
             // S-010: the public IP fetch is best-effort — recorded, not
             // failed, when the endpoint is unreachable (offline runs).
-            if let fetched = try? await PublicIP.fetch() {
-                check("public IP fetch returns an address", !fetched.isEmpty, fetched)
+            if let fetched = try? await GeoIP.fetch() {
+                check("public IP fetch returns an address", !fetched.ip.isEmpty, fetched.ip)
             } else {
                 print("SKIP public IP fetch (endpoint unreachable)")
             }

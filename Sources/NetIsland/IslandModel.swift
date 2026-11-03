@@ -28,8 +28,9 @@ final class IslandModel {
     private(set) var totalsOut: Double = 0
     /// name → ip strings for the detail rows, refreshed on every poll.
     private(set) var addresses: [String: [String]] = [:]
-    /// Public IP from a geo-IP text endpoint; refreshed when the card opens.
-    private(set) var publicIP: String?
+    /// Public IP and region from a geo-IP fetch; refreshed when the network
+    /// changes and when the card opens.
+    private(set) var region: GeoLocation?
     private(set) var publicIPLoading = false
     /// The last copied value, shown as "Copied" feedback for a moment.
     private(set) var copied: String?
@@ -83,6 +84,9 @@ final class IslandModel {
         islandHeight = height
     }
 
+    /// Public IPv4 for the card row: the geo fetch's own IP.
+    var publicIPText: String? { region?.ip }
+
     /// Copies to the pasteboard and flashes "Copied" on the row.
     func copy(_ value: String) {
         let pasteboard = NSPasteboard.general
@@ -95,20 +99,55 @@ final class IslandModel {
         }
     }
 
-    /// Fetches the public IP when the card opens, at most once per 5 minutes
-    /// (the geo-IP endpoint also serves the region in M3). Best-effort.
+    /// Fetches region + public IP when the card opens, at most once per
+    /// network per 15 s (failure cooldown). Best-effort.
     func refreshPublicIPIfNeeded() {
-        guard Date().timeIntervalSince(publicIPFetchedAt) > 300, !publicIPLoading else { return }
-        publicIPFetchedAt = Date()
-        publicIPLoading = true
+        refreshRegionIfNeeded()
+    }
+
+    /// The network signature: busiest interface + its IP. Changes whenever
+    /// the network — or its public exit — changes.
+    func networkSignature() -> String? {
+        guard let first = interfaces.first else { return nil }
+        return first.name + "/" + (ipText(for: first.name) ?? "noip")
+    }
+
+    func refreshRegionIfNeeded() {
+        refreshRegion(signature: networkSignature())
+    }
+
+    /// Region cache keyed by network signature. A cache hit publishes at
+    /// once; a miss fetches (with a 15 s failure cooldown). Testable with an
+    /// injected signature.
+    func refreshRegion(signature: String?) {
+        guard !regionInFlight else { return }
+        guard let signature, signature != regionSignature else { return }
+        if let cached = regionCache[signature] {
+            region = cached
+            regionSignature = signature
+            return
+        }
+        guard Date().timeIntervalSince(regionAttempt) > 15 else { return }
+        regionInFlight = true
+        regionAttempt = Date()
         Task { [weak self] in
-            let ip = try? await PublicIP.fetch()
-            self?.publicIPLoading = false
-            if let ip { self?.publicIP = ip }
+            let location = try? await GeoIP.fetch()
+            guard let self else { return }
+            regionInFlight = false
+            guard let location else { return }
+            self.regionCache[signature] = location
+            self.region = location
+            self.regionSignature = signature
         }
     }
 
-    @ObservationIgnored private var publicIPFetchedAt: Date = .distantPast
+    /// Region cache keyed by network signature (internal for SelfTest).
+    @ObservationIgnored var regionCache: [String: GeoLocation] = [:]
+    /// True while a geo fetch is running (SelfTest waits for it to drain).
+    var isFetchingRegion: Bool { regionInFlight }
+    @ObservationIgnored private var regionSignature: String?
+    @ObservationIgnored private var regionInFlight = false
+    @ObservationIgnored private var regionAttempt: Date = .distantPast
 
     @ObservationIgnored private var previous: [InterfaceCounters] = []
     @ObservationIgnored private var lastSample: Date?
@@ -151,6 +190,7 @@ final class IslandModel {
         let elapsed = Date().timeIntervalSince(last)
         apply(previous: previous, now: now, elapsed: elapsed)
         previous = now
+        refreshRegionIfNeeded()
     }
 
     /// Testable core of `sample`: two snapshots in, published state out.
