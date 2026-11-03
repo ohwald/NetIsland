@@ -91,11 +91,19 @@ enum SelfTest {
                 check("collapsing returns the island strip", false, "no panel")
             }
 
-            // S-010: copy writes exactly the shown value to the pasteboard.
-            model.copy("203.0.113.9")
-            check("copy writes the exact IP to the pasteboard",
-                  NSPasteboard.general.string(forType: .string) == "203.0.113.9"
-                  && model.copied == "203.0.113.9")
+            // S-010: copy writes exactly the DISPLAYED IP to the pasteboard,
+            // and copying never collapses the card.
+            model.setExpanded(true)
+            try? await Task.sleep(for: .seconds(0.8))
+            let displayedIP = model.ipText(for: model.interfaces.first?.name ?? "en0")
+                ?? "203.0.113.9"
+            model.copy(displayedIP)
+            check("copy writes the displayed IP to the pasteboard",
+                  NSPasteboard.general.string(forType: .string) == displayedIP
+                  && model.copied == displayedIP)
+            check("copying does not collapse the card", model.expanded)
+            model.setExpanded(false)
+            try? await Task.sleep(for: .seconds(0.9))
 
             // S-010: the public IP fetch is best-effort — recorded, not
             // failed, when the endpoint is unreachable (offline runs).
