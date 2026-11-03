@@ -196,6 +196,8 @@ final class IslandModel {
     private(set) var regionInFlight = false
     /// Drives the public-row loading state and the offline region rule.
     var publicIPLoading: Bool { regionInFlight }
+    /// Below Traffic.idleFloor the flanks dim their digits (S-016).
+    var isIdle: Bool { download + upload < Traffic.idleFloor }
     /// NWPathMonitor verdict (internal for SelfTest). False = offline: the
     /// region clears and fetches stop until the network recovers.
     @ObservationIgnored var networkSatisfied = true

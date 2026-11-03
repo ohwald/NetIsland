@@ -82,11 +82,12 @@ struct IslandView: View {
     private func flank(_ arrow: String, _ formatted: (value: String, unit: String),
                        shared: String?, leading: Bool) -> some View {
         let materialized = model.pill || model.hovered
-        let ink: Color = materialized ? Surface.islandText : .primary
+        let dimmed = model.isIdle && !materialized
+        let ink: Color = materialized ? (dimmed ? Surface.islandSecondary : Surface.islandText) : .primary
         let muted: Color = materialized ? Surface.islandSecondary : .secondary
         return HStack(spacing: 2) {
             Text(arrow).foregroundStyle(muted)
-            Text(formatted.value).foregroundStyle(ink)
+            Text(formatted.value).foregroundStyle(dimmed ? muted : ink)
             if shared == nil {
                 Text(formatted.unit).foregroundStyle(muted)
             } else if !leading {
@@ -168,6 +169,8 @@ struct CardView: View {
         let down = SpeedFormat.format(speed.bytesInPerSecond)
         let up = SpeedFormat.format(speed.bytesOutPerSecond)
         let shared = SpeedFormat.sharedUnit(down, up)
+        let dimmed = speed.totalPerSecond < Traffic.idleFloor
+        let valueInk: Color = dimmed ? Surface.islandSecondary : Surface.islandText
         return HStack(spacing: Space.sm) {
             Text(model.typeLabel(for: speed))
                 .font(.system(size: 10, weight: .semibold))
@@ -176,6 +179,7 @@ struct CardView: View {
                 .background(Capsule().fill(Surface.islandHairline))
             Text(speed.name)
                 .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(valueInk)
             Spacer(minLength: Space.sm)
             if let ip = model.ipText(for: speed.name) {
                 copyButton(ip)
@@ -183,11 +187,12 @@ struct CardView: View {
                 Text("—")
                     .font(.system(size: 11).monospacedDigit())
                     .foregroundStyle(Surface.islandSecondary)
-                    .frame(maxWidth: 120, alignment: .trailing)
+                    .frame(maxWidth: 108, alignment: .trailing)
             }
             Text(speedLabel(down: down, up: up, shared: shared))
                 .font(.system(size: 11, weight: .medium).monospacedDigit())
-                .frame(minWidth: 96, alignment: .trailing)
+                .foregroundStyle(valueInk)
+                .frame(minWidth: 124, alignment: .trailing)
         }
     }
 

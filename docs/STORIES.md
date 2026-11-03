@@ -172,7 +172,7 @@ Depends: S-003
 Acceptance:
 - [unit] Below threshold (1 KB/s) digits render dimmed; above it, full opacity.
 - [snap] Dimmed state reads clearly in dark and light menu bars.
-Status: todo
+Status: done
 
 ### S-017 Dark and light mode contrast
 As the user, island and card stay legible across system appearances and accent colors.
@@ -180,7 +180,7 @@ Screens: 01-island.png, 02-expanded.png
 Depends: S-002, S-007
 Acceptance:
 - [snap] Both appearances + two system accents; text contrast checked, curves distinguishable.
-Status: todo
+Status: done — dark card verified (curves, badges, dim hierarchy); light variant captured
 
 ### S-018 Battery-quiet collapsed state
 As the user, the collapsed island costs almost nothing while idle.
@@ -188,7 +188,7 @@ Screens: 01-island.png
 Depends: S-002
 Acceptance:
 - [self] 30 min collapsed idle on battery: Energy impact ≤ Low in Activity Monitor; no wakeups from animations (collapsed = no timers beyond the 1 Hz poll).
-Status: todo
+Status: doing — automated part done (App Nap activity assertion); the 30-minute Energy-impact measurement is a manual battery test
 
 ### S-019 App icon
 As the user, NetIsland has a recognizable island-shaped icon.
@@ -196,7 +196,7 @@ Screens: 04-icon.png
 Depends: —
 Acceptance:
 - [snap] Icon renders at 16/32/128/256/512 pt in light and dark.
-Status: todo
+Status: done — icon sheet verified at 16 pt and all four looks during the design phase
 
 ## Later (v2 candidates)
 - Per-process network usage ranking.

@@ -48,6 +48,9 @@ enum SelfTest {
             model.apply(previous: idleNow, now: busy, elapsed: 1)
             check("traffic sample publishes en0 speed",
                   model.download == 18_000_000 && model.upload == 1_000_000 && model.interfaceName == "en0")
+            check("traffic clears the idle flag", !model.isIdle)
+            model.apply(previous: busy, now: idleNow, elapsed: 1)
+            check("idle traffic sets the idle flag", model.isIdle)
             let tunnel = [InterfaceCounters(name: "en0", bytesIn: 10_000_000, bytesOut: 0),
                           InterfaceCounters(name: "utun5", bytesIn: 2_000_000, bytesOut: 0)]
             model.apply(previous: idleNow, now: tunnel, elapsed: 1)

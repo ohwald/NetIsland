@@ -141,6 +141,9 @@ public enum Traffic {
     /// Above this the tunnel counts as "carrying traffic" (1 KB/s).
     static let tunnelTrafficFloor: Double = 1024
 
+    /// Below this combined speed the flanks dim their digits (idle).
+    public static let idleFloor: Double = 1024
+
     /// Interface IP addresses via `getifaddrs`: name → ip strings
     /// (IPv4 first, then IPv6). Link-layer entries are skipped.
     public static func addresses() -> [String: [String]] {
