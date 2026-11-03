@@ -131,7 +131,7 @@ Depends: S-011
 Acceptance:
 - [snap] Island layout holds `↑x.x ↓x.x` + region within notch width; region omitted (not truncated mid-glyph) when unknown.
 - [self] Network off → region disappears after fetch timeout; speeds keep updating at 0.0.
-Status: todo
+Status: doing
 
 ## M4 Adapt: fullscreen, notchless, hotkey
 

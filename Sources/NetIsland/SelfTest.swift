@@ -66,6 +66,14 @@ enum SelfTest {
             model.refreshRegion(signature: "en0/changed-network")
             check("unknown signature keeps previous region until fetch lands",
                   model.region == region)
+            // Network gone (nil signature): the stale region must clear once
+            // any in-flight fetch drains.
+            for _ in 0..<40 where model.isFetchingRegion {
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            model.refreshRegion(signature: nil)
+            check("no network clears the region", model.region == nil && model.regionSignature == nil)
+            model.regionCache["en0/1.2.3.4"] = region
 
             // S-008: rows, totals, and addresses from the same snapshots.
             check("detail rows list interfaces busiest first",

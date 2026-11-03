@@ -49,6 +49,14 @@ struct IslandView: View {
             if let shared {
                 Text(shared).foregroundStyle(Surface.islandSecondary)
             }
+            if let region = model.region, !region.shortText.isEmpty {
+                Text(region.shortText)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Surface.islandSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .frame(maxWidth: 64, alignment: .leading)
+            }
         }
         .font(.system(size: 12, weight: .semibold).monospacedDigit())
         .foregroundStyle(Surface.islandText)
@@ -77,8 +85,9 @@ struct IslandView: View {
         if !model.isReady { return "Network speed" }
         let down = SpeedFormat.format(model.download)
         let up = SpeedFormat.format(model.upload)
+        let region = model.region.map { " Region \($0.shortText)." } ?? ""
         let action = model.expanded ? "Double-tap to collapse." : "Click for details."
-        return "Network speed. Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit). \(model.interfaceName). \(action)"
+        return "Network speed. Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit).\(region) \(model.interfaceName). \(action)"
     }
 }
 
@@ -96,6 +105,7 @@ struct CardView: View {
             interfaceRows
             Divider().overlay(Surface.islandHairline)
             publicRow
+            regionRow
             totalsRow
             Spacer(minLength: 0)
         }
@@ -194,6 +204,37 @@ struct CardView: View {
         .disabled(value == "—")
         .help(loading ? "Public IP is loading" : "Copy \(value)")
         .accessibilityLabel(copied ? "Copied" : "Copy \(value)")
+    }
+
+    /// Region row: city + country + flag, omitted entirely when unknown.
+    @ViewBuilder
+    private var regionRow: some View {
+        if let region = model.region {
+            HStack(spacing: Space.sm) {
+                Text("Region")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Surface.islandSecondary)
+                    .padding(.horizontal, Space.xs)
+                    .background(Capsule().fill(Surface.islandHairline))
+                Text(region.shortText)
+                    .font(.system(size: 11, weight: .medium))
+                Text(Self.flag(for: region.countryCode))
+                    .font(.system(size: 12))
+                Spacer(minLength: Space.sm)
+            }
+        }
+    }
+
+    /// Regional-indicator flag for an ISO code ("HK" → 🇭🇰); empty when the
+    /// code is not two ASCII letters.
+    static func flag(for countryCode: String) -> String {
+        let letters = countryCode.uppercased().unicodeScalars
+        guard letters.count == 2, letters.allSatisfy({ $0.value >= 65 && $0.value <= 90 }) else {
+            return ""
+        }
+        return String(String.UnicodeScalarView(letters.map {
+            Unicode.Scalar(0x1F1E6 + ($0.value - 65))!
+        }))
     }
 
     /// Boot-cumulative bytes: quiet caption row under the interfaces. Totals

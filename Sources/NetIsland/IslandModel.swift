@@ -117,24 +117,39 @@ final class IslandModel {
     }
 
     /// Region cache keyed by network signature. A cache hit publishes at
-    /// once; a miss fetches (with a 15 s failure cooldown). Testable with an
-    /// injected signature.
+    /// once; a miss fetches immediately when the network changed (user
+    /// action), with a 15 s cooldown when retrying the same network. A
+    /// failed fetch for a changed network clears the stale region — wrong
+    /// region is worse than no region (S-012).
     func refreshRegion(signature: String?) {
         guard !regionInFlight else { return }
-        guard let signature, signature != regionSignature else { return }
+        guard let signature else {
+            // No network to geolocate: a stale region would read as truth.
+            if region != nil || regionSignature != nil {
+                region = nil
+                regionSignature = nil
+            }
+            return
+        }
+        guard signature != regionSignature else { return }
         if let cached = regionCache[signature] {
             region = cached
             regionSignature = signature
             return
         }
-        guard Date().timeIntervalSince(regionAttempt) > 15 else { return }
+        let changedNetwork = regionSignature != nil || region != nil
+        guard changedNetwork || Date().timeIntervalSince(regionAttempt) > 15 else { return }
         regionInFlight = true
         regionAttempt = Date()
         Task { [weak self] in
             let location = try? await GeoIP.fetch()
             guard let self else { return }
             regionInFlight = false
-            guard let location else { return }
+            guard let location else {
+                // Stale region for a changed network reads as truth; drop it.
+                if signature != self.regionSignature { self.region = nil }
+                return
+            }
             self.regionCache[signature] = location
             self.region = location
             self.regionSignature = signature
@@ -145,7 +160,8 @@ final class IslandModel {
     @ObservationIgnored var regionCache: [String: GeoLocation] = [:]
     /// True while a geo fetch is running (SelfTest waits for it to drain).
     var isFetchingRegion: Bool { regionInFlight }
-    @ObservationIgnored private var regionSignature: String?
+    /// The signature the published region belongs to (internal for SelfTest).
+    @ObservationIgnored var regionSignature: String?
     @ObservationIgnored private var regionInFlight = false
     @ObservationIgnored private var regionAttempt: Date = .distantPast
 
@@ -226,6 +242,18 @@ final class IslandModel {
     func recordSample(_ sample: SpeedSample) {
         history.append(sample)
         if history.count > 60 { history.removeFirst(history.count - 60) }
+    }
+
+    /// Snapshot/preview fixture: pins a region so the island and card show
+    /// the real layout. Only ever called from snapshot mode.
+    func seedRegionForSnapshot() {
+        let location = GeoLocation(ip: region?.ip ?? "203.0.113.9",
+                                   city: "Hong Kong", countryCode: "HK")
+        region = location
+        if let signature = networkSignature() {
+            regionCache[signature] = location
+            regionSignature = signature
+        }
     }
 
     /// Snapshot/preview fixture: a plausible minute of traffic that tapers to

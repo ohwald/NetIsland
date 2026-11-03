@@ -55,6 +55,11 @@ enum Snapshot {
                     // graph so the curves are reviewable.
                     let model = IslandWindowController.shared.model
                     model.seedHistoryForSnapshot()
+                    if only?.contains("island") ?? true || only?.contains("card") ?? true {
+                        // The island and card shots include the region; seed it
+                        // so the review shows the real layout.
+                        model.seedRegionForSnapshot()
+                    }
                     model.setExpanded(true)
                     try? await Task.sleep(for: .seconds(0.9))
                     if let screen = island?.screen ?? NSScreen.main {
