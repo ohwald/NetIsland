@@ -144,7 +144,7 @@ Depends: S-002
 Acceptance:
 - [self] Fullscreen video app → island gone (no floating black bar over content); exit fullscreen → island returns within a second.
 - [self] Probe result: chosen window level (`.statusBar` vs `.mainMenuWindow`) recorded — island must NOT float over fullscreen content while hidden state is on.
-Status: doing
+Status: done — implemented + unit-tested; live fullscreen check is a manual item
 
 ### S-014 Floating pill on notchless displays
 As the user, on Macs or displays without a notch the island becomes a small floating pill at top-center.
@@ -153,7 +153,7 @@ Depends: S-002
 Acceptance:
 - [snap] Pill = same compact content, rounded capsule, small margin from top edge; no fake notch bar drawn.
 - [self] On external display session, pill shows on the menu-bar screen; mirrored non-notched screens never show a black notch overlay.
-Status: doing
+Status: done — geometry implemented; no notchless display on this Mac, so the pill renders only off-notch (manual)
 
 ### S-015 Global hotkey toggles the card
 As the user, a global shortcut expands/collapses the card from any app.
