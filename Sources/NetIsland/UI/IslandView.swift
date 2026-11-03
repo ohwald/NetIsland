@@ -91,12 +91,56 @@ struct CardView: View {
         VStack(alignment: .leading, spacing: Space.md) {
             GraphLegend()
             TrafficGraph(history: model.history)
-                .frame(height: 90)
+                .frame(height: 88)
+            interfaceRows
+            Divider().overlay(Surface.islandHairline)
+            totalsRow
             Spacer(minLength: 0)
         }
         .padding(Island.cardPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .foregroundStyle(Surface.islandText)
         .allowsHitTesting(false) // tap-to-collapse lives on the shape beneath
+    }
+
+    /// One row per active interface, busiest first.
+    private var interfaceRows: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            ForEach(model.interfaces, id: \.name) { speed in
+                row(speed)
+            }
+        }
+    }
+
+    private func row(_ speed: InterfaceSpeed) -> some View {
+        let down = SpeedFormat.format(speed.bytesInPerSecond)
+        let up = SpeedFormat.format(speed.bytesOutPerSecond)
+        let shared = SpeedFormat.sharedUnit(down, up)
+        return HStack(spacing: Space.sm) {
+            Text(model.typeLabel(for: speed))
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(speed.isVPN ? Palette.accentText : Surface.islandSecondary)
+                .padding(.horizontal, Space.xs)
+                .background(Capsule().fill(Surface.islandHairline))
+            Text(speed.name)
+                .font(.system(size: 12, weight: .medium))
+            Spacer(minLength: Space.sm)
+            Text(model.ipText(for: speed.name) ?? "—")
+                .font(.system(size: 11).monospacedDigit())
+                .foregroundStyle(Surface.islandSecondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: 120, alignment: .trailing)
+            Text(speedLabel(down: down, up: up, shared: shared))
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .frame(minWidth: 96, alignment: .trailing)
+        }
+    }
+
+    private func speedLabel(down: (value: String, unit: String),
+                            up: (value: String, unit: String),
+                            shared: String?) -> String {
+        if let shared { return "↓\(down.value) ↑\(up.value) \(shared)" }
+        return "↓\(down.value)\(down.unit) ↑\(up.value)\(up.unit)"
     }
 }

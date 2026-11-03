@@ -17,9 +17,9 @@ struct TrafficGraph: View {
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 } else {
                     curve(\.down, in: geo.size)
-                        .stroke(Palette.accent, lineWidth: 1.5)
+                        .stroke(Palette.accent, lineWidth: Line.hairline)
                     curve(\.up, in: geo.size)
-                        .stroke(Palette.accent.opacity(0.45), lineWidth: 1.5)
+                        .stroke(Palette.accent.opacity(0.45), lineWidth: Line.hairline)
                 }
             }
         }

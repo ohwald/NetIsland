@@ -22,7 +22,7 @@ public struct InterfaceSpeed: Sendable, Equatable {
 
     /// Interfaces that never carry user traffic: loopback, AirDrop links.
     /// VPN tunnels (utun, ipsec, ppp) are *not* hidden — they carry user traffic.
-    static func hidden(_ name: String) -> Bool {
+    public static func hidden(_ name: String) -> Bool {
         name.hasPrefix("lo") || name.hasPrefix("awdl") || name.hasPrefix("llw")
     }
 
@@ -140,4 +140,49 @@ public enum Traffic {
 
     /// Above this the tunnel counts as "carrying traffic" (1 KB/s).
     static let tunnelTrafficFloor: Double = 1024
+
+    /// Interface IP addresses via `getifaddrs`: name → ip strings
+    /// (IPv4 first, then IPv6). Link-layer entries are skipped.
+    public static func addresses() -> [String: [String]] {
+        var result: [String: [String]] = [:]
+        var pointer: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&pointer) == 0, let first = pointer else { return result }
+        defer { freeifaddrs(pointer) }
+        var cursor: UnsafeMutablePointer<ifaddrs>? = first
+        while let entry = cursor {
+            defer { cursor = entry.pointee.ifa_next }
+            guard let address = entry.pointee.ifa_addr,
+                  let nameBytes = entry.pointee.ifa_name else { continue }
+            let name = String(cString: nameBytes)
+            let family = address.pointee.sa_family
+            guard family == UInt8(AF_INET) || family == UInt8(AF_INET6) else { continue }
+            if let ip = Self.string(from: address, family: family) {
+                result[name, default: []].append(ip)
+            }
+        }
+        return result.mapValues { values in
+            // IPv4 before IPv6, each sorted for stable display.
+            values.sorted { ($0.contains(":") ? 1 : 0, $0) < ($1.contains(":") ? 1 : 0, $1) }
+        }
+    }
+
+    /// inet_ntop over typed sockaddr casts; nil for anything malformed.
+    static func string(from address: UnsafeMutablePointer<sockaddr>, family: UInt8) -> String? {
+        var host = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))
+        let raw = UnsafeMutableRawPointer(address)
+        let ok: Bool
+        if family == UInt8(AF_INET) {
+            let sin = raw.assumingMemoryBound(to: sockaddr_in.self)
+            ok = withUnsafeBytes(of: sin.pointee.sin_addr) { buffer in
+                inet_ntop(AF_INET, buffer.baseAddress, &host, socklen_t(INET6_ADDRSTRLEN)) != nil
+            }
+        } else {
+            let sin6 = raw.assumingMemoryBound(to: sockaddr_in6.self)
+            ok = withUnsafeBytes(of: sin6.pointee.sin6_addr) { buffer in
+                inet_ntop(AF_INET6, buffer.baseAddress, &host, socklen_t(INET6_ADDRSTRLEN)) != nil
+            }
+        }
+        guard ok else { return nil }
+        return String(decoding: host.prefix(while: { $0 != 0 }).map { UInt8(max(0, $0)) }, as: UTF8.self)
+    }
 }

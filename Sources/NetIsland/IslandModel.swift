@@ -1,3 +1,4 @@
+import CoreWLAN
 import Foundation
 import Observation
 import NetIslandKit
@@ -19,6 +20,13 @@ final class IslandModel {
     private(set) var download = 0.0
     private(set) var upload = 0.0
     private(set) var interfaceName = ""
+    /// All non-hidden interfaces, busiest first (the card's detail rows).
+    private(set) var interfaces: [InterfaceSpeed] = []
+    /// Cumulative bytes since boot across non-hidden interfaces.
+    private(set) var totalsIn: Double = 0
+    private(set) var totalsOut: Double = 0
+    /// name → ip strings for the detail rows, refreshed on every poll.
+    private(set) var addresses: [String: [String]] = [:]
     /// Collapsed island strip size for the current screen (set by the window
     /// controller; the view and hit-testing read it).
     private(set) var islandHeight: CGFloat = 0
@@ -29,6 +37,23 @@ final class IslandModel {
     private(set) var collapsing = false
     /// Called by the view on toggle; the window controller resizes the panel.
     var onExpandedChange: ((Bool) -> Void)?
+
+    /// Badge text for a detail row: VPN (tunnel prefixes), Wi-Fi (CoreWLAN's
+    /// active interface name), or Ethernet.
+    func typeLabel(for speed: InterfaceSpeed) -> String {
+        if speed.isVPN { return "VPN" }
+        if speed.name == wifiInterfaceName { return "Wi-Fi" }
+        return "Ethernet"
+    }
+
+    @ObservationIgnored private var wifiInterfaceName: String? {
+        CWWiFiClient.shared().interface()?.interfaceName
+    }
+
+    /// First IP to show for an interface, IPv4 preferred; nil when unknown.
+    func ipText(for name: String) -> String? {
+        addresses[name]?.first
+    }
 
     func setExpanded(_ value: Bool) {
         guard expanded != value else { return }
@@ -98,6 +123,18 @@ final class IslandModel {
     func apply(previous: [InterfaceCounters], now: [InterfaceCounters], elapsed: TimeInterval) {
         let speeds = Traffic.speeds(from: previous, to: now, elapsed: elapsed)
         isReady = true
+        // Rows show moving interfaces only (a TUN setup keeps many idle
+        // utuns alive), capped at four; with nothing moving, one fallback row.
+        let visible = speeds.filter { !InterfaceSpeed.hidden($0.name) }
+        var rows = visible.filter { $0.totalPerSecond > 0 }
+            .sorted { $0.totalPerSecond > $1.totalPerSecond }
+        if rows.isEmpty, let fallback = visible.max(by: { $0.totalPerSecond < $1.totalPerSecond }) {
+            rows = [fallback]
+        }
+        interfaces = Array(rows.prefix(4))
+        totalsIn = Double(now.filter { !InterfaceSpeed.hidden($0.name) }.reduce(0) { $0 + $1.bytesIn })
+        totalsOut = Double(now.filter { !InterfaceSpeed.hidden($0.name) }.reduce(0) { $0 + $1.bytesOut })
+        addresses = Traffic.addresses()
         guard let active = Traffic.active(in: speeds) else {
             // Nothing moved on any interface: keep the interface name.
             download = 0

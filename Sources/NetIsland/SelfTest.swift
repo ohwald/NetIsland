@@ -49,6 +49,19 @@ enum SelfTest {
             model.apply(previous: idleNow, now: tunnel, elapsed: 1)
             check("moving tunnel wins over busier physical", model.interfaceName == "utun5")
 
+            // S-008: rows, totals, and addresses from the same snapshots.
+            check("detail rows list interfaces busiest first",
+                  model.interfaces.map(\.name) == ["en0", "utun5"])
+            check("totals sum cumulative bytes",
+                  model.totalsIn == 12_000_000 && model.totalsOut == 0)
+            check("interface addresses resolve", !(model.addresses["en0"] ?? []).isEmpty)
+            // The displayed en0 IPv4 must equal what the system reports.
+            let reported = shell("ipconfig getifaddr en0").trimmingCharacters(in: .whitespacesAndNewlines)
+            let displayed = Traffic.addresses()["en0"]?.first { !$0.contains(":") }
+            check("en0 address matches ipconfig",
+                  !reported.isEmpty && displayed == reported,
+                  "displayed=\(displayed ?? "nil") ipconfig=\(reported)")
+
             // S-007: the graph buffer holds at most 60 samples.
             for _ in 0..<70 { model.apply(previous: idleNow, now: tunnel, elapsed: 1) }
             check("graph history caps at 60 samples", model.history.count == 60)
@@ -108,6 +121,18 @@ enum SelfTest {
         count += 1
         if !ok { failures += 1 }
         print(ok ? "PASS \(name)" : "FAIL \(name)\(detail.isEmpty ? "" : ": \(detail)")")
+    }
+
+    /// Runs a shell command and returns its stdout (for system cross-checks).
+    private static func shell(_ command: String) -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        process.arguments = ["-c", command]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        try? process.run()
+        process.waitUntilExit()
+        return String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
     }
 
     /// Quits through NSApp.terminate, never exit(), and closes sheets first:
