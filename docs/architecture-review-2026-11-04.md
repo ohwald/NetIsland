@@ -57,3 +57,13 @@ IslandModel/IslandView. Largest files: IslandView ~260, IslandModel ~250 —
 both under the 400-line signal. No new Strong cards. Watch IslandModel:
 M4/M5 layout state should move to an IslandLayout type per the M2
 Speculative card before it passes 300 lines.
+
+## M4/M5 re-check (2026-11-05)
+Fullscreen, pill, hotkey, and idle-dim landed. IslandModel is now ~330
+lines (sampler + region + fullscreen + pill + copy state) — over the
+watch line, still under the 400 signal. The M2 Speculative card
+(IslandLayout extraction) graduates to **Worth exploring** when M6-class
+features begin: move `expanded/hovered/pill/islandHeight/fullscreen` into
+an IslandLayout @Observable and keep the sampler pure. IslandView ~290
+lines (IslandView + CardView) — split CardView to its own file at the next
+touch. Otherwise no Strong cards; Kit remains pure and fully unit-tested.
