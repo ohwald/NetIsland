@@ -35,7 +35,9 @@ private struct AccentPreview: View {
     var body: some View {
         VStack(spacing: Space.md) {
             ZStack {
-                IslandShape().fill(Surface.island)
+                UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: Radius.islandBottom,
+                                       bottomTrailingRadius: Radius.islandBottom, topTrailingRadius: 0)
+                    .fill(Surface.island)
                 HStack(spacing: Space.sm) {
                     Text("↓").foregroundStyle(Surface.islandSecondary)
                     Text("18.4")

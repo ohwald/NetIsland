@@ -31,25 +31,25 @@ struct IslandView: View {
             let up = SpeedFormat.format(model.upload)
             let shared = SpeedFormat.sharedUnit(down, up)
             ZStack {
-                // Pill screens: always the capsule; notch screens: the
-                // material appears on hover, concave ears toward the notch.
+                // Always-on material. Pill screens: a capsule; notch screens:
+                // a bar flush with the screen top (square top edge, rounded
+                // bottom — it reads as a menu-bar segment). The notch itself
+                // stays clear — black hardware, black material.
                 if model.pill {
-                    Capsule()
-                        .fill(Surface.island)
+                    Capsule().fill(Surface.island)
                 } else {
-                    IslandShape()
+                    UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: Radius.islandBottom,
+                                           bottomTrailingRadius: Radius.islandBottom, topTrailingRadius: 0)
                         .fill(Surface.island)
-                        .opacity(model.hovered ? 1 : 0)
-                        .accessibilityHidden(true)
                 }
                 HStack(spacing: 0) {
                     flank("↓", down, shared: shared, leading: false)
                         .frame(width: Island.flankWidth)
-                    // The notch itself stays clear; on hover it carries the
-                    // region, reading as part of the island.
+                    // The notch area carries the region: white on the black
+                    // hardware reads as part of the island.
                     Color.clear
                         .frame(width: max(notchWidth, 0))
-                        .overlay { hoverRegion.accessibilityHidden(true) }
+                        .overlay { centerRegion }
                     flank("↑", up, shared: shared, leading: true)
                         .frame(width: Island.flankWidth)
                 }
@@ -58,18 +58,18 @@ struct IslandView: View {
         .frame(height: model.islandHeight)
         .frame(maxWidth: .infinity)
         .contentShape(.rect)
-        .onHover { model.setHovered($0) }
         .onTapGesture { model.setExpanded(true) }
-        .animation(Motion.hover, value: model.hovered)
         // One button element for VoiceOver — no per-fragment chatter.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(.isButton)
+        .accessibilityAction { model.setExpanded(true) } // default action = AXPress
     }
 
+    /// Region in the notch area: always on, white on the black material.
     @ViewBuilder
-    private var hoverRegion: some View {
-        if model.hovered, let region = model.region, !region.shortText.isEmpty {
+    private var centerRegion: some View {
+        if let region = model.region, !region.shortText.isEmpty {
             Text(region.shortText)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Surface.islandSecondary)
@@ -81,13 +81,12 @@ struct IslandView: View {
     /// arrow reading first; the shared unit rides on the trailing cluster.
     private func flank(_ arrow: String, _ formatted: (value: String, unit: String),
                        shared: String?, leading: Bool) -> some View {
-        let materialized = model.pill || model.hovered
-        let dimmed = model.isIdle && !materialized
-        let ink: Color = materialized ? (dimmed ? Surface.islandSecondary : Surface.islandText) : .primary
-        let muted: Color = materialized ? Surface.islandSecondary : .secondary
+        let dimmed = model.isIdle
+        let ink: Color = dimmed ? Surface.islandSecondary : Surface.islandText
+        let muted: Color = Surface.islandSecondary
         return HStack(spacing: 2) {
             Text(arrow).foregroundStyle(muted)
-            Text(formatted.value).foregroundStyle(dimmed ? muted : ink)
+            Text(formatted.value).foregroundStyle(ink)
             if shared == nil {
                 Text(formatted.unit).foregroundStyle(muted)
             } else if !leading {
@@ -103,7 +102,8 @@ struct IslandView: View {
 
     @ViewBuilder
     private var expandedContent: some View {
-        IslandShape()
+        UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: Radius.islandBottom,
+                               bottomTrailingRadius: Radius.islandBottom, topTrailingRadius: 0)
             .fill(Surface.island)
             .frame(height: Island.cardHeight)
             .frame(maxWidth: .infinity)
@@ -124,7 +124,7 @@ struct IslandView: View {
         let down = SpeedFormat.format(model.download)
         let up = SpeedFormat.format(model.upload)
         let region = model.region.map { " Region \($0.shortText)." } ?? ""
-        let action = model.expanded ? "Double-tap to collapse." : "Click or hover for details."
+        let action = model.expanded ? "Double-tap to collapse." : "Click for details."
         return "Network speed. Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit).\(region) \(model.interfaceName). \(action)"
     }
 }

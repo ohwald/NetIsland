@@ -15,9 +15,6 @@ nonisolated enum Motion {
     /// orders out. Width again, never opacity on the shape.
     static let dismissShrink: Animation? = .easeIn(duration: 0.25)
 
-    /// Hover feedback: appears at once, never shifts layout.
-    static let hover: Animation? = .easeOut(duration: 0.12)
-
     /// Presses and small flips.
     static let quick: Animation? = .snappy(duration: 0.15)
 

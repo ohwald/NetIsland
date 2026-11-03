@@ -42,8 +42,6 @@ final class IslandModel {
     /// Card expansion. `collapsing` hides card content before the shrink.
     private(set) var expanded = false
     private(set) var collapsing = false
-    /// Pointer over the collapsed flanks: the island material shows.
-    private(set) var hovered = false
     /// A fullscreen app covers the notch screen: the island hides.
     private(set) var fullscreen = false
     /// No notch on this screen: the island renders as a floating capsule.
@@ -92,11 +90,6 @@ final class IslandModel {
         }
         expanded = true
         onExpandedChange?(true)
-    }
-
-    func setHovered(_ value: Bool) {
-        guard hovered != value, !expanded, !Snapshot.isActive else { return }
-        hovered = value
     }
 
     /// Pill fallback switches the collapsed material to a capsule; the
