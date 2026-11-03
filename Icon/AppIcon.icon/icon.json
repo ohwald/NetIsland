@@ -1,7 +1,5 @@
 {
-  "fill" : {
-    "automatic-gradient" : "srgb:0.20000,0.42000,0.96000,1.00000"
-  },
+  "fill" : { "automatic-gradient" : "srgb:0.20000,0.42000,0.96000,1.00000" },
   "groups" : [
     {
       "layers" : [
