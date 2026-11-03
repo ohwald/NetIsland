@@ -3,7 +3,7 @@ import SwiftUI
 /// Motion tokens. Every animation in the app goes through here, so a
 /// per-feature speed setting and Reduce Motion can apply everywhere.
 /// Never hard-code a duration or spring in a view.
-enum Motion {
+nonisolated enum Motion {
     /// Card expand: the notch-app category's signature spring
     /// (response 0.35, damping 0.75 — docs/research/design.md).
     /// Animate width, never opacity, when growing the island shape.

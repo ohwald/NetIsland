@@ -1,25 +1,45 @@
 import NetIslandKit
 import SwiftUI
 
-/// The collapsed island: `↓down ↑up` with one shared unit when the two
-/// directions share it. Fixed black with white ink (Surface.island — must
-/// blend with the hardware notch, see design/DESIGN-SYSTEM.md).
+/// The island surface: collapsed speed strip, or expanded detail card.
+/// One IslandShape morphs between the two heights; the panel resizes with it
+/// (IslandWindowController.resize).
 struct IslandView: View {
     let model: IslandModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            IslandShape().fill(Surface.island)
-            if model.isReady {
-                content
-            }
+        let expandAnimation = Motion.expand(reduceMotion: reduceMotion)
+        return ZStack(alignment: .top) {
+            IslandShape()
+                .fill(Surface.island)
+                .frame(height: model.expanded ? Island.cardHeight : model.islandHeight)
+                .frame(maxWidth: .infinity)
+                .contentShape(.rect)
+                .onTapGesture { model.setExpanded(!model.expanded) }
+            content
         }
-        .accessibilityElement(children: .ignore)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(expandAnimation, value: model.expanded)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(accessibilityText)
+        .accessibilityAction(named: model.expanded ? "Collapse" : "Expand details") {
+            model.setExpanded(!model.expanded)
+        }
     }
 
+    @ViewBuilder
     private var content: some View {
+        if model.expanded {
+            CardView(model: model)
+                .padding(.top, model.islandHeight)
+                .opacity(model.collapsing ? 0 : 1)
+        } else if model.isReady {
+            speedStrip
+        }
+    }
+
+    private var speedStrip: some View {
         let down = SpeedFormat.format(model.download)
         let up = SpeedFormat.format(model.upload)
         let shared = SpeedFormat.sharedUnit(down, up)
@@ -32,9 +52,12 @@ struct IslandView: View {
         }
         .font(.system(size: 12, weight: .semibold).monospacedDigit())
         .foregroundStyle(Surface.islandText)
+        .frame(height: model.islandHeight)
+        .frame(maxWidth: .infinity)
         .contentTransition(.numericText())
         .animation(reduceMotion ? nil : Motion.numberRoll, value: model.download)
         .animation(reduceMotion ? nil : Motion.numberRoll, value: model.upload)
+        .allowsHitTesting(false) // the tap target is the shape beneath
     }
 
     /// One direction: arrow, value — the unit shows per-direction only when
@@ -51,9 +74,26 @@ struct IslandView: View {
     }
 
     private var accessibilityText: String {
-        guard model.isReady else { return "Network speed" }
+        if !model.isReady { return "Network speed" }
         let down = SpeedFormat.format(model.download)
         let up = SpeedFormat.format(model.upload)
-        return "Network speed. Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit). \(model.interfaceName). Click for details."
+        let action = model.expanded ? "Double-tap to collapse." : "Click for details."
+        return "Network speed. Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit). \(model.interfaceName). \(action)"
+    }
+}
+
+/// The expanded detail card. Content blocks land here story by story
+/// (S-007 graph, S-008 interface rows, S-009 totals, S-010 IPs).
+struct CardView: View {
+    let model: IslandModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            Spacer(minLength: 0)
+        }
+        .padding(Island.cardPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .foregroundStyle(Surface.islandText)
+        .allowsHitTesting(false) // tap-to-collapse lives on the shape beneath
     }
 }

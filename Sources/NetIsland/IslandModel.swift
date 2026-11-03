@@ -13,6 +13,35 @@ final class IslandModel {
     private(set) var download = 0.0
     private(set) var upload = 0.0
     private(set) var interfaceName = ""
+    /// Collapsed island strip size for the current screen (set by the window
+    /// controller; the view and hit-testing read it).
+    private(set) var islandHeight: CGFloat = 0
+    /// Card expansion. `collapsing` hides card content before the shrink.
+    private(set) var expanded = false
+    private(set) var collapsing = false
+    /// Called by the view on toggle; the window controller resizes the panel.
+    var onExpandedChange: ((Bool) -> Void)?
+
+    func setExpanded(_ value: Bool) {
+        guard expanded != value else { return }
+        guard value else {
+            // Staged collapse: content fades first, then the panel shrinks.
+            collapsing = true
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(0.15))
+                self?.expanded = false
+                self?.collapsing = false
+                self?.onExpandedChange?(false)
+            }
+            return
+        }
+        expanded = true
+        onExpandedChange?(true)
+    }
+
+    func setIslandHeight(_ height: CGFloat) {
+        islandHeight = height
+    }
 
     @ObservationIgnored private var previous: [InterfaceCounters] = []
     @ObservationIgnored private var lastSample: Date?

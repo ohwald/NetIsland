@@ -7,6 +7,8 @@ import CoreGraphics
 enum Island {
     /// Expanded card width.
     static let cardWidth: CGFloat = 340
+    /// Expanded card height. Fixed in v1: the content blocks are known.
+    static let cardHeight: CGFloat = 340
     /// Card content never grows past this height; it scrolls beyond it.
     static let cardMaxHeight: CGFloat = 480
 

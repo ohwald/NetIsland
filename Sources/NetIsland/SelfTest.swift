@@ -49,6 +49,31 @@ enum SelfTest {
             model.apply(previous: idleNow, now: tunnel, elapsed: 1)
             check("moving tunnel wins over busier physical", model.interfaceName == "utun5")
 
+            // S-006: expansion resizes the panel to the card and back.
+            let collapsedFrame = IslandWindowController.shared.panel?.frame
+            IslandWindowController.shared.model.setExpanded(true)
+            try? await Task.sleep(for: .seconds(0.8))
+            if let panel = IslandWindowController.shared.panel {
+                check("expanding grows the panel to the card",
+                      abs(panel.frame.width - Island.cardWidth) < 1
+                      && abs(panel.frame.height - Island.cardHeight) < 1,
+                      "frame=\(panel.frame)")
+            } else {
+                check("expanding grows the panel to the card", false, "no panel")
+            }
+            IslandWindowController.shared.model.setExpanded(false)
+            try? await Task.sleep(for: .seconds(0.9))
+            if let panel = IslandWindowController.shared.panel, let collapsedFrame {
+                // Auxiliary areas can shift ~1 pt when the panel resizes
+                // (menu-bar items reflow), so allow a 2 pt tolerance.
+                check("collapsing returns the island strip",
+                      abs(panel.frame.width - collapsedFrame.width) < 2
+                      && abs(panel.frame.height - collapsedFrame.height) < 2,
+                      "frame=\(panel.frame) collapsed=\(collapsedFrame)")
+            } else {
+                check("collapsing returns the island strip", false, "no panel")
+            }
+
             if let panel = IslandWindowController.shared.panel,
                let screen = IslandWindowController.notchScreen,
                let expected = IslandWindowController.islandFrame(on: screen) {

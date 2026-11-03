@@ -48,6 +48,22 @@ enum Snapshot {
                         print("SNAPSHOT no island panel")
                     }
                 }
+                if only?.contains("card") ?? true {
+                    let island = IslandWindowController.shared.panel
+                    // Expand for the shot, collapse afterwards; capture the
+                    // wallpaper region so the card shows in context.
+                    IslandWindowController.shared.model.setExpanded(true)
+                    try? await Task.sleep(for: .seconds(0.9))
+                    if let screen = island?.screen ?? NSScreen.main {
+                        let primaryHeight = NSScreen.screens[0].frame.maxY
+                        let region = NSRect(x: screen.frame.midX - 200,
+                                            y: primaryHeight - screen.frame.maxY,
+                                            width: 400, height: Island.cardHeight + 40)
+                        capture(to: "\(dir)/card-\(name).png", window: island, region: region)
+                    }
+                    IslandWindowController.shared.model.setExpanded(false)
+                    try? await Task.sleep(for: .seconds(0.8))
+                }
                 if only?.contains("settings") ?? true {
                     let island = IslandWindowController.shared.panel
                     if openSettings() {

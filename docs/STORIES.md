@@ -73,7 +73,7 @@ Depends: S-002
 Acceptance:
 - [snap] Expanded card 300–360 pt wide, same black island language, rounded bottom corners.
 - [self] Expand/collapse animates width (spring ≈0.35 s); collapse stages content → shrink → orderOut; never opacity-only.
-Status: todo
+Status: doing
 
 ### S-007 Live dual-line traffic graph
 As the user, the card opens on a ~60 s rolling graph, upload and download as separate curves in system accent color variants.

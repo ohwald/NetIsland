@@ -91,6 +91,10 @@ final class IslandWindowController: NSObject {
         panel.orderFrontRegardless()
         self.panel = panel
 
+        model.setIslandHeight(screen.safeAreaInsets.top)
+        model.onExpandedChange = { [weak self] expanded in
+            MainActor.assumeIsolated { self?.resize(expanded: expanded) }
+        }
         model.start()
 
         NotificationCenter.default.addObserver(
@@ -99,10 +103,34 @@ final class IslandWindowController: NSObject {
         )
     }
 
+    /// Expanded card frame for a screen: same top-center anchor as the island.
+    static func expandedFrame(on screen: NSScreen) -> NSRect {
+        NSRect(x: screen.frame.midX - Island.cardWidth / 2,
+               y: screen.frame.maxY - Island.cardHeight,
+               width: Island.cardWidth,
+               height: Island.cardHeight)
+    }
+
+    /// Expanding resizes the panel to the card; collapsing returns it to the
+    /// island strip. The SwiftUI content animates alongside (same duration).
+    func resize(expanded: Bool) {
+        guard let panel, let screen = Self.notchScreen else { return }
+        let target = expanded ? Self.expandedFrame(on: screen)
+                              : (Self.islandFrame(on: screen) ?? panel.frame)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.35
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            context.allowsImplicitAnimation = true
+            panel.animator().setFrame(target, display: true)
+        }
+    }
+
     /// Dock/Display changes: recompute the frame for the current notch screen.
     @objc private func screenChanged() {
-        guard let panel, let screen = Self.notchScreen, let frame = Self.islandFrame(on: screen) else { return }
-        panel.setFrame(frame, display: true)
+        guard let panel, let screen = Self.notchScreen else { return }
+        let target = model.expanded ? Self.expandedFrame(on: screen)
+                                    : (Self.islandFrame(on: screen) ?? panel.frame)
+        panel.setFrame(target, display: true)
     }
 }
 
