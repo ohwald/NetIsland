@@ -34,8 +34,9 @@ public struct InterfaceSpeed: Sendable, Equatable {
     public var totalPerSecond: Double { bytesInPerSecond + bytesOutPerSecond }
 }
 
-/// Reads per-interface byte counters via `sysctl(CTL_KERN, KERN_ROUTE, AF_UNSPEC,
-/// NET_RT_IFLIST2)` and turns two snapshots into speeds.
+/// Reads per-interface byte counters via the Darwin route sysctl
+/// `sysctl(CTL_NET, PF_ROUTE, 0, AF_UNSPEC, NET_RT_IFLIST2, 0)` and turns
+/// two snapshots into speeds.
 ///
 /// Why not `getifaddrs`: its `if_data` holds only 32-bit counters on macOS and
 /// overflows within hours at gigabit speeds; `NET_RT_IFLIST2` carries

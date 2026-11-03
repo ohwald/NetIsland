@@ -74,7 +74,7 @@ Depends: S-002
 Acceptance:
 - [snap] Expanded card 300–360 pt wide, same black island language, rounded bottom corners.
 - [self] Expand/collapse animates width (spring ≈0.35 s); collapse stages content → shrink → orderOut; never opacity-only.
-Status: doing
+Status: done
 
 ### S-007 Live dual-line traffic graph
 As the user, the card opens on a ~60 s rolling graph, upload and download as separate curves in system accent color variants.
@@ -83,7 +83,7 @@ Depends: S-006
 Acceptance:
 - [unit] Ring buffer holds 60 one-second samples; new sample drops the oldest.
 - [snap] Two distinguishable curves with axis-free minimal styling; empty state before 60 s is a partial curve, not a blank card.
-Status: doing
+Status: done
 
 ### S-008 Per-interface detail rows
 As the user, each active interface shows one row: type badge (Wi-Fi/Ethernet/VPN), name, IP, live speed.
@@ -92,7 +92,7 @@ Depends: S-006
 Acceptance:
 - [snap] Rows ordered by activity; hidden interfaces (loopback, idle) not listed.
 - [self] Plugging/unplugging ethernet or toggling Wi-Fi adds/removes a row within one poll.
-Status: todo
+Status: done
 
 ### S-009 Session totals
 As the user, the card shows total bytes received and sent since boot.

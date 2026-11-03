@@ -5,8 +5,9 @@ NetIsland, macOS 26+, Swift 6, main-actor default isolation in the app target.
 ```text
 NetIslandKit (no SwiftUI, plain defaults)
   Traffic.swift      sysctl route-table sampling, addresses, selection
+  Fullscreen.swift   fullscreen-space coverage check (CGWindowList)
   SpeedFormat.swift  auto-unit speed formatting
-  PublicIP.swift     plain-text public-IP fetch
+  GeoIP.swift        keyless HTTPS region + public-IP fetch
 NetIsland (app, depends on Kit)
   IslandModel        1 Hz sampler + published card state (@Observable)
   IslandWindow       borderless panel, notch geometry, expand resize
