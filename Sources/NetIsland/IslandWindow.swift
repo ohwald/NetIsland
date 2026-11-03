@@ -46,8 +46,8 @@ final class IslandWindowController: NSObject {
     }
 
     /// Island frame for a screen: centered on the notch, its full height,
-    /// widened by the ear overhang on both sides. nil when the screen has no
-    /// notch or the auxiliary areas do not describe one.
+    /// widened by the speed flanks (Island.flankWidth) on both sides. nil when
+    /// the screen has no notch or the auxiliary areas do not describe one.
     static func islandFrame(on screen: NSScreen) -> NSRect? {
         guard screen.safeAreaInsets.top > 0 else { return nil }
         guard let left = screen.auxiliaryTopLeftArea,
@@ -95,6 +95,9 @@ final class IslandWindowController: NSObject {
         model.onExpandedChange = { [weak self] expanded in
             MainActor.assumeIsolated { self?.resize(expanded: expanded) }
         }
+        model.onFullscreenChange = { [weak self] hidden in
+            MainActor.assumeIsolated { self?.setFullscreen(hidden) }
+        }
         model.start()
 
         NotificationCenter.default.addObserver(
@@ -135,7 +138,19 @@ final class IslandWindowController: NSObject {
     /// The island frame cached when the card opened.
     private var preExpandFrame: NSRect?
 
-    /// Dock/Display changes: recompute the frame for the current notch screen
+    /// Fullscreen app on the notch screen: the island steps aside entirely —
+    /// collapse first so returning lands on the strip, not a floating card.
+    func setFullscreen(_ hidden: Bool) {
+        guard let panel else { return }
+        if hidden {
+            if model.expanded { model.setExpanded(false) }
+            panel.orderOut(nil)
+        } else {
+            panel.orderFrontRegardless()
+        }
+    }
+
+    /// Dock/Display changes: recompute the frame for the current notch screen.
     /// and drop the cached frame — the geometry itself changed.
     @objc private func screenChanged() {
         guard let panel, let screen = Self.notchScreen else { return }

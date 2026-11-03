@@ -144,7 +144,7 @@ Depends: S-002
 Acceptance:
 - [self] Fullscreen video app → island gone (no floating black bar over content); exit fullscreen → island returns within a second.
 - [self] Probe result: chosen window level (`.statusBar` vs `.mainMenuWindow`) recorded — island must NOT float over fullscreen content while hidden state is on.
-Status: todo
+Status: doing
 
 ### S-014 Floating pill on notchless displays
 As the user, on Macs or displays without a notch the island becomes a small floating pill at top-center.

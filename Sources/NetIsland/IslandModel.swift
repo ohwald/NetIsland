@@ -44,6 +44,11 @@ final class IslandModel {
     private(set) var collapsing = false
     /// Pointer over the collapsed flanks: the island material shows.
     private(set) var hovered = false
+    /// A fullscreen app covers the notch screen: the island hides.
+    private(set) var fullscreen = false
+    /// Called when the fullscreen verdict flips; the controller orders the
+    /// panel out and back.
+    var onFullscreenChange: ((Bool) -> Void)?
     /// Called by the view on toggle; the window controller resizes the panel.
     var onExpandedChange: ((Bool) -> Void)?
 
@@ -242,6 +247,22 @@ final class IslandModel {
         apply(previous: previous, now: now, elapsed: elapsed)
         previous = now
         refreshRegionIfNeeded()
+        publishFullscreen()
+    }
+
+    /// Fullscreen apps win the notch screen: the island must get out of the
+    /// way (no black bar over someone's video).
+    func publishFullscreen() {
+        let screen = NSScreen.screens.first { $0.safeAreaInsets.top > 0 }
+            ?? NSScreen.main
+        guard let screen else { return }
+        let covered = Fullscreen.coversScreen(
+            screen.frame,
+            primaryMaxY: NSScreen.screens[0].frame.maxY
+        )
+        guard covered != fullscreen else { return }
+        fullscreen = covered
+        onFullscreenChange?(covered)
     }
 
     /// Testable core of `sample`: two snapshots in, published state out.
