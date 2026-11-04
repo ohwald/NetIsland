@@ -30,45 +30,31 @@ struct IslandView: View {
 
     private var flanks: some View {
         GeometryReader { geo in
-            let notchWidth = geo.size.width - 2 * Island.flankWidth - model.dodgeRight
+            let notchWidth = max(geo.size.width - Island.speedChipWidth - model.dodgeRight, 0)
             let down = SpeedFormat.format(model.download)
             let up = SpeedFormat.format(model.upload)
             let shared = SpeedFormat.sharedUnit(down, up)
-            ZStack {
-                // Always-on material. Pill screens: a capsule; notch screens:
-                // a bar flush with the screen top (square top edge, rounded
-                // bottom — it reads as a menu-bar segment). The notch itself
-                // stays clear — black hardware, black material. The dodged
-                // gap keeps the icons behind it visible and clickable.
-                HStack(spacing: 0) {
-                    if model.pill {
-                        Capsule().fill(Surface.island)
-                    } else {
-                        UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: Radius.islandBottom,
-                                               bottomTrailingRadius: Radius.islandBottom, topTrailingRadius: 0)
-                            .fill(Surface.island)
-                            .frame(width: Island.flankWidth + max(notchWidth, 0))
-                        if model.dodgeRight > 0 {
-                            Color.clear.frame(width: model.dodgeRight)
-                        }
-                        RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                            .fill(Surface.island)
-                    }
-                    HStack(spacing: 0) {
-                        flank("↓", down, shared: shared, leading: false)
-                            .frame(width: Island.flankWidth)
-                        // The notch area carries the region: white on the black
-                        // hardware reads as part of the island.
-                        Color.clear
-                            .frame(width: max(notchWidth, 0))
-                            .overlay { centerRegion }
-                        if model.dodgeRight > 0 {
-                            Color.clear.frame(width: model.dodgeRight)
-                        }
-                        flank("↑", up, shared: shared, leading: true)
-                            .frame(width: Island.flankWidth)
-                    }
+            HStack(spacing: 0) {
+                // Notch segment: black over the hardware notch (seamless),
+                // region centered on it. Square top edge flush with the
+                // screen top, rounded bottom.
+                UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: Radius.islandBottom,
+                                       bottomTrailingRadius: Radius.islandBottom, topTrailingRadius: 0)
+                    .fill(Surface.island)
+                    .frame(width: notchWidth)
+                    .overlay { centerRegion }
+                // Dodge gap: transparent — the status icons behind stay
+                // visible (clicks here hit the island's expand tap;
+                // documented trade-off).
+                if model.dodgeRight > 0 {
+                    Color.clear.frame(width: model.dodgeRight)
                 }
+                // Speed chip past the icons: both directions together, one
+                // shared unit — the clusters never split.
+                RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+                    .fill(Surface.island)
+                    .frame(width: Island.speedChipWidth)
+                    .overlay { speeds(down: down, up: up, shared: shared) }
             }
         }
         .frame(height: model.islandHeight)
@@ -83,14 +69,34 @@ struct IslandView: View {
         .animation(Motion.quick, value: model.dodgeRight)
     }
 
-    /// Region in the notch area: always on, white on the black material.
+    /// Both directions + one shared unit, values dimmed when idle.
+    private func speeds(down: (value: String, unit: String),
+                        up: (value: String, unit: String),
+                        shared: String?) -> some View {
+        let dimmed = model.isIdle
+        let ink: Color = dimmed ? Surface.islandSecondary : Surface.islandText
+        return HStack(spacing: Space.sm) {
+            Text("↓\(down.value)")
+            Text("↑\(up.value)")
+            Text(shared ?? "\(down.unit) \(up.unit)")
+                .foregroundStyle(Surface.islandSecondary)
+        }
+        .font(.system(size: 11, weight: .semibold).monospacedDigit())
+        .foregroundStyle(ink)
+        .lineLimit(1)
+        .fixedSize()
+    }
+
+    /// Region in the notch area: flag + country code — always fits the gap,
+    /// never truncates mid-glyph.
     @ViewBuilder
     private var centerRegion: some View {
-        if let region = model.region, !region.shortText.isEmpty {
-            Text(region.shortText)
+        if let region = model.region, !region.notchText.isEmpty {
+            Text(region.notchText)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Surface.islandSecondary)
                 .lineLimit(1)
+                .fixedSize()
         }
     }
 

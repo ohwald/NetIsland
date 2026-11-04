@@ -17,6 +17,22 @@ public struct GeoLocation: Codable, Sendable, Equatable {
     public var shortText: String {
         [city, countryCode].filter { !$0.isEmpty }.joined(separator: " ")
     }
+
+    /// Flag emoji for the ISO code; empty when the code is malformed.
+    public var flag: String {
+        let letters = countryCode.uppercased().unicodeScalars
+        guard letters.count == 2, letters.allSatisfy({ $0.value >= 65 && $0.value <= 90 }) else {
+            return ""
+        }
+        return String(String.UnicodeScalarView(letters.map { Unicode.Scalar(0x1F1E6 + ($0.value - 65))! }))
+    }
+
+    /// Short form for the 160 pt notch gap: flag + country code — always
+    /// fits, never truncates mid-glyph.
+    public var notchText: String {
+        let f = flag
+        return f.isEmpty ? countryCode : "\(f) \(countryCode)"
+    }
 }
 
 /// Fetches the geolocation of the current public IP from ipwho.is

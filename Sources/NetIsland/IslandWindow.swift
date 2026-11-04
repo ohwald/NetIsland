@@ -67,7 +67,7 @@ final class IslandWindowController: NSObject {
         // edge so the dodge widens rightward only — a midX-centered anchor
         // would push the left flank into the app menus by dodge/2.
         guard notchWidth > 40, notchWidth < screen.frame.width / 2 else { return nil }
-        let width = notchWidth + 2 * Island.flankWidth + dodgeRight
+        let width = notchWidth + Island.flankWidth + Island.speedChipWidth + dodgeRight
         let height = screen.safeAreaInsets.top
         return NSRect(x: left.maxX - Island.flankWidth,
                       y: screen.frame.maxY - height,
@@ -230,9 +230,9 @@ final class IslandWindowController: NSObject {
                                        excluding: panel.windowNumber).right
         occupied = max(occupied, legacy)
 
-        // 8 pt margin only makes sense when something was measured; an empty
-        // bar means hug the notch (cover fallback without AX grant).
-        let dodge = occupied > 0 ? min(occupied + 8, 240) : 0
+        // 8 pt margin; cap 600 pt (the icon run can exceed 460 pt on a
+        // crowded bar — the old 240 cap left the flank clipping icons).
+        let dodge = occupied > 0 ? min(occupied + 8, 600) : 0
         guard dodge != model.dodgeRight else { return }
         model.setDodgeRight(dodge)
         guard !model.expanded, let target = collapsedFrame(on: screen) else { return }

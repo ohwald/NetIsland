@@ -22,6 +22,9 @@ enum Island {
     /// (fits "↓18.6 MB/s" at 11 pt). The notch itself stays clear.
     static let flankWidth: CGFloat = 84
 
+    /// Speed chip past the dodged icons: both directions + one unit.
+    static let speedChipWidth: CGFloat = 168
+
     /// Horizontal padding of content inside the card.
     static let cardPadding: CGFloat = 20
 }
