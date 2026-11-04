@@ -34,8 +34,27 @@ private struct SettingsCapture: View {
 /// pattern). Frame geometry comes from the notch screen at runtime; nothing
 /// about the notch is hard-coded.
 @MainActor
+final class GapPassThroughContainer: NSView {
+    /// The gap's x range in this view's coordinates.
+    var gapRange: Range<CGFloat> = 0..<0
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let local = convert(point, from: superview)
+        if gapRange.contains(local.x) { return nil }
+        return super.hitTest(point)
+    }
+}
+
+@MainActor
 final class IslandWindowController: NSObject {
     static let shared = IslandWindowController()
+
+    /// The dodge gap's x range inside the content container: everything
+    /// between the notch zone's end and the ↑ cluster — dead to the mouse.
+    static func gapRange(width: CGFloat, dodgeRight: CGFloat) -> Range<CGFloat> {
+        let start = max(width - Island.flankWidth - dodgeRight, 0)
+        return start..<(start + dodgeRight)
+    }
 
     /// Exposed for the self-test and snapshot mode.
     private(set) var panel: NSPanel?
@@ -124,7 +143,13 @@ final class IslandWindowController: NSObject {
                 .overlay { SettingsCapture() }
         )
         hosting.sizingOptions = []
-        panel.contentView = hosting
+        let container = GapPassThroughContainer(frame: frame)
+        container.autoresizesSubviews = true
+        hosting.frame = container.bounds
+        hosting.autoresizingMask = [.width, .height]
+        container.addSubview(hosting)
+        container.gapRange = Self.gapRange(width: frame.width, dodgeRight: model.dodgeRight)
+        panel.contentView = container
         panel.orderFrontRegardless()
         self.panel = panel
         model.setPill(pill)
@@ -181,6 +206,7 @@ final class IslandWindowController: NSObject {
             context.allowsImplicitAnimation = true
             panel.setFrame(target, display: true)
         }
+        if !expanded { updateGapRange() }
     }
 
     /// The island frame cached when the card opened.
@@ -198,6 +224,14 @@ final class IslandWindowController: NSObject {
     private func collapsedFrame(on screen: NSScreen) -> NSRect? {
         model.pill ? Self.pillFrame(on: screen)
                    : Self.islandFrame(on: screen, dodgeRight: model.dodgeRight)
+    }
+
+    /// Re-derives the pass-through gap from the current panel width and
+    /// dodge offset.
+    private func updateGapRange() {
+        guard let container = panel?.contentView as? GapPassThroughContainer else { return }
+        container.gapRange = Self.gapRange(width: container.bounds.width,
+                                           dodgeRight: model.dodgeRight)
     }
 
     /// Measures the status-item run beside the notch and widens the window so
@@ -239,6 +273,7 @@ final class IslandWindowController: NSObject {
         // Direct setFrame: animated variants have silently no-opped on this
         // borderless nonactivating panel mid-setup.
         panel.setFrame(target, display: true)
+        updateGapRange()
     }
 
     /// On-screen windows as (frame, layer, windowNumber) in top-left coords.
@@ -284,6 +319,7 @@ final class IslandWindowController: NSObject {
             model.setDodgeRight(0) // pill screens never dodge; stale offset would overflow the capsule
             panel.setFrame(Self.pillFrame(on: screen), display: true)
         }
+        updateGapRange()
         refreshDodge()
     }
 }

@@ -1,3 +1,4 @@
+import AppKit
 import NetIslandKit
 import SwiftUI
 
@@ -36,50 +37,71 @@ struct IslandView: View {
             let down = SpeedFormat.format(model.download)
             let up = SpeedFormat.format(model.upload)
             let shared = SpeedFormat.sharedUnit(down, up)
-            ZStack {
+            ZStack(alignment: .leading) {
                 // Pill screens: always the capsule; notch screens: the black
-                // island materializes on hover, concave ears toward the menu
-                // bar line. On hover it also covers the dodge gap — the
-                // icons behind hide for the hover moment and return on
-                // mouse-out; at rest the gap stays transparent.
+                // wing materializes ONLY while the pointer is over the notch
+                // zone or the wing itself — hovering the dodge gap or the
+                // arrows never shows it, so the icons behind stay visible
+                // and clickable. The wing ends flush at the notch's right
+                // edge; the housing continues the black.
                 if model.pill {
                     Capsule()
                         .fill(Surface.island)
                 } else {
-                    IslandShape()
+                    IslandWingShape()
                         .fill(Surface.island)
+                        .frame(width: Island.flankWidth + notchWidth)
                         .opacity(model.hovered ? 1 : 0)
                         .accessibilityHidden(true)
                 }
                 HStack(spacing: 0) {
-                    // ↓ hugs the notch's left edge. On hover the region
-                    // takes the slot: pixels drawn over the hardware notch
-                    // are swallowed by the housing, so the region rides the
-                    // visible flank instead of the notch area.
-                    leftFlank(down: down, shared: shared)
-                        .frame(width: Island.flankWidth)
-                    // The notch itself stays clear — the hardware housing
-                    // already reads as black.
-                    Color.clear
-                        .frame(width: notchWidth)
-                    // Dodge gap: transparent — the status icons behind stay
-                    // visible (clicks here hit the island's expand tap;
-                    // documented trade-off).
-                    if model.dodgeRight > 0 {
-                        Color.clear.frame(width: model.dodgeRight)
+                    // INTERACTIVE ZONE: ↓ + the notch area. Hover here
+                    // materializes the wing and click expands. On hover the
+                    // region takes the ↓ slot: pixels drawn over the
+                    // hardware notch are swallowed by the housing, so the
+                    // region rides the visible flank instead.
+                    HStack(spacing: 0) {
+                        leftFlank(down: down, shared: shared)
+                            .frame(width: Island.flankWidth)
+                        // The notch itself stays clear — the hardware
+                        // housing already reads as black.
+                        Color.clear
+                            .frame(width: notchWidth)
                     }
+                    .contentShape(.rect)
+                    .onHover { model.setHovered($0) }
+                    .onTapGesture { model.setExpanded(true) }
+                    // Dodge gap: pass-through — no content shape, no
+                    // gesture, no hit testing, so clicks reach the status
+                    // icons behind at all times (S-020).
+                    Color.clear
+                        .frame(width: model.dodgeRight)
+                        .allowsHitTesting(false)
                     // ↑ hugs the notch's right side past the dodged icons;
-                    // the shared unit rides on the trailing cluster.
-                    flank("↑", up, shared: shared, leading: true)
+                    // the shared unit rides on the trailing cluster. Native
+                    // ink always — the wing never covers this side. Click
+                    // expands; the dodge cleared any icons from underneath.
+                    flank("↑", up, shared: shared, leading: true,
+                          materialized: model.pill)
                         .frame(width: Island.flankWidth)
+                        .contentShape(.rect)
+                        .onTapGesture { model.setExpanded(true) }
                 }
+            }
+            .onAppear {
+                // A view mounted under a stationary pointer (launch, card
+                // collapse) never receives mouseEntered — sync the hover
+                // state once from the cursor position.
+                guard !Snapshot.isActive else { return }
+                let strip = geo.frame(in: .global)
+                let pointer = NSEvent.mouseLocation
+                let zoneMaxX = strip.minX + Island.flankWidth + notchWidth
+                model.setHovered(pointer.x >= strip.minX && pointer.x <= zoneMaxX
+                                 && pointer.y >= strip.minY && pointer.y <= strip.maxY)
             }
         }
         .frame(height: model.islandHeight)
         .frame(maxWidth: .infinity)
-        .contentShape(.rect)
-        .onHover { model.setHovered($0) }
-        .onTapGesture { model.setExpanded(true) }
         // One button element for VoiceOver — no per-fragment chatter.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
@@ -90,7 +112,7 @@ struct IslandView: View {
     }
 
     /// Left slot: ↓ at rest, the region while hovered (trailing so it hugs
-    /// the notch's left edge inside the material).
+    /// the notch's left edge inside the wing).
     @ViewBuilder
     private func leftFlank(down: (value: String, unit: String), shared: String?) -> some View {
         if model.hovered, let region = model.region, !region.notchText.isEmpty {
@@ -100,18 +122,18 @@ struct IslandView: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
         } else {
-            flank("↓", down, shared: shared, leading: false)
+            flank("↓", down, shared: shared, leading: false,
+                  materialized: model.pill || model.hovered)
         }
     }
 
     /// One speed cluster. `leading` = sits at the notch's right edge with the
     /// arrow reading first; the shared unit rides on the trailing cluster.
-    /// At rest the cluster is native menu-bar ink (adaptive); on the
-    /// materialized island (hover, pill) it switches to the fixed island
-    /// inks — the documented black-surface exception.
+    /// Materialized clusters (pill capsule, or the ↓ cluster under the hover
+    /// wing) use the fixed island inks — the documented black-surface
+    /// exception; otherwise native menu-bar ink (adaptive).
     private func flank(_ arrow: String, _ formatted: (value: String, unit: String),
-                       shared: String?, leading: Bool) -> some View {
-        let materialized = model.pill || model.hovered
+                       shared: String?, leading: Bool, materialized: Bool) -> some View {
         let dimmed = model.isIdle && !materialized
         let ink: Color = materialized ? (dimmed ? Surface.islandSecondary : Surface.islandText) : .primary
         let muted: Color = materialized ? Surface.islandSecondary : .secondary

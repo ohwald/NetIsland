@@ -23,8 +23,10 @@ Screens: 01-island.png
 Depends: S-001
 Revision (2026-11-04, user feedback): the black island no longer stacks over the hardware notch — collapsed = two native ink clusters flanking the notch (adaptive light/dark); hovering materializes the black island (with region) and clicking expands the card. Known trade-off: on a crowded menu bar, system items can overlap the flanks.
 Revision (2026-11-04, R4 revert): the always-on flanking material (R3) painted an 84 pt contentless black slab beside the notch and split the speeds into a detached 168 pt chip — removed; this revision's native ink + hover material is restored, keeping the later dodge (S-020), idle dimming, and pill fallback. The hover material covers the dodge gap too: the icons behind hide for the hover moment and return on mouse-out.
+Revision (2026-11-05, user feedback): the hover material is zone-scoped — it materializes only while the pointer is over the notch zone or the left wing (never from the dodge gap or the arrows), and it ends flush at the notch's right edge (IslandWingShape: ear left, square right, the black continuing into the cutout). The gap is click-through at the AppKit level (content-container hitTest returns nil; SwiftUI allowsHitTesting(false)), so the status icons behind are visible AND clickable at all times; at rest the material never covers any icon.
 Acceptance:
-- [snap] Flanks sit beside the notch (Island.flankWidth per side), notch area never painted; hover material spans flanks + notch + dodge gap with concave ears.
+- [snap] Flanks sit beside the notch (Island.flankWidth per side), notch area never painted; hover material spans left flank + notch with a concave ear left and a flush right edge.
+- [log] Hover over the notch zone or left flank → material on; over the gap or arrows → stays off; gap clicks fall through (no expand).
 - [self] Island renders on launch, centered on the notch screen, above menu bar content.
 UX:
 - Flow: app launches (Dock icon or login) -> island appears only after first successful poll (no placeholder state) -> speeds update in place each second -> click opens Card (S-006); quit via Dock context menu
@@ -146,7 +148,7 @@ Depends: S-002
 Acceptance:
 - [unit] Extents from synthetic windows: single icon, overlapping run, own-window exclusion, menu-bar-backdrop exclusion, left side.
 - [self] Live: dodge offset matches the icon run right of the notch (AX-measured on macOS 27, CGWindowList on older builds, capped 600 pt); the icons stay visible in the gap.
-- Note: the hover material (S-002) covers the gap — a momentary, intentional coverage; at rest the icons stay visible and clickable.
+- Note (2026-11-05): the gap is pass-through at the AppKit level — the content container's hitTest returns nil inside the gap (plus SwiftUI allowsHitTesting(false)), so the icons are genuinely clickable, not just visible. The hover material ends flush at the notch's right edge and never covers the gap.
 Status: done
 
 ### S-013 Auto-hide in fullscreen

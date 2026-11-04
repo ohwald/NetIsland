@@ -42,6 +42,19 @@
 - Rule: on a developer Mac with a VPN, "all interfaces" is a trap — filter
   by activity, then cap.
 
+## Hover went dead when the view mounted under a stationary pointer
+- Symptom: the hover material sometimes never appeared right after launch
+  or after collapsing the card, until the pointer left the island and came
+  back.
+- Cause: `mouseEntered` is a boundary-crossing event. A view that mounts
+  while the pointer is already inside it (app launch, expand/collapse
+  remount) is never sent one, so SwiftUI `.onHover` stays at its initial
+  state even though the cursor is over the view.
+- Fix: on appear, sync the hover state once from `NSEvent.mouseLocation`
+  against the trigger zone (IslandView's flanks).
+- Rule: enter/exit events describe crossings, not states — after any
+  mount or remount under the cursor, read the cursor once.
+
 ## Content painted over the hardware notch never displays
 - Symptom: the region text sat centered on the island segment and never
   appeared; the always-on black segment read as a contentless slab, and a

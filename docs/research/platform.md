@@ -31,6 +31,30 @@ Research for NetIsland. Done 2026-11-03.
 - sysctl network MIB reads are not on the sandbox restricted list; sandboxed App Store monitors exist ("NET Status") [U](https://apps.apple.com/is/app/net-status/id6761996121) — unverified claim, test.
 - `.statusBar`/`.mainMenuWindow` levels work sandboxed; private CGS APIs do not [K]. CoreLocation works sandboxed with entitlement [K].
 
+### OLED MacBook Pro / system Dynamic Island (2026-11-05)
+- The touchscreen OLED MacBook Pro (shipped 2026-10-27/28) replaces the
+  notch with a punch-hole camera wrapped in a pill-shaped Dynamic Island;
+  macOS 27 ships MenuBarAgent assets and system compact/minimal views, and
+  Siri AI's "droplet" expands from it [V](https://9to5mac.com/2026/10/28/on-the-day-of-the-touchscreen-mac-launch-dynamic-island-elements-found-in-macOS-27).
+- There is still no public Dynamic Island API: every third-party island is
+  the same borderless NSPanel (level `.statusBar`, `.nonactivatingPanel`,
+  `.canJoinAllSpaces`), geometry from `safeAreaInsets` + auxiliary areas,
+  drawn in the menu bar BESIDE the cutout — the system pill itself is
+  off-limits [V](https://notchbay.com/blog/how-to-build-a-dynamic-island-for-mac).
+- Probed on this machine (2026-11-04/05 — it is a 14″-class OLED unit):
+  one builtin display 1728×1117 pt, `safeAreaInsets.top` = 32, aux areas
+  771.5 pt each → cutout zone 185×32 pt; wallpaper renders up to the punch
+  hole (no black housing rectangle); the system pill lives inside the
+  Window Server's full-width "Menubar" window (layer 24). NetIsland's panel
+  (layer 25) sits above it and coexists by never painting the strip at
+  rest.
+- Implications: island geometry needs no changes (runtime-read); the hover
+  wing ends flush at the cutout's right edge and only covers the system
+  pill zone for the hover moment; a system Live Activity expanding
+  leftward could collide with our native-ink ↑ flank (unmonitored —
+  re-check when such units ship broadly). S-013 fullscreen hide and the
+  S-014 pill fallback are unaffected.
+
 ### Local collision check
 Installed monitor/menu-bar/notch apps on this Mac: `eu.exelban.Stats`, `me.waydabber.BetterDummy`, `me.guillaumeb.MonitorControl`, `com.tw93.MoleApp`, `com.RuoG.Pixiu`, `net.activitywatch.ActivityWatch`, `io.github.clash-verge-rev.clash-verge-rev`, `com.raphaelamorim.canario`. No notch app installed. `com.nux.NetIsland` — no collision.
 
