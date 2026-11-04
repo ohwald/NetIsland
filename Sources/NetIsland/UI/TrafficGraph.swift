@@ -5,21 +5,39 @@ import SwiftUI
 /// opacity. Axis-free minimal styling; the curve grows from the left edge
 /// until 60 samples exist. A hairline baseline shows before data arrives.
 struct TrafficGraph: View {
-    let history: [SpeedSample]
+    let model: IslandModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Continuous leftward flow is live animation: off under Reduce Motion
+    /// and in snapshot mode, and only meaningful once two samples exist.
+    private var flowing: Bool {
+        !reduceMotion && !Snapshot.isActive && model.history.count >= 2
+    }
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .bottomLeading) {
-                if history.count < 2 {
+                if model.history.count < 2 {
                     Rectangle()
                         .fill(Surface.islandHairline)
                         .frame(height: 1)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 } else {
-                    curve(\.down, in: geo.size)
-                        .stroke(Palette.accent, lineWidth: Line.hairline)
-                    curve(\.up, in: geo.size)
-                        .stroke(Palette.accent.opacity(0.45), lineWidth: Line.hairline)
+                    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !flowing)) { timeline in
+                        // Elapsed fraction of the current second: the polyline
+                        // translates smoothly instead of jumping slot-per-second.
+                        let fraction = flowing
+                            ? min(max(timeline.date.timeIntervalSince(model.lastSampleDateForGraph ?? timeline.date), 0), 1)
+                            : 0
+                        ZStack {
+                            curve(\.down, height: geo.size.height,
+                                  slotWidth: geo.size.width / 59, phase: fraction)
+                                .stroke(Palette.accent, lineWidth: Line.hairline)
+                            curve(\.up, height: geo.size.height,
+                                  slotWidth: geo.size.width / 59, phase: fraction)
+                                .stroke(Palette.accent.opacity(0.45), lineWidth: Line.hairline)
+                        }
+                    }
                 }
             }
         }
@@ -28,15 +46,17 @@ struct TrafficGraph: View {
 
     /// Polyline over the samples, scaled to the window's peak (floored at
     /// 4 KB/s so idle traffic still reads as a line, not a zero edge).
-    private func curve(_ keyPath: KeyPath<SpeedSample, Double>, in size: CGSize) -> Path {
-        let values = history.map { $0[keyPath: keyPath] }
+    /// `phase` (0–1) is the elapsed fraction of the current second; each
+    /// point slides left by it so the flow is continuous between samples.
+    private func curve(_ keyPath: KeyPath<SpeedSample, Double>, height: CGFloat,
+                       slotWidth: CGFloat, phase: CGFloat) -> Path {
+        let values = model.history.map { $0[keyPath: keyPath] }
         let peak = max(values.max() ?? 0, 4096)
-        let span = max(values.count - 1, 1)
         var path = Path()
         for (index, value) in values.enumerated() {
-            let x = size.width * CGFloat(index) / CGFloat(span)
-            let height = CGFloat(value / peak) * size.height
-            let point = CGPoint(x: x, y: size.height - height)
+            let x = (CGFloat(index) + 1 - phase) * slotWidth
+            let h = CGFloat(value / peak) * height
+            let point = CGPoint(x: x, y: height - h)
             if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
         }
         return path

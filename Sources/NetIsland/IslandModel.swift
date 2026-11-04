@@ -84,7 +84,6 @@ final class IslandModel {
     }
 
     func setExpanded(_ value: Bool) {
-        print("SETEXPANDED(\(value)) was=\(expanded)")
         guard expanded != value else { return }
         if value { refreshPublicIPIfNeeded() }
         guard value else {
@@ -212,6 +211,11 @@ final class IslandModel {
 
     @ObservationIgnored private var previous: [InterfaceCounters] = []
     @ObservationIgnored private var lastSample: Date?
+
+    /// When the most recent 1 Hz sample was taken — the graph flows the
+    /// polyline left between samples from this date. Read-only view over
+    /// `lastSample`; the ring buffer itself stays encapsulated.
+    var lastSampleDateForGraph: Date? { lastSample }
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var activity: NSObjectProtocol?
 

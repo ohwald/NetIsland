@@ -9,6 +9,10 @@ struct IslandView: View {
     let model: IslandModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// Live-animation gate: snapshot captures settle animations so they are
+    /// deterministic; Reduce Motion turns them off entirely.
+    private var animating: Bool { !reduceMotion && !Snapshot.isActive }
+
     var body: some View {
         let expandAnimation = Motion.expand(reduceMotion: reduceMotion)
         return ZStack(alignment: .top) {
@@ -99,7 +103,10 @@ struct IslandView: View {
         let muted: Color = Surface.islandSecondary
         return HStack(spacing: 2) {
             Text(arrow).foregroundStyle(muted)
-            Text(formatted.value).foregroundStyle(ink)
+            Text(formatted.value)
+                .foregroundStyle(ink)
+                .contentTransition(animating ? .numericText() : .identity)
+                .animation(animating ? Motion.numberRoll : nil, value: formatted.value)
             if shared == nil {
                 Text(formatted.unit).foregroundStyle(muted)
             } else if !leading {
@@ -150,7 +157,7 @@ struct CardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.md) {
             GraphLegend()
-            TrafficGraph(history: model.history)
+            TrafficGraph(model: model)
                 .frame(height: 88)
                 .allowsHitTesting(false)
             interfaceRows

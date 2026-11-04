@@ -4,11 +4,11 @@ import SwiftUI
 /// per-feature speed setting and Reduce Motion can apply everywhere.
 /// Never hard-code a duration or spring in a view.
 nonisolated enum Motion {
-    /// Card expand: critically damped — a click carries no momentum, so no
-    /// overshoot (apple-design defaults). Response 0.35 keeps the category's
-    /// timing. Animate width, never opacity, when growing the island shape.
+    /// Card expand: soft bounce on an occasional, playful surface
+    /// (AUDIT.md §4 bounce range 0.1–0.3; user requested springy).
+    /// Animate width, never opacity, when growing the island shape.
     static func expand(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 1.0)
+        reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.82)
     }
 
     /// Collapse runs staged: content fades, the shape shrinks, the window
@@ -21,9 +21,11 @@ nonisolated enum Motion {
     /// Selection moving through a live list.
     static let select: Animation? = .snappy(duration: 0.2)
 
-    /// Speed digits: the number rolls, the unit suffix never does.
-    /// Apply as `.contentTransition(.numericText())` + `.animation(quick, value:)`.
-    static let numberRoll = quick
+    /// Speed digits roll: readable without smearing (AUDIT.md §2,
+    /// occasional text changes 200–250 ms). The number rolls, the unit
+    /// suffix never does.
+    /// Apply as `.contentTransition(.numericText())` + `.animation(numberRoll, value:)`.
+    static let numberRoll: Animation? = .snappy(duration: 0.25)
 
     /// Views never animate their first layout: overlays wait one frame,
     /// then use `appear`. Under Reduce Motion this is `nil`.

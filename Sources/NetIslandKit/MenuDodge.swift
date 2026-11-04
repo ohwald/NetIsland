@@ -7,11 +7,12 @@ import Foundation
 /// permission-free (bounds and layer only; titles are TCC-gated).
 public enum MenuDodge {
     /// Occupied extent measured outward from each notch edge (points).
-    /// Only status-window-layer (25) icon-sized windows inside the menu-bar
-    /// band count; the full-width menu-bar backdrop and our own panel are
-    /// excluded (pass the panel's window number to exclude it).
+    /// Only status-window-layer (25) icon-sized windows that INTERSECT the
+    /// notch screen's frame count — icons on OTHER displays are irrelevant.
+    /// The full-width menu-bar backdrop and our own panel are excluded
+    /// (pass the panel's window number to exclude it).
     public static func extents(notchLeft: CGFloat, notchRight: CGFloat,
-                               bandTop: CGFloat, bandHeight: CGFloat,
+                               screenFrame: CGRect, bandHeight: CGFloat,
                                windows: [(frame: CGRect, layer: Int, number: Int)],
                                excluding ownWindow: Int?) -> (left: CGFloat, right: CGFloat) {
         var right: CGFloat = 0
@@ -19,11 +20,10 @@ public enum MenuDodge {
         for window in windows {
             guard window.layer == 25, window.number != (ownWindow ?? -1) else { continue }
             let frame = window.frame
-            // Icon-sized windows inside the menu-bar band. The full-width
-            // menu-bar backdrop (which also sits at layer 25 on some builds)
-            // fails the height and width checks.
+            // Icon-sized windows on THIS screen. The full-width menu-bar
+            // backdrop fails the width check.
             guard frame.height <= bandHeight + 4, frame.width <= 300,
-                  frame.minY >= bandTop - 4, frame.maxY <= bandTop + bandHeight + 4 else { continue }
+                  screenFrame.intersects(frame) else { continue }
             // Right side: status items live right of the notch and grow
             // rightward. Scan a corridor of 400 pt.
             if frame.maxX > notchRight, frame.minX < notchRight + 400 {

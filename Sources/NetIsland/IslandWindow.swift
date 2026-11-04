@@ -47,11 +47,9 @@ final class IslandWindowController: NSObject {
     static var notchScreen: NSScreen? {
         let notched = NSScreen.screens.filter { $0.safeAreaInsets.top > 0 }
         let builtin = notched.first { screen in
-            if let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
-                as? CGDirectDisplayID {
-                return CGDisplayIsBuiltin(displayID) != 0
-            }
-            return false
+            guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
+                as? NSNumber else { return false }
+            return CGDisplayIsBuiltin(CGDirectDisplayID(number.int32Value)) != 0
         }
         return builtin ?? notched.first ?? NSScreen.main
     }
@@ -79,8 +77,8 @@ final class IslandWindowController: NSObject {
 
     func show() {
         guard panel == nil else { return }
-        if let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }),
-           let frame = Self.islandFrame(on: screen) {
+        if let screen = Self.notchScreen,
+           let frame = Self.islandFrame(on: screen, dodgeRight: model.dodgeRight) {
             setUpPanel(frame: frame, on: screen, pill: false)
             model.setIslandHeight(screen.safeAreaInsets.top)
         } else if let screen = NSScreen.main {
@@ -153,11 +151,21 @@ final class IslandWindowController: NSObject {
                height: Island.cardHeight)
     }
 
+    /// Instance wrappers so SelfTest can assert against the same geometry
+    /// the controller uses (statics are not visible to @MainActor SelfTest
+    /// closures through `Self`).
+    func expandedFrameOn(_ screen: NSScreen) -> NSRect {
+        Self.expandedFrame(on: screen)
+    }
+
+    func pillFrameOn(_ screen: NSScreen) -> NSRect {
+        Self.pillFrame(on: screen)
+    }
+
     /// Expanding resizes the panel to the card; collapsing restores the
     /// exact pre-expansion frame (auxiliary areas can shift by a point when
     /// the menu bar reflows, so the frame is cached, not recomputed).
     func resize(expanded: Bool) {
-        print("RESIZE(\(expanded)) panel=\(panel?.frame as Any)")
         guard let panel, let screen = Self.notchScreen else { return }
         let target: NSRect
         if expanded {
@@ -200,22 +208,24 @@ final class IslandWindowController: NSObject {
     /// 240 pt; skipped while the card is open.
     func refreshDodge() {
         guard let panel, !model.expanded, !model.pill,
-              let screen = (panel.screen ?? NSScreen.main),
+              let screen = (panel.screen ?? Self.notchScreen ?? NSScreen.main),
               let left = screen.auxiliaryTopLeftArea,
               let right = screen.auxiliaryTopRightArea,
               UserDefaults.standard.object(forKey: "dodgeIcons") == nil
                   || UserDefaults.standard.bool(forKey: "dodgeIcons") else { return }
         let notchRight = right.minX
-        let bandTop = NSScreen.screens[0].frame.maxY - screen.frame.maxY
-        let bandHeight = screen.safeAreaInsets.top
 
         var occupied: CGFloat = 0
-        for (frame, _) in AXExtras.iconFrames() where frame.minX > notchRight {
+        // AX frames (macOS 27 composites icons inside the menu-bar window):
+        // count only icons ON THIS SCREEN, right of the notch.
+        for (frame, _) in AXExtras.iconFrames()
+        where frame.minX > notchRight && screen.frame.intersects(frame) {
             occupied = max(occupied, frame.maxX - notchRight)
         }
         // Older builds expose status items as separate layer-25 windows.
         let legacy = MenuDodge.extents(notchLeft: left.maxX, notchRight: notchRight,
-                                       bandTop: bandTop, bandHeight: bandHeight,
+                                       screenFrame: screen.frame,
+                                       bandHeight: screen.safeAreaInsets.top,
                                        windows: menuBarWindows(),
                                        excluding: panel.windowNumber).right
         occupied = max(occupied, legacy)
@@ -226,12 +236,9 @@ final class IslandWindowController: NSObject {
         guard dodge != model.dodgeRight else { return }
         model.setDodgeRight(dodge)
         guard !model.expanded, let target = collapsedFrame(on: screen) else { return }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.25
-            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            context.allowsImplicitAnimation = true
-            panel.setFrame(target, display: true)
-        }
+        // Direct setFrame: animated variants have silently no-opped on this
+        // borderless nonactivating panel mid-setup.
+        panel.setFrame(target, display: true)
     }
 
     /// On-screen windows as (frame, layer, windowNumber) in top-left coords.
@@ -265,17 +272,18 @@ final class IslandWindowController: NSObject {
     @objc private func screenChanged() {
         guard let panel else { return }
         preExpandFrame = nil
-        let notch = NSScreen.screens.first { $0.safeAreaInsets.top > 0 }
-        if let screen = notch, let frame = Self.islandFrame(on: screen) {
+        if let screen = Self.notchScreen {
             model.setPill(false)
             model.setIslandHeight(screen.safeAreaInsets.top)
-            panel.setFrame(model.expanded ? Self.expandedFrame(on: screen) : frame, display: true)
+            panel.setFrame(model.expanded ? Self.expandedFrame(on: screen)
+                : (Self.islandFrame(on: screen, dodgeRight: model.dodgeRight)
+                   ?? Self.pillFrame(on: screen)), display: true)
         } else if let screen = NSScreen.main {
             model.setPill(true)
             model.setIslandHeight(Island.pillHeight)
-            panel.setFrame(model.expanded ? Self.expandedFrame(on: screen)
-                                          : Self.pillFrame(on: screen), display: true)
+            panel.setFrame(Self.pillFrame(on: screen), display: true)
         }
+        refreshDodge()
     }
 }
 
