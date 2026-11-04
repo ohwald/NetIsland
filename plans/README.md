@@ -2,7 +2,7 @@
 
 | # | Plan | Severity | Status |
 |---|---|---|---|
-| 001 | Fluid motion pass: digit rolls, card spring, smooth graph flow | MEDIUM | TODO |
+| 001 | Fluid motion pass: digit rolls, card spring, smooth graph flow | MEDIUM | DONE |
 
 ## Execution order
 
