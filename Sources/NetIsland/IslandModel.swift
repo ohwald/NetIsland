@@ -46,6 +46,15 @@ final class IslandModel {
     private(set) var fullscreen = false
     /// No notch on this screen: the island renders as a floating capsule.
     private(set) var pill = false
+    /// How far the right flank sits past the notch's right edge to clear the
+    /// status-item run (points; 0 = hug the notch). The window widens to
+    /// match; the freed gap keeps the icons visible and clickable.
+    private(set) var dodgeRight: CGFloat = 0
+
+    func setDodgeRight(_ value: CGFloat) {
+        guard dodgeRight != value else { return }
+        dodgeRight = value
+    }
     /// Called when the fullscreen verdict flips; the controller orders the
     /// panel out and back.
     var onFullscreenChange: ((Bool) -> Void)?
@@ -75,6 +84,7 @@ final class IslandModel {
     }
 
     func setExpanded(_ value: Bool) {
+        print("SETEXPANDED(\(value)) was=\(expanded)")
         guard expanded != value else { return }
         if value { refreshPublicIPIfNeeded() }
         guard value else {
@@ -185,6 +195,8 @@ final class IslandModel {
 
     /// Region cache keyed by network signature (internal for SelfTest).
     @ObservationIgnored var regionCache: [String: GeoLocation] = [:]
+    /// Interfaces that have carried traffic this session: the stable row set.
+    @ObservationIgnored var everActive: Set<String> = []
     /// True while a geo fetch is running.
     private(set) var regionInFlight = false
     /// Drives the public-row loading state and the offline region rule.
@@ -278,15 +290,20 @@ final class IslandModel {
     func apply(previous: [InterfaceCounters], now: [InterfaceCounters], elapsed: TimeInterval) {
         let speeds = Traffic.speeds(from: previous, to: now, elapsed: elapsed)
         isReady = true
-        // Rows show moving interfaces only (a TUN setup keeps many idle
-        // utuns alive), capped at four; with nothing moving, one fallback row.
-        let visible = speeds.filter { !InterfaceSpeed.hidden($0.name) }
-        var rows = visible.filter { $0.totalPerSecond > 0 }
-            .sorted { $0.totalPerSecond > $1.totalPerSecond }
-        if rows.isEmpty, let fallback = visible.max(by: { $0.totalPerSecond < $1.totalPerSecond }) {
-            rows = [fallback]
+        // Detail rows are STABLE: every non-hidden interface that has ever
+        // carried traffic joins the set and keeps its row (0.0 when idle);
+        // rows are ordered by interface name and never re-sorted by speed
+        // (user requirement: 按网口固定，不跳动).
+        for speed in speeds where !InterfaceSpeed.hidden(speed.name) && speed.totalPerSecond > 0 {
+            everActive.insert(speed.name)
         }
-        interfaces = Array(rows.prefix(4))
+        var rows: [InterfaceSpeed] = []
+        for name in everActive.sorted() {
+            let speed = speeds.first { $0.name == name }
+                ?? InterfaceSpeed(name: name, bytesInPerSecond: 0, bytesOutPerSecond: 0)
+            rows.append(speed)
+        }
+        interfaces = Array(rows.prefix(8))
         totalsIn = Double(now.filter { !InterfaceSpeed.hidden($0.name) }.reduce(0) { $0 + $1.bytesIn })
         totalsOut = Double(now.filter { !InterfaceSpeed.hidden($0.name) }.reduce(0) { $0 + $1.bytesOut })
         addresses = Traffic.addresses()

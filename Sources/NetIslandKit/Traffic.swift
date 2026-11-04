@@ -20,6 +20,12 @@ public struct InterfaceSpeed: Sendable, Equatable {
     public var bytesInPerSecond: Double
     public var bytesOutPerSecond: Double
 
+    public init(name: String, bytesInPerSecond: Double, bytesOutPerSecond: Double) {
+        self.name = name
+        self.bytesInPerSecond = bytesInPerSecond
+        self.bytesOutPerSecond = bytesOutPerSecond
+    }
+
     /// Interfaces that never carry user traffic: loopback, AirDrop links.
     /// VPN tunnels (utun, ipsec, ppp) are *not* hidden — they carry user traffic.
     public static func hidden(_ name: String) -> Bool {

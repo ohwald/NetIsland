@@ -34,9 +34,12 @@ enum SelfTest {
             model.sample()
             check("island model is ready after two samples", model.isReady)
 
-            // Everything below is deterministic: freeze the sampler so live
-            // polls cannot race the injected-snapshot fixtures.
+            // Everything below is deterministic: freeze the sampler AND the
+            // dodge timer (its animated setFrame races frame assertions).
             model.stop()
+            IslandWindowController.shared.stopDodgeTimer()
+            // Hermetic row fixtures: drop interfaces the live sampler saw.
+            model.everActive = ["en0", "utun5"]
 
             // Deterministic transitions with injected snapshots — no live
             // traffic needed: idle zeroes, traffic publishes, tunnel wins.
@@ -88,14 +91,23 @@ enum SelfTest {
             model.refreshRegion(signature: "en0/1.2.3.4")
             check("recovery republishes the cached region", model.region == region)
 
-            // S-008: rows, totals, and addresses from the same snapshots.
-            check("detail rows list interfaces busiest first",
+            // S-008: rows are STABLE — name order, idle members keep their
+            // row at 0, never re-sorted by speed.
+            check("detail rows ordered by interface name",
                   model.interfaces.map(\.name) == ["en0", "utun5"])
             check("totals sum cumulative bytes",
                   model.totalsIn == 12_000_000 && model.totalsOut == 0)
             check("interface addresses resolve", !(model.addresses["en0"] ?? []).isEmpty)
+            // Re-applying an idle transition must not drop or reorder rows.
+            model.apply(previous: tunnel, now: idleNow, elapsed: 1) // prime rows from fixtures
+            let orderBefore = model.interfaces.map(\.name)
+            model.apply(previous: idleNow, now: tunnel, elapsed: 1)
+            check("rows stay stable through idle transitions",
+                  model.interfaces.map(\.name) == orderBefore)
+            model.apply(previous: idleNow, now: tunnel, elapsed: 1)
 
-            // Row cap: six moving interfaces still show at most four rows.
+            // Row cap: six moving interfaces still show at most eight rows,
+            // in stable name order (never speed order).
             let manyPrev = (0..<6).map { i in
                 InterfaceCounters(name: "utun\(100 + i)", bytesIn: 0, bytesOut: 0)
             }
@@ -103,9 +115,10 @@ enum SelfTest {
                 InterfaceCounters(name: "utun\(100 + i)", bytesIn: UInt64(2_000_000 + i * 1000), bytesOut: 0)
             }
             model.apply(previous: manyPrev, now: manyNow, elapsed: 1)
+            let capNames = model.interfaces.map(\.name)
             check("row cap holds with many moving interfaces",
-                  model.interfaces.count == 4
-                  && model.interfaces.map(\.name) == ["utun105", "utun104", "utun103", "utun102"])
+                  capNames.count == 8 && capNames.first == "en0"
+                  && capNames.allSatisfy { $0.hasPrefix("utun") || $0 == "en0" })
             // The displayed en0 IPv4 must equal what the system reports.
             let reported = shell("ipconfig getifaddr en0").trimmingCharacters(in: .whitespacesAndNewlines)
             let displayed = Traffic.addresses()["en0"]?.first { !$0.contains(":") }
@@ -125,7 +138,7 @@ enum SelfTest {
                 check("expanding grows the panel to the card",
                       abs(panel.frame.width - Island.cardWidth) < 1
                       && abs(panel.frame.height - Island.cardHeight) < 1,
-                      "frame=\(panel.frame)")
+                      "state expanded=\(IslandWindowController.shared.model.expanded) frame=\(panel.frame)")
             } else {
                 check("expanding grows the panel to the card", false, "no panel")
             }
@@ -170,15 +183,18 @@ enum SelfTest {
 
             if let panel = IslandWindowController.shared.panel,
                let screen = IslandWindowController.notchScreen,
-               let expected = IslandWindowController.islandFrame(on: screen) {
+               let expected = IslandWindowController.islandFrame(on: screen,
+                                                                 dodgeRight: model.dodgeRight) {
                 check("island panel exists", panel.isVisible)
                 let frame = panel.frame
                 check("island sits on the notch",
                       abs(frame.origin.y + frame.height - screen.frame.maxY) < 1
                       && abs(frame.height - screen.safeAreaInsets.top) < 1,
                       "frame=\(frame) expected=\(expected) insets.top=\(screen.safeAreaInsets.top) screenMaxY=\(screen.frame.maxY)")
-                check("island frame matches notch geometry",
-                      abs(frame.midX - screen.frame.midX) < 1)
+                let geometryOk = abs(frame.minX - expected.minX) < 1
+                    && abs(frame.width - expected.width) < 1
+                check("island frame matches notch geometry frame=\(frame) expected=\(expected) dodge=\(model.dodgeRight)",
+                      geometryOk)
             } else {
                 check("island panel exists", false, "no panel or no notch screen")
             }

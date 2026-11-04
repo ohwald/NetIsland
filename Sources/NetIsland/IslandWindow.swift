@@ -1,4 +1,5 @@
 import AppKit
+import NetIslandKit
 import SwiftUI
 
 /// Bridge so non-SwiftUI code (Snapshot) can open the Settings scene with
@@ -40,25 +41,37 @@ final class IslandWindowController: NSObject {
     private(set) var panel: NSPanel?
     let model = IslandModel()
 
-    /// The screen the island sits on: a notch screen when one is attached.
+    /// The screen the island sits on: the BUILT-IN display when it has a
+    /// notch (external monitors with camera housings also report top
+    /// insets), falling back to any notched screen.
     static var notchScreen: NSScreen? {
-        NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
+        let notched = NSScreen.screens.filter { $0.safeAreaInsets.top > 0 }
+        let builtin = notched.first { screen in
+            if let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
+                as? CGDirectDisplayID {
+                return CGDisplayIsBuiltin(displayID) != 0
+            }
+            return false
+        }
+        return builtin ?? notched.first ?? NSScreen.main
     }
 
     /// Island frame for a screen: centered on the notch, its full height,
     /// widened by the speed flanks (Island.flankWidth) on both sides. nil when
     /// the screen has no notch or the auxiliary areas do not describe one.
-    static func islandFrame(on screen: NSScreen) -> NSRect? {
+    static func islandFrame(on screen: NSScreen, dodgeRight: CGFloat = 0) -> NSRect? {
         guard screen.safeAreaInsets.top > 0 else { return nil }
         guard let left = screen.auxiliaryTopLeftArea,
               let right = screen.auxiliaryTopRightArea else { return nil }
         let notchWidth = screen.frame.width - left.width - right.width
         // Collapsed: the speeds flank the notch (Island.flankWidth per side);
-        // the notch itself is never painted over.
+        // the notch itself is never painted over. Anchor at the notch's LEFT
+        // edge so the dodge widens rightward only — a midX-centered anchor
+        // would push the left flank into the app menus by dodge/2.
         guard notchWidth > 40, notchWidth < screen.frame.width / 2 else { return nil }
-        let width = notchWidth + 2 * Island.flankWidth
+        let width = notchWidth + 2 * Island.flankWidth + dodgeRight
         let height = screen.safeAreaInsets.top
-        return NSRect(x: screen.frame.midX - width / 2,
+        return NSRect(x: left.maxX - Island.flankWidth,
                       y: screen.frame.maxY - height,
                       width: width,
                       height: height)
@@ -84,6 +97,12 @@ final class IslandWindowController: NSObject {
         model.onFullscreenChange = { [weak self] hidden in
             MainActor.assumeIsolated { self?.setFullscreen(hidden) }
         }
+        let dodgeTimer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshDodge() }
+        }
+        RunLoop.main.add(dodgeTimer, forMode: .common)
+        self.dodgeTimer = dodgeTimer
+        refreshDodge()
         model.start()
     }
 
@@ -138,6 +157,7 @@ final class IslandWindowController: NSObject {
     /// exact pre-expansion frame (auxiliary areas can shift by a point when
     /// the menu bar reflows, so the frame is cached, not recomputed).
     func resize(expanded: Bool) {
+        print("RESIZE(\(expanded)) panel=\(panel?.frame as Any)")
         guard let panel, let screen = Self.notchScreen else { return }
         let target: NSRect
         if expanded {
@@ -151,12 +171,82 @@ final class IslandWindowController: NSObject {
             context.duration = 0.35
             context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             context.allowsImplicitAnimation = true
-            panel.animator().setFrame(target, display: true)
+            panel.setFrame(target, display: true)
         }
     }
 
     /// The island frame cached when the card opened.
     private var preExpandFrame: NSRect?
+    private var dodgeTimer: Timer?
+
+    /// Self-test: stops the dodge cadence so frame checks are deterministic.
+    func stopDodgeTimer() {
+        dodgeTimer?.invalidate()
+        dodgeTimer = nil
+    }
+
+    /// Collapsed frame for the current state (island or pill), including the
+    /// current dodge offset.
+    private func collapsedFrame(on screen: NSScreen) -> NSRect? {
+        model.pill ? Self.pillFrame(on: screen)
+                   : Self.islandFrame(on: screen, dodgeRight: model.dodgeRight)
+    }
+
+    /// Measures the status-item run beside the notch and widens the window so
+    /// the right flank sits in free space — the icons behind the dodge gap
+    /// stay visible and clickable. Measurement is AX-first (macOS 27
+    /// composites icons inside the menu-bar window, invisible to
+    /// CGWindowList); the layer-25 window scan covers older builds. Capped at
+    /// 240 pt; skipped while the card is open.
+    func refreshDodge() {
+        guard let panel, !model.expanded, !model.pill,
+              let screen = (panel.screen ?? NSScreen.main),
+              let left = screen.auxiliaryTopLeftArea,
+              let right = screen.auxiliaryTopRightArea,
+              UserDefaults.standard.object(forKey: "dodgeIcons") == nil
+                  || UserDefaults.standard.bool(forKey: "dodgeIcons") else { return }
+        let notchRight = right.minX
+        let bandTop = NSScreen.screens[0].frame.maxY - screen.frame.maxY
+        let bandHeight = screen.safeAreaInsets.top
+
+        var occupied: CGFloat = 0
+        for (frame, _) in AXExtras.iconFrames() where frame.minX > notchRight {
+            occupied = max(occupied, frame.maxX - notchRight)
+        }
+        // Older builds expose status items as separate layer-25 windows.
+        let legacy = MenuDodge.extents(notchLeft: left.maxX, notchRight: notchRight,
+                                       bandTop: bandTop, bandHeight: bandHeight,
+                                       windows: menuBarWindows(),
+                                       excluding: panel.windowNumber).right
+        occupied = max(occupied, legacy)
+
+        // 8 pt margin only makes sense when something was measured; an empty
+        // bar means hug the notch (cover fallback without AX grant).
+        let dodge = occupied > 0 ? min(occupied + 8, 240) : 0
+        guard dodge != model.dodgeRight else { return }
+        model.setDodgeRight(dodge)
+        guard !model.expanded, let target = collapsedFrame(on: screen) else { return }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.25
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            context.allowsImplicitAnimation = true
+            panel.setFrame(target, display: true)
+        }
+    }
+
+    /// On-screen windows as (frame, layer, windowNumber) in top-left coords.
+    private func menuBarWindows() -> [(frame: CGRect, layer: Int, number: Int)] {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
+            as? [[String: Any]] else { return [] }
+        return list.compactMap { entry in
+            guard let layer = entry[kCGWindowLayer as String] as? Int,
+                  let bounds = entry[kCGWindowBounds as String] as? [String: CGFloat],
+                  let number = entry[kCGWindowNumber as String] as? Int else { return nil }
+            return (CGRect(x: bounds["X"] ?? 0, y: bounds["Y"] ?? 0,
+                           width: bounds["Width"] ?? 0, height: bounds["Height"] ?? 0),
+                    layer, number)
+        }
+    }
 
     /// Fullscreen app on the notch screen: the island steps aside entirely —
     /// collapse first so returning lands on the strip, not a floating card.
@@ -174,6 +264,7 @@ final class IslandWindowController: NSObject {
     /// cached pre-expand frame no longer applies — geometry changed).
     @objc private func screenChanged() {
         guard let panel else { return }
+        preExpandFrame = nil
         let notch = NSScreen.screens.first { $0.safeAreaInsets.top > 0 }
         if let screen = notch, let frame = Self.islandFrame(on: screen) {
             model.setPill(false)

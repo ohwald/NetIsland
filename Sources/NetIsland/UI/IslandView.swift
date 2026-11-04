@@ -26,7 +26,7 @@ struct IslandView: View {
 
     private var flanks: some View {
         GeometryReader { geo in
-            let notchWidth = geo.size.width - 2 * Island.flankWidth
+            let notchWidth = geo.size.width - 2 * Island.flankWidth - model.dodgeRight
             let down = SpeedFormat.format(model.download)
             let up = SpeedFormat.format(model.upload)
             let shared = SpeedFormat.sharedUnit(down, up)
@@ -34,24 +34,36 @@ struct IslandView: View {
                 // Always-on material. Pill screens: a capsule; notch screens:
                 // a bar flush with the screen top (square top edge, rounded
                 // bottom — it reads as a menu-bar segment). The notch itself
-                // stays clear — black hardware, black material.
-                if model.pill {
-                    Capsule().fill(Surface.island)
-                } else {
-                    UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: Radius.islandBottom,
-                                           bottomTrailingRadius: Radius.islandBottom, topTrailingRadius: 0)
-                        .fill(Surface.island)
-                }
+                // stays clear — black hardware, black material. The dodged
+                // gap keeps the icons behind it visible and clickable.
                 HStack(spacing: 0) {
-                    flank("↓", down, shared: shared, leading: false)
-                        .frame(width: Island.flankWidth)
-                    // The notch area carries the region: white on the black
-                    // hardware reads as part of the island.
-                    Color.clear
-                        .frame(width: max(notchWidth, 0))
-                        .overlay { centerRegion }
-                    flank("↑", up, shared: shared, leading: true)
-                        .frame(width: Island.flankWidth)
+                    if model.pill {
+                        Capsule().fill(Surface.island)
+                    } else {
+                        UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: Radius.islandBottom,
+                                               bottomTrailingRadius: Radius.islandBottom, topTrailingRadius: 0)
+                            .fill(Surface.island)
+                            .frame(width: Island.flankWidth + max(notchWidth, 0))
+                        if model.dodgeRight > 0 {
+                            Color.clear.frame(width: model.dodgeRight)
+                        }
+                        RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+                            .fill(Surface.island)
+                    }
+                    HStack(spacing: 0) {
+                        flank("↓", down, shared: shared, leading: false)
+                            .frame(width: Island.flankWidth)
+                        // The notch area carries the region: white on the black
+                        // hardware reads as part of the island.
+                        Color.clear
+                            .frame(width: max(notchWidth, 0))
+                            .overlay { centerRegion }
+                        if model.dodgeRight > 0 {
+                            Color.clear.frame(width: model.dodgeRight)
+                        }
+                        flank("↑", up, shared: shared, leading: true)
+                            .frame(width: Island.flankWidth)
+                    }
                 }
             }
         }
@@ -64,6 +76,7 @@ struct IslandView: View {
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { model.setExpanded(true) } // default action = AXPress
+        .animation(Motion.quick, value: model.dodgeRight)
     }
 
     /// Region in the notch area: always on, white on the black material.

@@ -137,6 +137,15 @@ Status: done
 
 ## M4 Adapt: fullscreen, notchless, hotkey
 
+### S-020 Dodge the menu-bar icon run beside the notch
+As the user, the right flank never covers the status icons: it moves past the icon run measured from the window server (CGWindowList layer 25, permission-free), and the freed gap keeps the icons visible and clickable. When the run reaches the dodge cap, the flank covers it as before (recorded trade-off).
+Screens: 01-island.png
+Depends: S-002
+Acceptance:
+- [unit] Extents from synthetic windows: single icon, overlapping run, own-window exclusion, menu-bar-backdrop exclusion, left side.
+- [self] Live: dodge offset matches the CGWindowList run right of the notch (capped 240 pt); the icons stay visible in the gap.
+Status: done
+
 ### S-013 Auto-hide in fullscreen
 As the user, the island hides itself when an app goes fullscreen and returns when it leaves.
 Screens: 01-island.png

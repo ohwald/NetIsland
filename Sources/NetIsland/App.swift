@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The island itself never activates (nonactivating panel).
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
+        UserDefaults.standard.register(defaults: ["dodgeIcons": true])
         IslandWindowController.shared.show()
         HotKey.register()
         Snapshot.runIfRequested()
