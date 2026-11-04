@@ -22,8 +22,9 @@ As the user, the collapsed state is two native-ink speed clusters flanking the n
 Screens: 01-island.png
 Depends: S-001
 Revision (2026-11-04, user feedback): the black island no longer stacks over the hardware notch — collapsed = two native ink clusters flanking the notch (adaptive light/dark); hovering materializes the black island (with region) and clicking expands the card. Known trade-off: on a crowded menu bar, system items can overlap the flanks.
+Revision (2026-11-04, R4 revert): the always-on flanking material (R3) painted an 84 pt contentless black slab beside the notch and split the speeds into a detached 168 pt chip — removed; this revision's native ink + hover material is restored, keeping the later dodge (S-020), idle dimming, and pill fallback. The hover material covers the dodge gap too: the icons behind hide for the hover moment and return on mouse-out.
 Acceptance:
-- [snap] Flanks sit beside the notch (Island.flankWidth per side), notch area never painted; hover material spans flanks + notch with concave ears.
+- [snap] Flanks sit beside the notch (Island.flankWidth per side), notch area never painted; hover material spans flanks + notch + dodge gap with concave ears.
 - [self] Island renders on launch, centered on the notch screen, above menu bar content.
 UX:
 - Flow: app launches (Dock icon or login) -> island appears only after first successful poll (no placeholder state) -> speeds update in place each second -> click opens Card (S-006); quit via Dock context menu
@@ -130,6 +131,7 @@ As the user, the collapsed island shows city+country next to speeds; offline, sp
 Screens: 01-island.png, 02-expanded.png
 Depends: S-011
 Revision (2026-11-04): with the flank redesign, the collapsed state shows speeds only; the region appears on hover (in the notch area) and in the card's Region row. Offline/failed fetch still clears it (NWPathMonitor + nil-signature).
+Revision (2026-11-04, R4): the region rides the visible left flank on hover, not the notch area — pixels drawn over the hardware notch are swallowed by the housing and never display. The region populates after the first card open (the fetch trigger); before that, hover shows the speeds only. The ipwho.is decoder now reads snake_case `country_code` — it silently decoded empty, so the flag and country never rendered (GeoIPTests).
 Acceptance:
 - [snap] Island layout holds `↑x.x ↓x.x` + region within notch width; region omitted (not truncated mid-glyph) when unknown.
 - [self] Network off → region disappears after fetch timeout; speeds keep updating at 0.0.
@@ -143,7 +145,8 @@ Screens: 01-island.png
 Depends: S-002
 Acceptance:
 - [unit] Extents from synthetic windows: single icon, overlapping run, own-window exclusion, menu-bar-backdrop exclusion, left side.
-- [self] Live: dodge offset matches the CGWindowList run right of the notch (capped 240 pt); the icons stay visible in the gap.
+- [self] Live: dodge offset matches the icon run right of the notch (AX-measured on macOS 27, CGWindowList on older builds, capped 600 pt); the icons stay visible in the gap.
+- Note: the hover material (S-002) covers the gap — a momentary, intentional coverage; at rest the icons stay visible and clickable.
 Status: done
 
 ### S-013 Auto-hide in fullscreen

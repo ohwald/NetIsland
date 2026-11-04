@@ -19,11 +19,9 @@ enum Island {
     static let pillWidth: CGFloat = 200
 
     /// Collapsed speed flanks: each cluster's width beside the notch
-    /// (fits "↓18.6 MB/s" at 11 pt). The notch itself stays clear.
+    /// (fits "↓18.6 MB/s" and the trailing "↑12.3 KB/s" cluster at 11 pt).
+    /// The notch itself stays clear.
     static let flankWidth: CGFloat = 84
-
-    /// Speed chip past the dodged icons: both directions + one unit.
-    static let speedChipWidth: CGFloat = 168
 
     /// Horizontal padding of content inside the card.
     static let cardPadding: CGFloat = 20

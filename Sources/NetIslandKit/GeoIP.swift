@@ -44,6 +44,13 @@ public enum GeoIP {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 5
         let (data, _) = try await URLSession.shared.data(for: request)
+        return try parse(data)
+    }
+
+    /// ipwho.is's payload is snake_case; `country_code` feeds the flag and
+    /// the notch text — decoding camelCase silently lost it (empty country
+    /// code everywhere), so the key map is explicit and tested.
+    static func parse(_ data: Data) throws -> GeoLocation {
         let payload = try JSONDecoder().decode(Payload.self, from: data)
         guard payload.success else { throw URLError(.cannotParseResponse) }
         return GeoLocation(ip: payload.ip, city: payload.city ?? "",
@@ -55,5 +62,10 @@ public enum GeoIP {
         let ip: String
         let city: String?
         let countryCode: String?
+
+        enum CodingKeys: String, CodingKey {
+            case success, ip, city
+            case countryCode = "country_code"
+        }
     }
 }

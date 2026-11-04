@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Corner radii. The flanking bar and card sit flush with the screen top
-/// (square top corners) and round their bottom corners
-/// (Radius.islandBottom). Never hard-code a radius in a view.
+/// Corner radii. Values are category-standard for notch islands:
+/// concave "ears" that blend into the notch and a convex bottom
+/// (see docs/research/design.md, NotchShape measurements).
+/// Never hard-code a radius in a view.
 nonisolated enum Radius {
     /// Chips and key caps.
     static let xs: CGFloat = 6
@@ -17,6 +18,9 @@ nonisolated enum Radius {
     /// Floating glass.
     static let xl: CGFloat = 26
 
+    // Island geometry (the notch silhouette).
+    /// Concave ear radius where the island meets the menu bar.
+    static let islandEar: CGFloat = 10
     /// Convex bottom corners of island and card.
     static let islandBottom: CGFloat = 16
     /// A capsule (pill fallback) uses height / 2 — see Island.pillHeight.

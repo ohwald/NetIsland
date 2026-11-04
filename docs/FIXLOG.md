@@ -41,3 +41,32 @@
   fallback row when idle.
 - Rule: on a developer Mac with a VPN, "all interfaces" is a trap — filter
   by activity, then cap.
+
+## Content painted over the hardware notch never displays
+- Symptom: the region text sat centered on the island segment and never
+  appeared; the always-on black segment read as a contentless slab, and a
+  detached speed chip floated far right — the collapsed island looked
+  nothing like the plan.
+- Cause: pixels drawn over the notch housing are physically never scanned
+  out. `screencapture` composites the panel's hidden pixels into captures,
+  so island.png showed the text while the real screen could not — the
+  snapshot lied about the one area we painted.
+- Fix: the notch area is never painted and never carries content (the
+  housing already reads as black); the region rides the visible left flank
+  on hover. Verified against a plain `screencapture -R` of the real screen,
+  not the panel capture.
+- Rule: a capture that includes the notch rectangle proves nothing about
+  what is on screen there — judge notch-area content only from the real
+  screen, and never place content the housing can swallow.
+
+## The geo payload's country code silently decoded empty
+- Symptom: the card's Region row showed only the city; the flag and the
+  hover notch text never rendered.
+- Cause: ipwho.is returns snake_case keys (`country_code`); the decoder
+  declared `countryCode`, so JSONDecoder mapped it to nil without error.
+- Fix: explicit `CodingKeys` mapping `country_code`; regression tests
+  decode a canned payload and assert country code, short text, and notch
+  text (GeoIPTests).
+- Rule: for a third-party JSON API, decode against a captured response
+  once — a key-name mismatch fails silently through optionals, never as an
+  error.

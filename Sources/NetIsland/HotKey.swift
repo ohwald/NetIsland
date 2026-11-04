@@ -25,7 +25,7 @@ enum HotKey {
             print("HOTKEY InstallEventHandler failed: \(installStatus)")
             return
         }
-        var id = EventHotKeyID(signature: signature, id: hotKeyID)
+        let id = EventHotKeyID(signature: signature, id: hotKeyID)
         let keyStatus = RegisterEventHotKey(UInt32(kVK_ANSI_N),
                                             UInt32(optionKey | cmdKey),
                                             id,

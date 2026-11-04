@@ -67,7 +67,7 @@ final class IslandWindowController: NSObject {
         // edge so the dodge widens rightward only — a midX-centered anchor
         // would push the left flank into the app menus by dodge/2.
         guard notchWidth > 40, notchWidth < screen.frame.width / 2 else { return nil }
-        let width = notchWidth + Island.flankWidth + Island.speedChipWidth + dodgeRight
+        let width = 2 * Island.flankWidth + notchWidth + dodgeRight
         let height = screen.safeAreaInsets.top
         return NSRect(x: left.maxX - Island.flankWidth,
                       y: screen.frame.maxY - height,
@@ -172,7 +172,7 @@ final class IslandWindowController: NSObject {
             preExpandFrame = panel.frame
             target = Self.expandedFrame(on: screen)
         } else {
-            target = preExpandFrame ?? (Self.islandFrame(on: screen) ?? panel.frame)
+            target = preExpandFrame ?? (Self.islandFrame(on: screen, dodgeRight: model.dodgeRight) ?? panel.frame)
             preExpandFrame = nil
         }
         NSAnimationContext.runAnimationGroup { context in
@@ -281,6 +281,7 @@ final class IslandWindowController: NSObject {
         } else if let screen = NSScreen.main {
             model.setPill(true)
             model.setIslandHeight(Island.pillHeight)
+            model.setDodgeRight(0) // pill screens never dodge; stale offset would overflow the capsule
             panel.setFrame(Self.pillFrame(on: screen), display: true)
         }
         refreshDodge()

@@ -38,14 +38,18 @@ enum Snapshot {
             // The island strip shows the REAL system menu bar — NSApp
             // appearance cannot restyle it, so capture once as-is.
             if only?.contains("island") ?? true {
-                if let island = IslandWindowController.shared.panel,
-                   let screen = island.screen ?? NSScreen.main {
+                if let island = IslandWindowController.shared.panel {
                     // screencapture -R measures from the primary display's
                     // TOP-left; NSScreen frames measure from its BOTTOM-left.
                     let primaryHeight = NSScreen.screens[0].frame.maxY
-                    let strip = NSRect(x: screen.frame.midX - 260,
-                                       y: primaryHeight - screen.frame.maxY,
-                                       width: 520, height: 40)
+                    // The strip follows the live panel frame: the window is
+                    // anchored at the notch's LEFT edge and its width carries
+                    // the dodge offset, so fixed centering math goes stale.
+                    let frame = island.frame
+                    let strip = NSRect(x: frame.minX - 20,
+                                       y: primaryHeight - frame.maxY,
+                                       width: frame.width + 40,
+                                       height: frame.height)
                     capture(to: "\(dir)/island.png", window: island, region: strip)
                 } else {
                     print("SNAPSHOT no island panel")
