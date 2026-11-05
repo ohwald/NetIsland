@@ -21,6 +21,21 @@ enum SelfTest {
             try? await Task.sleep(for: .seconds(1.2))
             let model = IslandWindowController.shared.model
 
+            // Smoke step: the real 1 Hz sampler, the 5 s dodge timer,
+            // NWPathMonitor's background-queue -> main-actor hop, and the
+            // Carbon hot-key callback all run concurrently. Let them tick
+            // through a full dodge cycle and assert the process is alive and
+            // the sampler still advancing — the only check that catches a
+            // Swift 6 dispatch_assert_queue trap on a background queue.
+            let smokeHistory = model.history.count
+            let smokeSample = model.lastSampleDateForGraph
+            try? await Task.sleep(for: .seconds(5.6))
+            check("background smoke: sampler + dodge timer + path monitor survive a full cycle",
+                  model.isReady
+                  && model.history.count > smokeHistory
+                  && (model.lastSampleDateForGraph ?? .distantPast) > (smokeSample ?? .distantPast),
+                  "history=\(smokeHistory)->\(model.history.count)")
+
             // S-001: live counters parse on this machine.
             let counters = Traffic.counters()
             check("counters() finds interfaces", !counters.isEmpty)
@@ -183,8 +198,8 @@ enum SelfTest {
                 // parked the up-cluster inside the notch).
                 if model.leftOnly, let left = screen.auxiliaryTopLeftArea {
                     check("left-only frame stays left of the cutout",
-                          expected.maxX <= left.maxX + 1,
-                          "frameMaxX=\(expected.maxX) cutoutLeft=\(left.maxX)")
+                          frame.maxX <= left.maxX + 1 && expected.maxX <= left.maxX + 1,
+                          "frameMaxX=\(frame.maxX) expectedMaxX=\(expected.maxX) cutoutLeft=\(left.maxX)")
                 }
             } else {
                 check("island panel exists", false, "no panel or no notch screen")
@@ -195,6 +210,22 @@ enum SelfTest {
             check("1 MB/s formats as 1.0 MB/s", SpeedFormat.format(1_000_000) == ("1.0", "MB/s"))
             check("18.4 MB/s formats", SpeedFormat.format(18_400_000) == ("18.4", "MB/s"))
             check("500 B/s lands in KB/s", SpeedFormat.format(500) == ("0.5", "KB/s"))
+
+            check("SF Symbols used in the UI exist",
+                  ["doc.on.doc", "checkmark.circle.fill"].allSatisfy {
+                      NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil
+                  })
+
+            // S-015: the shortcut's action really toggles the card, not just
+            // registers. Carbon hot keys are unreachable via NSApp.sendEvent,
+            // so drive the same action the C callback calls. Run last:
+            // expanding resizes the panel and would race the frame checks.
+            let wasExpanded = model.expanded
+            HotKey.toggle()
+            check("hotkey action expands the card", model.expanded != wasExpanded)
+            HotKey.toggle()
+            try? await Task.sleep(for: .seconds(0.3))
+            check("hotkey action collapses the card", model.expanded == wasExpanded)
 
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)

@@ -14,7 +14,7 @@ Acceptance:
 - [unit] Given two consecutive `if_data64` snapshots, speed = (delta bytes)/elapsed; cumulative 64-bit counters never reset mid-session.
 - [self] With a large download running, island numbers move within ~1 s and match Stats' network module within a few percent.
 - [self] Probe: sandboxed build reads counters (research [U]); record 1 KiB batching / 4 GiB truncation findings for this OS build.
-Status: todo
+Status: doing — [unit] + [self] pass (TrafficTests, SelfTest, sandboxed 10/10); [manual] large-download vs Stats comparison pending a network that sustains >10 MB/s
 Note (blocked): the large-download Stats comparison is not exercised in this network — every external path (Cloudflare, Aliyun, VS Code CDN) sustains <0.1 MB/s through the Clash TUN (`link#31` default route, no pingable gateway), so no sustained download could be generated. Verified separately on this build (macOS 27.0.1): counters match `netstat -I en0 -b` byte-for-byte at 203 GB received — no 4 GiB truncation, no visible 1 KiB batching for this app's reads; sandboxed self-test (app-sandbox entitlement) reads counters, 10/10 PASS. Unblock: run the comparison on a network that sustains >10 MB/s, island vs Stats during a download.
 
 ### S-002 Show the collapsed notch island with speed text
@@ -176,7 +176,7 @@ Screens: 02-expanded.png
 Depends: S-006
 Acceptance:
 - [self] Hotkey works while another app has focus; fires once per press; doesn't type into the frontmost app.
-Status: doing
+Status: doing — [self] registration + toggle action verified in SelfTest; [manual] cross-app focus, one-fire-per-press, and no typing into the frontmost app pending computer use (Carbon global hot key, unreachable inside the self-test)
 
 ## M5 Polish
 
