@@ -1,6 +1,8 @@
 # Stories
 
 Backlog for NetIsland, from docs/BRIEF.md + docs/research/. Done 2026-11-03.
+Last audited 2026-11-06: every `done` line below cites its evidence, and every
+open acceptance line is a named check under "Manual checks" at the bottom.
 Screens: 01-island.png (collapsed notch state), 02-expanded.png (detail card), 03-pill.png (notchless fallback), 04-icon.png.
 Seed data: none — the app has no user-created data.
 
@@ -14,7 +16,7 @@ Acceptance:
 - [unit] Given two consecutive `if_data64` snapshots, speed = (delta bytes)/elapsed; cumulative 64-bit counters never reset mid-session.
 - [self] With a large download running, island numbers move within ~1 s and match Stats' network module within a few percent.
 - [self] Probe: sandboxed build reads counters (research [U]); record 1 KiB batching / 4 GiB truncation findings for this OS build.
-Status: doing — [unit] + [self] pass (TrafficTests, SelfTest, sandboxed 10/10); [manual] large-download vs Stats comparison pending a network that sustains >10 MB/s
+Status: doing — [unit] TrafficTests + [self] counters pass; sandboxed read PASS (docs/research/platform.md); [manual] large-download vs Stats blocked: this network sustains <0.1 MB/s
 Note (blocked): the large-download Stats comparison is not exercised in this network — every external path (Cloudflare, Aliyun, VS Code CDN) sustains <0.1 MB/s through the Clash TUN (`link#31` default route, no pingable gateway), so no sustained download could be generated. Verified separately on this build (macOS 27.0.1): counters match `netstat -I en0 -b` byte-for-byte at 203 GB received — no 4 GiB truncation, no visible 1 KiB batching for this app's reads; sandboxed self-test (app-sandbox entitlement) reads counters, 10/10 PASS. Unblock: run the comparison on a network that sustains >10 MB/s, island vs Stats during a download.
 
 ### S-002 Show the collapsed notch island with speed text
@@ -35,7 +37,8 @@ UX:
 - States: no-traffic renders `↑0.0 ↓0.0`; poll failure keeps last values and retries — island never blanks; fullscreen and notchless handled in S-013/S-014
 - Words: none spoken on the island besides `↑x.x ↓x.x` (+ region, S-012); arrows carry direction, no color-only meaning
 - Access: VoiceOver label "Network speed. Download 18.4 megabytes per second. Upload 1.2. Shanghai CN. Click for details."; whole value ≥10 pt; layout shift from digit changes suppressed by tabular numerals (S-003)
-Status: done
+Status: done — collapsed readout + click-to-expand verified (island.png, SelfTest); [manual] hover wing/zone behaviour and the two-sided flanking layout (27.2 defaults to left-only — see Note)
+Note (2026-11-06 audit): the [snap] and [log] lines describe the TWO-SIDED flanking layout. On macOS 27.2 the app defaults to left-only (both clusters left of the cutout) because the status-icon run cannot be measured reliably — see S-020 and commit 0c2bee4. Neither the hover material nor the gap pass-through has a snapshot/log assertion on this OS; both are named manual checks. The collapsed native-ink readout itself is verified by /tmp/NetIsland-shots/island.png.
 
 ### S-003 Auto-scale speed units with stable digits
 As the user, speeds read KB/s → MB/s → GB/s automatically, 1 decimal place, digits never jitter the layout.
@@ -50,7 +53,7 @@ UX:
 - States: zero renders `0.0` (dimming is S-016, not here)
 - Words: unit suffixes lowercase `KB/s MB/s GB/s`; single decimal; `↑`/`↓` prefix each row
 - Access: VoiceOver reads "18.4 megabytes per second" not the glyphs; Reduce Motion has no effect here (no animation in this story)
-Status: done
+Status: done — [unit] SpeedFormatTests (5 cases) + [self] format table + [snap] monospaced digits in island.png
 
 ### S-004 Island relaunches into the same state
 As the user, quitting and reopening the app brings the island back, counters restart cleanly from current interface totals.
@@ -58,7 +61,7 @@ Screens: 01-island.png
 Depends: S-002
 Acceptance:
 - [self] Relaunch → island reappears centered, no stale values (first poll renders within 1 s), no double window.
-Status: done
+Status: done — [self] "island panel exists" after every cold launch (tools/selftest.sh kills then relaunches); [manual] repeated relaunch shows no duplicate window
 
 ### S-005 Follow the active interface (VPN-aware)
 As the user, speed reflects the interface actually carrying traffic, including VPN tunnels.
@@ -67,7 +70,7 @@ Depends: S-001
 Acceptance:
 - [unit] Traffic selection picks the interface with the largest delta in the window; utun/ppp/ipsec interfaces rank alongside physical ones.
 - [manual] With VPN on, island speed matches the VPN interface in Stats, not the underlying physical NIC.
-Status: doing — logic done and unit-tested; [manual] VPN check pending: enable a VPN and compare the island with Stats (user step)
+Status: doing — [unit] active-selection/tunnel cases + [self] "moving tunnel wins over busier physical"; [manual] VPN-on comparison with Stats (user step)
 
 ## M2 Detail card: click to expand
 
@@ -78,7 +81,7 @@ Depends: S-002
 Acceptance:
 - [snap] Expanded card 300–360 pt wide, same black island language, rounded bottom corners.
 - [self] Expand/collapse animates width (spring ≈0.35 s); collapse stages content → shrink → orderOut; never opacity-only.
-Status: done
+Status: done — [snap] card-light/dark.png + [self] expand/collapse via the hotkey action; [manual] spring feel and staged collapse are not asserted in a test
 
 ### S-007 Live dual-line traffic graph
 As the user, the card opens on a ~60 s rolling graph, upload and download as separate curves in system accent color variants.
@@ -87,7 +90,7 @@ Depends: S-006
 Acceptance:
 - [unit] Ring buffer holds 60 one-second samples; new sample drops the oldest.
 - [snap] Two distinguishable curves with axis-free minimal styling; empty state before 60 s is a partial curve, not a blank card.
-Status: done
+Status: done — [self] "graph history caps at 60 samples" + [snap] two seeded curves in card-*.png; [manual] partial curve before 60 s (snapshots seed a full minute)
 
 ### S-008 Per-interface detail rows
 As the user, each active interface shows one row: type badge (Wi-Fi/Ethernet/VPN), name, IP, live speed.
@@ -96,7 +99,7 @@ Depends: S-006
 Acceptance:
 - [snap] Rows ordered by activity; hidden interfaces (loopback, idle) not listed.
 - [self] Plugging/unplugging ethernet or toggling Wi-Fi adds/removes a row within one poll.
-Status: done
+Status: done — [self] row order, stability through idle, row cap, address resolution; [manual] plug/unplug ethernet or toggle Wi-Fi adds/removes a row within one poll
 
 ### S-009 Session totals
 As the user, the card shows total bytes received and sent since boot.
@@ -105,7 +108,7 @@ Depends: S-006
 Acceptance:
 - [unit] Totals = boot-time `if_data64` baseline + accumulated deltas; matches sum of per-interface counters.
 - [snap] Totals formatted with auto units, aligned with the rest of the card.
-Status: done
+Status: done — [self] "totals sum cumulative bytes" + [snap] "Since boot" row in card-*.png
 
 ### S-010 Public and private IPs with click-to-copy
 As the user, tapping an IP row (public/private, IPv4/IPv6) copies it to the pasteboard.
@@ -114,7 +117,7 @@ Depends: S-008
 Acceptance:
 - [self] After click, pasteboard contains exactly the shown IP; brief copied confirmation appears in the card.
 - [self] Public IP matches a what-is-my-ip lookup on the same network.
-Status: doing
+Status: doing — [self] copy→pasteboard exact match, card stays open, public IP cross-checked against ipinfo + ipify (45.78.40.214); [manual] one physical click on the copy button
 Note: automated evidence complete — copy writes the displayed IP to the pasteboard (exact match), copying never collapses the card, public IP cross-checked against two independent services (ipinfo + ipify both 45.78.40.214). Outstanding: one physical mouse click on the copy button (AX UI-scripting of the nonactivating panel needs Accessibility grants; hand-verify: tap an IP → pasteboard holds it, card stays open).
 
 ## M3 Region: city + country
@@ -127,7 +130,7 @@ Acceptance:
 - [unit] Cache keyed by network identity (gateway/route signature); same network → no refetch.
 - [self] Switching Wi-Fi networks updates region within seconds of the next poll; no location permission prompt ever appears.
 - [self] Probe: chosen HTTPS geo-IP endpoint reachable on this network (Clash Verge proxy noted); no ATS exception in Info.plist.
-Status: done
+Status: done — [unit] GeoIPTests + [self] cache hit/miss/no-network/offline/recovery + endpoint reachability; [manual] live Wi-Fi switch refreshes region with no Location Services prompt
 
 ### S-012 Show region in island and card; degrade offline
 As the user, the collapsed island shows city+country next to speeds; offline, speeds stay and region hides.
@@ -138,7 +141,7 @@ Revision (2026-11-05, R4): the region extends on hover into a slot LEFT of ↓ (
 Acceptance:
 - [snap] Island layout holds `↑x.x ↓x.x` + region within notch width; region omitted (not truncated mid-glyph) when unknown.
 - [self] Network off → region disappears after fetch timeout; speeds keep updating at 0.0.
-Status: done
+Status: done — [self] "no network clears the region" / "offline clears the region despite unchanged signature" / recovery + [snap] Region row in card-*.png; [manual] hover slot rendering (same gap as S-002)
 
 ## M4 Adapt: fullscreen, notchless, hotkey
 
@@ -150,7 +153,8 @@ Acceptance:
 - [unit] Extents from synthetic windows: single icon, overlapping run, own-window exclusion, menu-bar-backdrop exclusion, left side.
 - [self] Live: dodge offset matches the icon run right of the notch (AX-measured on macOS 27, CGWindowList on older builds, capped 600 pt); the icons stay visible in the gap.
 - Note (2026-11-05): the gap is pass-through at the AppKit level — the content container's hitTest returns nil inside the gap (plus SwiftUI allowsHitTesting(false)), so the icons are genuinely clickable, not just visible. The hover material ends flush at the notch's right edge and never covers the gap.
-Status: done
+Status: done — [unit] MenuDodgeTests (7 cases) + [self] "left-only frame stays left of the cutout"; [manual] live dodge past a measured icon run is unexercised on 27.2 (see Note)
+Note (2026-11-06 audit): [unit] covers the extents math and the left-only fallback is verified by the self-test guard. The [self] "live dodge offset matches the icon run" line is NOT exercised on 27.2 — per-app AX reads return nothing and MenuBarAgent's frames report a stale wrong-space layout, so refreshDodge keeps left-only engaged. Re-test on an OS/build where the icon run is measurable.
 
 ### S-013 Auto-hide in fullscreen
 As the user, the island hides itself when an app goes fullscreen and returns when it leaves.
@@ -159,7 +163,7 @@ Depends: S-002
 Acceptance:
 - [self] Fullscreen video app → island gone (no floating black bar over content); exit fullscreen → island returns within a second.
 - [self] Probe result: chosen window level (`.statusBar` vs `.mainMenuWindow`) recorded — island must NOT float over fullscreen content while hidden state is on.
-Status: done — implemented + unit-tested; live fullscreen check is a manual item
+Status: done — [unit] FullscreenTests (5 cases) + window-level probe recorded in docs/research/platform.md; [manual] fullscreen video app hides then restores the island
 
 ### S-014 Floating pill on notchless displays
 As the user, on Macs or displays without a notch the island becomes a small floating pill at top-center.
@@ -168,7 +172,7 @@ Depends: S-002
 Acceptance:
 - [snap] Pill = same compact content, rounded capsule, small margin from top edge; no fake notch bar drawn.
 - [self] On external display session, pill shows on the menu-bar screen; mirrored non-notched screens never show a black notch overlay.
-Status: done — geometry implemented; no notchless display on this Mac, so the pill renders only off-notch (manual)
+Status: done — pill geometry implemented; [manual] no notchless display on this Mac, needs an external-monitor session
 
 ### S-015 Global hotkey toggles the card
 As the user, a global shortcut expands/collapses the card from any app.
@@ -187,7 +191,7 @@ Depends: S-003
 Acceptance:
 - [unit] Below threshold (1 KB/s) digits render dimmed; above it, full opacity.
 - [snap] Dimmed state reads clearly in dark and light menu bars.
-Status: done
+Status: done — [self] idle-flag transitions + dimming logic in IslandView (isIdle); [manual] dimmed digits' legibility in light and dark menu bars on a quiet network
 
 ### S-017 Dark and light mode contrast
 As the user, island and card stay legible across system appearances and accent colors.
@@ -195,7 +199,7 @@ Screens: 01-island.png, 02-expanded.png
 Depends: S-002, S-007
 Acceptance:
 - [snap] Both appearances + two system accents; text contrast checked, curves distinguishable.
-Status: done — dark card verified (curves, badges, dim hierarchy); light variant captured
+Status: done — [snap] card-light/dark.png + settings-light/dark.png; [manual] second system accent (APP_ACCENT=<id>) not captured
 
 ### S-018 Battery-quiet collapsed state
 As the user, the collapsed island costs almost nothing while idle.
@@ -203,7 +207,7 @@ Screens: 01-island.png
 Depends: S-002
 Acceptance:
 - [self] 30 min collapsed idle on battery: Energy impact ≤ Low in Activity Monitor; no wakeups from animations (collapsed = no timers beyond the 1 Hz poll).
-Status: doing — automated part done (App Nap activity assertion); the 30-minute Energy-impact measurement is a manual battery test
+Status: doing — [self] smoke step exercises the 1 Hz sampler + App Nap activity assertion; [manual] 30-minute Energy-impact measurement on battery
 
 ### S-019 App icon
 As the user, NetIsland has a recognizable island-shaped icon.
@@ -211,14 +215,108 @@ Screens: 04-icon.png
 Depends: —
 Acceptance:
 - [snap] Icon renders at 16/32/128/256/512 pt in light and dark.
-Status: done — icon sheet verified at 16 pt and all four looks during the design phase
+Status: done — icon sheet verified at 16 pt and all four looks during the design phase; [manual] 32/128/256/512 pt re-check
+
+## M6 Richer detail card (reference screenshot, 2026-11-06)
+
+Reference: a network detail panel screenshotted on this Mac. It leads with big
+headline speeds and groups data under 负载历史 / 连接历史 / 接口 / 地址 /
+高占用进程: per-direction totals, a peak-labelled graph, MAC, SSID+RSSI,
+latency/Jitter, public IPv6, a connection-history heatmap, and a per-process
+ranking.
+
+The BRIEF's "Not in version one" list already excludes per-process ranking,
+SSID/RSSI (CoreLocation prompt), daily/monthly history, and latency checks.
+S-021/S-022 stay inside v1: no new permission, and no data source beyond what
+the sampler already reads. S-023 is a scope decision for the user, not a code
+task.
+
+### S-021 Present the data we already have, more fully
+As the user, the card leads with big headline ↓/↑ speeds and groups its content, so one glance tells me the numbers.
+Screens: 02-expanded.png
+Depends: S-006
+Acceptance:
+- [snap] Headline ↓/↑ values at ≥28 pt with download/upload labels, in the card's black-surface language.
+- [snap] Graph shows its peak scale (e.g. `1.0 MB/s` / `5.2 MB/s`) instead of an unlabelled chart.
+- [snap] Totals split into two rows (总上传 / 总下载) replacing the single "Since boot" line.
+- [snap] Section headers separate history / interface / address blocks; no new data source, no new permission.
+- [snap] Connection status (UP/DOWN) from NWPathMonitor shown beside the interface block.
+UX:
+- Flow: open card -> headline speeds -> history graph -> interface rows -> address rows
+- Surface: the existing black card; nothing modal, no new permission prompt
+- Words: docs/GLOSSARY.md fixes UI copy as English (macOS convention) while the reference is Chinese — resolve labels in ux-design before coding
+Status: todo
+Note: zero new data sources — model.download/upload, history, totalsIn/totalsOut, networkSatisfied all exist. Cheapest path to "more meaningful data"; do this one first.
+
+### S-022 Add locally readable interface/address data
+As the user, the card shows the active interface's MAC and my public IPv6 alongside the existing IP rows.
+Screens: 02-expanded.png
+Depends: S-008
+Acceptance:
+- [unit] MAC formatter groups six octets with colons, lowercase.
+- [self] MAC for the active interface matches `ifconfig` / `networksetup -getmacaddress`.
+- [self] Public IPv6, when present, is a valid literal and round-trips through click-to-copy.
+- [snap] Long IPv6 truncates in the middle; copying still yields the full value.
+Status: todo
+Note: MAC is readable without permission (getifaddrs/IOKit). IPv6 needs a v6-capable endpoint — probe reachability on this Clash TUN first, it may be v4-only.
+
+### S-023 Decide whether v2 data belongs in the card
+As the user, I want latency/Jitter, SSID+RSSI, a connection-history heatmap, and a per-process ranking like the reference.
+Screens: 02-expanded.png
+Depends: S-021
+Acceptance:
+- [decision] User confirms which of these leave BRIEF's "Not in version one" list.
+- [probe] Latency/Jitter: ICMP may be swallowed by the TUN; HTTP RTT is permission-free — record which source is stable here.
+- [probe] SSID/RSSI: CoreWLAN + Location Services prompt — record whether the prompt is acceptable.
+- [probe] Connection-history heatmap needs persisted samples — decide retention and where they live.
+- [probe] Per-process ranking needs lsof/nettop or elevated rights — record what is reachable without root.
+Status: todo — blocked on a scope decision, not on code
+Note: all four are already under "Later (v2 candidates)" and explicitly excluded by docs/BRIEF.md § Not in version one. Do not implement until v1 is widened.
+
+## Manual checks (audited 2026-11-06)
+
+Every acceptance line above maps to a passing test, self-test step or snapshot,
+or to one of these named checks. None is blocked by missing code — they need a
+different environment, a real pointer, time, an OS update, or a user decision.
+
+### A. Needs a different network or hardware (not available on this Mac)
+- [ ] **S-001** Large download vs Stats — need a link sustaining >10 MB/s; this Clash TUN tops out at <0.1 MB/s. Start a download; island and Stats must agree within a few percent.
+- [ ] **S-005** VPN on — enable a tunnel; island must follow the utun/ppp interface, not the physical NIC.
+- [ ] **S-008** Plug/unplug ethernet, toggle Wi-Fi — a row must appear/disappear within one poll.
+- [ ] **S-011** Switch Wi-Fi networks — region refreshes within seconds, no Location Services prompt.
+- [ ] **S-014** External notchless display — pill at top-center, no fake notch bar on mirrored screens.
+- [ ] **S-019** Icon at 32/128/256/512 pt — run `tools/icon_review.sh` and eyeball every size.
+- [ ] **S-022** Public IPv6 — probe whether this network/TUN gives a v6 address at all.
+
+### B. Needs a real pointer, computer use, or a permission grant
+- [ ] **S-002** Hover wing / zone / gap — hover notch zone and left flank → black material; hover gap and arrows → stays off; gap clicks fall through without expanding.
+- [ ] **S-002** Two-sided flanking layout — needs an OS/build where the icon run is measurable (see S-020); 27.2 defaults to left-only.
+- [ ] **S-004** Repeated relaunch — quit/open several times; exactly one island window, no stale values.
+- [ ] **S-006** Spring feel — expand/collapse is a width spring ≈0.35 s, content fades before shrink, never opacity-only.
+- [ ] **S-007** Partial curve — open the card before 60 s of samples; expect a short curve, not a blank graph (snapshots seed a full minute).
+- [ ] **S-010** Physical click on an IP row — pasteboard holds the shown IP, card stays open, "Copied" flashes.
+- [ ] **S-012** Hover region slot — same pointer setup as S-002.
+- [ ] **S-013** Fullscreen video — island disappears, returns within 1 s on exit.
+- [ ] **S-015** ⌥⌘N from another app — fires once per press, never types into the frontmost app (computer use).
+- [ ] **S-016** Dimmed digits — legible in both light and dark menu bars on a quiet network.
+- [ ] **S-017** Second system accent — `APP_ACCENT=<id> tools/snap.sh`, compare contrast and curves.
+- [ ] **S-020** Live dodge — on a build with reliable icon measurement, the ↑ flank clears the status-icon run and the gap stays clickable.
+
+### C. Needs time
+- [ ] **S-018** 30 min collapsed idle on battery — Activity Monitor Energy impact ≤ Low, no animation wakeups.
+
+### D. Needs macOS 27.3 (not a v1 acceptance line)
+- [ ] System Live Activity rendering — ActivityKit/README.md upgrade checklist. Blocked on the 27.3 hosting surface, and on this Mac (MacBookPro18,2 / M1 Max) lacking OLED Dynamic Island hardware. Not a v1 goal; see docs/research/dynamic-island.md.
+
+### E. Needs a user decision (scope)
+- [ ] **S-023** Decide whether latency/Jitter, SSID/RSSI, connection-history heatmap and per-process ranking leave BRIEF's "Not in version one" list; then run the four probes in S-023.
 
 ## Later (v2 candidates)
-- Per-process network usage ranking.
-- Wi-Fi SSID/RSSI details (CoreLocation prompt).
-- History graphs + daily/monthly totals reset.
+- Per-process network usage ranking. (S-023)
+- Wi-Fi SSID/RSSI details (CoreLocation prompt). (S-023)
+- History graphs + daily/monthly totals reset. (S-023)
 - Threshold / IP-change notifications.
-- Latency & connectivity checker (ICMP/HTTP).
+- Latency & connectivity checker (ICMP/HTTP). (S-023)
 - Unit settings (bytes vs bits).
 - Shortcuts / CLI support.
 

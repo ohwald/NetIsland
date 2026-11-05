@@ -98,3 +98,21 @@
 - Rule: for a third-party JSON API, decode against a captured response
   once — a key-name mismatch fails silently through optionals, never as an
   error.
+
+## Left-only island parked the up-cluster inside the notch
+- Symptom: on macOS 27.2 only the ↓ cluster was visible; the readout looked
+  skewed and the right half had no data. A framebuffer screenshot still
+  showed both clusters, so the bug survived a "verified live" commit.
+- Cause: `islandFrame` computed `width` per layout mode but reused the
+  two-sided `x = left.maxX - flankWidth - slot` for both. In left-only that
+  pushed the panel's right edge 144 pt past the cutout's left edge, so the
+  ↑ cluster and the clone clearance landed inside the physical notch where
+  the housing swallows them. `screencapture` composites those hidden pixels,
+  which is why the snapshot lied.
+- Fix: left-only anchors the panel's right edge at the cutout's left edge
+  (`x = left.maxX - width`), computed inside the same branch as the width;
+  added a self-test guard asserting the real `panel.frame.maxX <= cutoutLeft`.
+  Verified with CGWindowList: 487..771 vs cutout 771.5..956.5.
+- Rule: compute a frame's origin and size in the same layout branch — never
+  reuse an anchor across two modes. And never treat a framebuffer capture as
+  proof of what the physical notch hides; measure the real window bounds.
