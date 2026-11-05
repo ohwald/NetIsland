@@ -92,13 +92,20 @@ final class IslandWindowController: NSObject {
         // would push the left flank into the app menus by dodge/2.
         guard notchWidth > 40, notchWidth < screen.frame.width / 2 else { return nil }
         let width: CGFloat
+        let x: CGFloat
         if leftOnly {
             width = slot + 2 * Island.flankWidth + Island.cloneClearance
+            // Both clusters must sit LEFT of the cutout: pixels drawn over
+            // the hardware notch are swallowed by the housing (framebuffer
+            // screenshots still show them). Anchor the panel's right edge
+            // at the cutout's left edge instead of the two-sided anchor.
+            x = left.maxX - width
         } else {
             width = slot + 2 * Island.flankWidth + notchWidth + dodgeRight
+            x = left.maxX - Island.flankWidth - slot
         }
         let height = screen.safeAreaInsets.top
-        return NSRect(x: left.maxX - Island.flankWidth - slot,
+        return NSRect(x: x,
                       y: screen.frame.maxY - height,
                       width: width,
                       height: height)

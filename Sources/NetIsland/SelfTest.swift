@@ -177,6 +177,15 @@ enum SelfTest {
                 check("island frame matches notch geometry (position, width)",
                       geometryOk,
                       "frame=\(frame) expected=\(expected) dodge=\(model.dodgeRight)")
+                // Left-only: nothing may render over the physical cutout —
+                // the housing swallows those pixels even though framebuffer
+                // screenshots show them (regression: the two-sided anchor
+                // parked the up-cluster inside the notch).
+                if model.leftOnly, let left = screen.auxiliaryTopLeftArea {
+                    check("left-only frame stays left of the cutout",
+                          expected.maxX <= left.maxX + 1,
+                          "frameMaxX=\(expected.maxX) cutoutLeft=\(left.maxX)")
+                }
             } else {
                 check("island panel exists", false, "no panel or no notch screen")
             }
