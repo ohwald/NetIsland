@@ -64,15 +64,23 @@ and whether an official API replaces the NSPanel illusion.
   trust [V](same reviews).
 
 ### Platform: macOS 27 / OLED MacBook Pro
-- **ActivityKit lands on macOS in 27.3 beta**: ActivityKit +
-  `ActivityConfiguration` documented for macOS 27.3 (beta) and Mac
-  Catalyst; Apple Tech Talk "Bring Live Activities to Mac" (111467) shows
-  `ActivityAttributes`, `ActivityConfiguration(for:)` with a
-  `dynamicIsland:` closure (`DynamicIslandExpandedRegion(.leading/
-  .trailing/.center/.bottom)`, `compactLeading/compactTrailing/minimal`,
-  App Intent buttons, `activity.update/end`) — "how Live Activities appear
-  in the menu bar **and Dynamic Island**" [V](https://developer.apple.com/videos/play/tech-talks/111467;
+- **ActivityKit lands on macOS in 27.3 beta** (docs metadata; probed
+  2026-11-05 evening with the Xcode 27.3 beta toolchain — corrected): the
+  macOS slice of the 27.3 SDK DOES compile — the full pipeline (overlay in
+  the app, signed .appex, controller requesting an activity) builds and
+  runs without errors on macOS 27.2. Apple Tech Talk "Bring Live
+  Activities to Mac" (111467) shows `ActivityAttributes`,
+  `ActivityConfiguration(for:)` with a `dynamicIsland:` closure
+  (`DynamicIslandExpandedRegion(.leading/.trailing/.center/.bottom)`,
+  `compactLeading/compactTrailing/minimal`, App Intent buttons,
+  `activity.update/end`) — "how Live Activities appear in the menu bar
+  **and Dynamic Island**" [V](https://developer.apple.com/videos/play/tech-talks/111467;
   platforms metadata in the ActivityKit docs JSON).
+  [U→tested] **macOS 27.2 does not HOST Mac-app Live Activities yet**: the
+  running activity produced no rendering (no menu-bar/island content), no
+  errors. The hosting surface ships with macOS 27.3 — the already-running
+  activity will start rendering on OS update with zero code changes
+  (Settings → System island; defaults key `systemIsland`).
 - Before 27.3: active iPhone Live Activities appear in a paired Mac's menu
   bar and clicking opens iPhone Mirroring — iPhone-owned, not
   app-creatable [V](HIG live-activities, Mac row).
