@@ -71,6 +71,11 @@ Acceptance:
 - [unit] Traffic selection picks the interface with the largest delta in the window; utun/ppp/ipsec interfaces rank alongside physical ones.
 - [manual] With VPN on, island speed matches the VPN interface in Stats, not the underlying physical NIC.
 Status: doing — [unit] active-selection/tunnel cases + [self] "moving tunnel wins over busier physical"; [manual] VPN-on comparison with Stats (user step)
+Note (2026-11-06 live probe): the "a moving tunnel always wins" rule mis-selects on real traffic. `NET_RT_IFLIST2` counters update in 1 KiB batches and macOS keeps background utun interfaces alive with small heartbeats, so any tunnel just over the 1024 B/s floor wins unconditionally even when en0 is far busier. Eight 1 Hz samples on this Mac:
+  `#1 en0=292864 vs utun6=7168 → ACTIVE=utun6`
+  `#4 en0= 73728 vs utun6=7168 → ACTIVE=utun6`
+  `#7 en0= 58368 vs utun6=8192 → ACTIVE=utun6`
+This is why the island can read `↓1.0 KB/s ↑0.0 KB/s` while other menu-bar widgets show `79.5K/s` / `132 KB/s` — those are the physical interface. See S-024. Not a counter-reading error (FIXLOG: matches netstat byte-for-byte), and not a unit error (1000- vs 1024-based units differ by 2.4%, not 100x).
 
 ## M2 Detail card: click to expand
 
@@ -273,6 +278,18 @@ Acceptance:
 Status: todo — blocked on a scope decision, not on code
 Note: all four are already under "Later (v2 candidates)" and explicitly excluded by docs/BRIEF.md § Not in version one. Do not implement until v1 is widened.
 
+### S-024 Correct the active-interface selection
+As the user, the island shows the interface actually carrying my traffic, not a background VPN heartbeat.
+Screens: 01-island.png
+Depends: S-005
+Acceptance:
+- [unit] A tunnel wins only when it is within the same order of magnitude as the busiest physical interface (e.g. ≥ 50%); otherwise the busiest interface wins.
+- [unit] A 1 KiB heartbeat tunnel never displaces a physical NIC carrying 10x more traffic.
+- [unit] A real VPN session (tunnel ≈ physical) still prefers the tunnel, so encapsulated bytes are not double-counted.
+- [self] Live probe: over 8 consecutive 1 Hz samples the selected interface matches the busiest real channel; the displayed value stays within a few percent of Stats.
+Status: todo — blocked on a product decision: does S-005's "a moving tunnel always wins" semantic change?
+Note: three existing TrafficTests cases encode the current rule (`activeSelectionPicksMaxAndSkipsHidden`, `idleTunnelYieldsToBusierPhysical`, `busiestMovingTunnelWinsOverBackgroundTunnels`); fixing this means updating their expectations. Counter parsing and unit formatting are both correct — the fault is the selection rule in `Traffic.active(in:)`.
+
 ## Manual checks (audited 2026-11-06)
 
 Every acceptance line above maps to a passing test, self-test step or snapshot,
@@ -301,6 +318,7 @@ different environment, a real pointer, time, an OS update, or a user decision.
 - [ ] **S-016** Dimmed digits — legible in both light and dark menu bars on a quiet network.
 - [ ] **S-017** Second system accent — `APP_ACCENT=<id> tools/snap.sh`, compare contrast and curves.
 - [ ] **S-020** Live dodge — on a build with reliable icon measurement, the ↑ flank clears the status-icon run and the gap stays clickable.
+- [ ] **S-024** After the fix, run a sustained download and compare the island with Stats/iStat — values must agree within a few percent (the current 1.0 KB/s vs 132 KB/s gap must be gone).
 
 ### C. Needs time
 - [ ] **S-018** 30 min collapsed idle on battery — Activity Monitor Energy impact ≤ Low, no animation wakeups.
