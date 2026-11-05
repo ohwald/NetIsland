@@ -73,22 +73,24 @@ final class IslandWindowController: NSObject {
         return builtin ?? notched.first ?? NSScreen.main
     }
 
-    /// Island frame for a screen: centered on the notch, its full height,
-    /// widened by the speed flanks (Island.flankWidth) on both sides. nil when
-    /// the screen has no notch or the auxiliary areas do not describe one.
-    static func islandFrame(on screen: NSScreen, dodgeRight: CGFloat = 0) -> NSRect? {
+    /// Island frame for a screen: anchored at the notch's LEFT edge (minus
+    /// the left flank), its full height, widened by the speed flanks on both
+    /// sides. `hoverExtra` extends it further leftward while the pointer is
+    /// over the island, making room for the region slot. nil when the screen
+    /// has no notch or the auxiliary areas do not describe one.
+    static func islandFrame(on screen: NSScreen, dodgeRight: CGFloat = 0,
+                            hoverExtra: CGFloat = 0) -> NSRect? {
         guard screen.safeAreaInsets.top > 0 else { return nil }
         guard let left = screen.auxiliaryTopLeftArea,
               let right = screen.auxiliaryTopRightArea else { return nil }
         let notchWidth = screen.frame.width - left.width - right.width
-        // Collapsed: the speeds flank the notch (Island.flankWidth per side);
-        // the notch itself is never painted over. Anchor at the notch's LEFT
+        // The notch itself is never painted over. Anchor at the notch's LEFT
         // edge so the dodge widens rightward only — a midX-centered anchor
         // would push the left flank into the app menus by dodge/2.
         guard notchWidth > 40, notchWidth < screen.frame.width / 2 else { return nil }
-        let width = 2 * Island.flankWidth + notchWidth + dodgeRight
+        let width = 2 * Island.flankWidth + notchWidth + dodgeRight + hoverExtra
         let height = screen.safeAreaInsets.top
-        return NSRect(x: left.maxX - Island.flankWidth,
+        return NSRect(x: left.maxX - Island.flankWidth - hoverExtra,
                       y: screen.frame.maxY - height,
                       width: width,
                       height: height)
@@ -110,6 +112,9 @@ final class IslandWindowController: NSObject {
         }
         model.onExpandedChange = { [weak self] expanded in
             MainActor.assumeIsolated { self?.resize(expanded: expanded) }
+        }
+        model.onHoveredChange = { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncHoverFrame() }
         }
         model.onFullscreenChange = { [weak self] hidden in
             MainActor.assumeIsolated { self?.setFullscreen(hidden) }
@@ -220,10 +225,32 @@ final class IslandWindowController: NSObject {
     }
 
     /// Collapsed frame for the current state (island or pill), including the
-    /// current dodge offset.
+    /// current dodge offset and the hover extension (region slot).
     private func collapsedFrame(on screen: NSScreen) -> NSRect? {
         model.pill ? Self.pillFrame(on: screen)
-                   : Self.islandFrame(on: screen, dodgeRight: model.dodgeRight)
+                   : Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
+                                      hoverExtra: hoverRegionExtra)
+    }
+
+    /// Extra width left of the left flank while hovered with a region —
+    /// mirrors the view's region slot exactly (Island.regionSlotWidth). Zero
+    /// on pill screens and while the region is unknown — the capsule never
+    /// grows and the wing never widens around empty space.
+    private var hoverRegionExtra: CGFloat {
+        guard model.hovered, !model.pill,
+              let region = model.region, !region.notchText.isEmpty else { return 0 }
+        return Island.regionSlotWidth
+    }
+
+    /// Hover on/off: grow the window leftward for the region slot and shrink
+    /// back. Direct setFrame — animated variants have silently no-opped on
+    /// this borderless nonactivating panel.
+    private func syncHoverFrame() {
+        guard let panel, !model.expanded, !model.pill,
+              let screen = (panel.screen ?? Self.notchScreen ?? NSScreen.main),
+              let target = collapsedFrame(on: screen) else { return }
+        panel.setFrame(target, display: true)
+        updateGapRange()
     }
 
     /// Re-derives the pass-through gap from the current panel width and
@@ -250,23 +277,36 @@ final class IslandWindowController: NSObject {
         let notchRight = right.minX
 
         var occupied: CGFloat = 0
+        // AX and CGWindowList frames are TOP-LEFT-origin; NSScreen frames
+        // are BOTTOM-left-origin. Convert before any geometry — the naive
+        // numeric intersect only works while the notch screen is the
+        // topmost display (it breaks the moment an external monitor
+        // becomes primary and the notch screen goes secondary).
+        let primaryHeight = NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY
+        func flipped(_ f: CGRect) -> CGRect {
+            CGRect(x: f.minX, y: primaryHeight - f.maxY, width: f.width, height: f.height)
+        }
         // AX frames (macOS 27 composites icons inside the menu-bar window):
         // count only icons ON THIS SCREEN, right of the notch.
-        for (frame, _) in AXExtras.iconFrames()
-        where frame.minX > notchRight && screen.frame.intersects(frame) {
+        for (axFrame, _) in AXExtras.iconFrames() {
+            let frame = flipped(axFrame)
+            guard frame.minX > notchRight, screen.frame.intersects(frame) else { continue }
             occupied = max(occupied, frame.maxX - notchRight)
         }
         // Older builds expose status items as separate layer-25 windows.
         let legacy = MenuDodge.extents(notchLeft: left.maxX, notchRight: notchRight,
                                        screenFrame: screen.frame,
                                        bandHeight: screen.safeAreaInsets.top,
-                                       windows: menuBarWindows(),
+                                       windows: menuBarWindows().map {
+                                           (frame: flipped($0.frame), layer: $0.layer, number: $0.number)
+                                       },
                                        excluding: panel.windowNumber).right
         occupied = max(occupied, legacy)
 
         // 8 pt margin; cap 600 pt (the icon run can exceed 460 pt on a
         // crowded bar — the old 240 cap left the flank clipping icons).
         let dodge = occupied > 0 ? min(occupied + 8, 600) : 0
+        model.setLeftOnly(dodge == 0)
         guard dodge != model.dodgeRight else { return }
         model.setDodgeRight(dodge)
         guard !model.expanded, let target = collapsedFrame(on: screen) else { return }

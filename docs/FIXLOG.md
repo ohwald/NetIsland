@@ -42,6 +42,21 @@
 - Rule: on a developer Mac with a VPN, "all interfaces" is a trap — filter
   by activity, then cap.
 
+## The dodge collapsed to zero on a secondary-display notch
+- Symptom: with the notched MacBook as a secondary display (external
+  monitor primary), the ↑ flank hugged the cutout and sat on top of the
+  status icons — clicks opened the card instead of the icons.
+- Cause: the dodge filters AX/CGWindowList icon frames against
+  `screen.frame`. AX and CGWindowList frames are TOP-left-origin global
+  coordinates; NSScreen frames are BOTTOM-left-origin. The naive numeric
+  intersect only works while the notch screen is the topmost display; any
+  other arrangement filters every icon out and the dodge collapses to 0.
+- Fix: convert icon frames once (`y = primaryHeight - maxY`) before the
+  filter, for both the AX path and the legacy CGWindowList path.
+- Rule: two coordinate systems meet wherever window-server/AX frames meet
+  NSScreen frames — convert at the boundary and probe on a multi-display
+  arrangement, not just the single-screen default.
+
 ## Hover went dead when the view mounted under a stationary pointer
 - Symptom: the hover material sometimes never appeared right after launch
   or after collapsing the card, until the pointer left the island and came

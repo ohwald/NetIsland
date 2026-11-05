@@ -31,12 +31,14 @@ struct IslandView: View {
 
     private var flanks: some View {
         GeometryReader { geo in
-            // Window = left flank | notch | dodge | right flank. The notch's
-            // width comes from the frame, never hard-coded.
-            let notchWidth = max(geo.size.width - 2 * Island.flankWidth - model.dodgeRight, 0)
+            // Window = region slot | left flank | notch | dodge | right
+            // flank. The notch's width comes from the frame, never
+            // hard-coded; the slot exists only while hovered (the controller
+            // widens the window to match — see syncHoverFrame).
+            let notchWidth = max(geo.size.width - 2 * Island.flankWidth
+                                 - model.dodgeRight - slotWidth, 0)
             let down = SpeedFormat.format(model.download)
             let up = SpeedFormat.format(model.upload)
-            let shared = SpeedFormat.sharedUnit(down, up)
             ZStack(alignment: .leading) {
                 // Pill screens: always the capsule; notch screens: the black
                 // wing materializes ONLY while the pointer is over the notch
@@ -50,42 +52,72 @@ struct IslandView: View {
                 } else {
                     IslandWingShape()
                         .fill(Surface.island)
-                        .frame(width: Island.flankWidth + notchWidth)
+                        .frame(width: slotWidth + Island.flankWidth
+                               + (model.leftOnly ? Island.flankWidth : 0) + notchWidth)
                         .opacity(model.hovered ? 1 : 0)
                         .accessibilityHidden(true)
                 }
                 HStack(spacing: 0) {
-                    // INTERACTIVE ZONE: ↓ + the notch area. Hover here
-                    // materializes the wing and click expands. On hover the
-                    // region takes the ↓ slot: pixels drawn over the
-                    // hardware notch are swallowed by the housing, so the
-                    // region rides the visible flank instead.
+                    // INTERACTIVE ZONE: region slot + speed cluster(s) + the
+                    // notch area. Hover here materializes the wing and click
+                    // expands. On hover the region extends into the slot
+                    // left of ↓ — pixels drawn over the hardware notch are
+                    // swallowed by the housing, so the region rides visible
+                    // space beside the speeds instead of the notch area.
                     HStack(spacing: 0) {
-                        leftFlank(down: down, shared: shared)
-                            .frame(width: Island.flankWidth)
-                        // The notch itself stays clear — the hardware
-                        // housing already reads as black.
                         Color.clear
-                            .frame(width: notchWidth)
+                            .frame(width: slotWidth)
+                            .overlay(alignment: .trailing) {
+                                if model.hovered, let region = model.region,
+                                   !region.notchText.isEmpty {
+                                    Text(region.notchText)
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(Surface.islandSecondary)
+                                        .lineLimit(1)
+                                        .padding(.trailing, Space.xs)
+                                }
+                            }
+                        // ↓ hugs the notch's left edge, own unit always.
+                        flank("↓", down, leading: false,
+                              materialized: model.pill || model.hovered)
+                            .frame(width: Island.flankWidth)
+                        if model.leftOnly {
+                            // No measurable icon run right of the cutout
+                            // (secondary-display menu bars clone the
+                            // primary's icons; AX and CGWindowList see only
+                            // the originals): keep ↑ left of the cutout so
+                            // the cloned icons stay visible and clickable.
+                            // Trailing-aligned — the box's slack separates
+                            // it from the ↓ cluster.
+                            flank("↑", up, leading: false,
+                                  materialized: model.pill || model.hovered)
+                                .frame(width: Island.flankWidth)
+                        } else {
+                            // The notch itself stays clear — the hardware
+                            // housing already reads as black.
+                            Color.clear
+                                .frame(width: notchWidth)
+                        }
                     }
                     .contentShape(.rect)
                     .onHover { model.setHovered($0) }
                     .onTapGesture { model.setExpanded(true) }
-                    // Dodge gap: pass-through — no content shape, no
-                    // gesture, no hit testing, so clicks reach the status
-                    // icons behind at all times (S-020).
-                    Color.clear
-                        .frame(width: model.dodgeRight)
-                        .allowsHitTesting(false)
-                    // ↑ hugs the notch's right side past the dodged icons;
-                    // the shared unit rides on the trailing cluster. Native
-                    // ink always — the wing never covers this side. Click
-                    // expands; the dodge cleared any icons from underneath.
-                    flank("↑", up, shared: shared, leading: true,
-                          materialized: model.pill)
-                        .frame(width: Island.flankWidth)
-                        .contentShape(.rect)
-                        .onTapGesture { model.setExpanded(true) }
+                    if !model.leftOnly {
+                        // Dodge gap: pass-through — no content shape, no
+                        // gesture, no hit testing, so clicks reach the
+                        // status icons behind at all times (S-020).
+                        Color.clear
+                            .frame(width: model.dodgeRight)
+                            .allowsHitTesting(false)
+                        // ↑ hugs the notch's right side past the dodged
+                        // icons; own unit always. Native ink always — the
+                        // wing never covers this side. Click expands; the
+                        // dodge cleared any icons from underneath.
+                        flank("↑", up, leading: true, materialized: model.pill)
+                            .frame(width: Island.flankWidth)
+                            .contentShape(.rect)
+                            .onTapGesture { model.setExpanded(true) }
+                    }
                 }
             }
             .onAppear {
@@ -95,7 +127,7 @@ struct IslandView: View {
                 guard !Snapshot.isActive else { return }
                 let strip = geo.frame(in: .global)
                 let pointer = NSEvent.mouseLocation
-                let zoneMaxX = strip.minX + Island.flankWidth + notchWidth
+                let zoneMaxX = strip.minX + slotWidth + Island.flankWidth + notchWidth
                 model.setHovered(pointer.x >= strip.minX && pointer.x <= zoneMaxX
                                  && pointer.y >= strip.minY && pointer.y <= strip.maxY)
             }
@@ -111,29 +143,23 @@ struct IslandView: View {
         .animation(Motion.quick, value: model.dodgeRight)
     }
 
-    /// Left slot: ↓ at rest, the region while hovered (trailing so it hugs
-    /// the notch's left edge inside the wing).
-    @ViewBuilder
-    private func leftFlank(down: (value: String, unit: String), shared: String?) -> some View {
-        if model.hovered, let region = model.region, !region.notchText.isEmpty {
-            Text(region.notchText)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(Surface.islandSecondary)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-        } else {
-            flank("↓", down, shared: shared, leading: false,
-                  materialized: model.pill || model.hovered)
-        }
+    /// Width of the region slot left of ↓: exists while hovered with a
+    /// region (and never on the pill capsule, whose width is fixed).
+    private var slotWidth: CGFloat {
+        guard model.hovered, !model.pill,
+              let region = model.region, !region.notchText.isEmpty else { return 0 }
+        return Island.regionSlotWidth
     }
 
     /// One speed cluster. `leading` = sits at the notch's right edge with the
-    /// arrow reading first; the shared unit rides on the trailing cluster.
-    /// Materialized clusters (pill capsule, or the ↓ cluster under the hover
-    /// wing) use the fixed island inks — the documented black-surface
-    /// exception; otherwise native menu-bar ink (adaptive).
+    /// arrow reading first. Every cluster carries its own unit — rendering a
+    /// shared unit once left the other side a bare number, which read as a
+    /// missing unit (user feedback 2026-11-05). Materialized clusters (pill
+    /// capsule, or the ↓ cluster under the hover wing) use the fixed island
+    /// inks — the documented black-surface exception; otherwise native
+    /// menu-bar ink (adaptive).
     private func flank(_ arrow: String, _ formatted: (value: String, unit: String),
-                       shared: String?, leading: Bool, materialized: Bool) -> some View {
+                       leading: Bool, materialized: Bool) -> some View {
         let dimmed = model.isIdle && !materialized
         let ink: Color = materialized ? (dimmed ? Surface.islandSecondary : Surface.islandText) : .primary
         let muted: Color = materialized ? Surface.islandSecondary : .secondary
@@ -143,11 +169,7 @@ struct IslandView: View {
                 .foregroundStyle(dimmed ? muted : ink)
                 .contentTransition(animating ? .numericText() : .identity)
                 .animation(animating ? Motion.numberRoll : nil, value: formatted.value)
-            if shared == nil {
-                Text(formatted.unit).foregroundStyle(muted)
-            } else if !leading {
-                Text(shared!).foregroundStyle(muted)
-            }
+            Text(formatted.unit).foregroundStyle(muted)
         }
         .font(.system(size: 11, weight: .semibold).monospacedDigit())
         .frame(maxWidth: .infinity, maxHeight: .infinity,

@@ -52,16 +52,30 @@ final class IslandModel {
     /// status-item run (points; 0 = hug the notch). The window widens to
     /// match; the freed gap keeps the icons visible and clickable.
     private(set) var dodgeRight: CGFloat = 0
+    /// True when no status-item run could be measured right of the notch —
+    /// a secondary-display menu bar clones the primary's icons and neither
+    /// AX nor CGWindowList exposes the clones. Both speed clusters then sit
+    /// LEFT of the cutout so the cloned icons stay visible and clickable
+    /// with no dodge at all.
+    private(set) var leftOnly = false
 
     func setDodgeRight(_ value: CGFloat) {
         guard dodgeRight != value else { return }
         dodgeRight = value
+    }
+
+    func setLeftOnly(_ value: Bool) {
+        guard leftOnly != value else { return }
+        leftOnly = value
     }
     /// Called when the fullscreen verdict flips; the controller orders the
     /// panel out and back.
     var onFullscreenChange: ((Bool) -> Void)?
     /// Called by the view on toggle; the window controller resizes the panel.
     var onExpandedChange: ((Bool) -> Void)?
+    /// Called on hover flips; the controller widens the panel leftward for
+    /// the region slot.
+    var onHoveredChange: ((Bool) -> Void)?
 
     /// Badge text for a detail row: VPN (tunnel prefixes), Wi-Fi (CoreWLAN's
     /// active interface name), or Ethernet.
@@ -107,6 +121,7 @@ final class IslandModel {
     func setHovered(_ value: Bool) {
         guard hovered != value, !expanded, !Snapshot.isActive else { return }
         hovered = value
+        onHoveredChange?(value)
     }
 
     /// Pill fallback switches the collapsed material to a capsule; the

@@ -23,6 +23,11 @@ enum Island {
     /// The notch itself stays clear.
     static let flankWidth: CGFloat = 84
 
+    /// Hover region slot: extends the window leftward on hover so the flag
+    /// + country shows beside ↓ instead of replacing it (fits
+    /// "🇭🇰 HK" + padding at 11 pt).
+    static let regionSlotWidth: CGFloat = 56
+
     /// Horizontal padding of content inside the card.
     static let cardPadding: CGFloat = 20
 }
