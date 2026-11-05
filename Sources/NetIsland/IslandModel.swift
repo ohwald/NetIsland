@@ -57,7 +57,7 @@ final class IslandModel {
     /// AX nor CGWindowList exposes the clones. Both speed clusters then sit
     /// LEFT of the cutout so the cloned icons stay visible and clickable
     /// with no dodge at all.
-    private(set) var leftOnly = false
+    private(set) var leftOnly = true
 
     func setDodgeRight(_ value: CGFloat) {
         guard dodgeRight != value else { return }

@@ -30,6 +30,14 @@ enum AXExtras {
     }
 
     /// (frame, owning app name) for every visible status icon.
+    ///
+    /// [macOS 27.2+ probe] the status icons are composited into the
+    /// MenuBarAgent window and per-app AXExtrasMenuBar reads return empty;
+    /// MenuBarAgent's own AX tree DOES list the icons but its frames are in
+    /// a wrong coordinate space (offset ~320 pt from the visible positions)
+    /// — unusable for measurement, so this returns per-app reads only. The
+    /// island falls back to the left-only layout when the run is
+    /// unmeasurable (docs/research/dynamic-island.md).
     static func iconFrames() -> [(frame: CGRect, app: String)] {
         var out: [(frame: CGRect, app: String)] = []
         for app in NSWorkspace.shared.runningApplications

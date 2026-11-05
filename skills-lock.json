@@ -5,7 +5,7 @@
       "source": "daveebbelaar/bama",
       "sourceType": "github",
       "skillPath": "skills/code/agent-cli/SKILL.md",
-      "computedHash": "9b1388ba8dcdceedd53fd39cc7bd75cd8e89c773b5b57ecc7beb360a97ebd6b6"
+      "computedHash": "c1b81ba9a264ae228a6dcbc433487ebbe83a07afb50b5f9ffb0aac3da1258a0f"
     },
     "app-brief": {
       "source": "daveebbelaar/bama",
@@ -71,19 +71,19 @@
       "source": "daveebbelaar/bama",
       "sourceType": "github",
       "skillPath": "skills/design/layout-grid/SKILL.md",
-      "computedHash": "95ba0fe369da0b0e0f0e0af95dfc5944161e5d5379d478ed8535a5d1b1838893"
+      "computedHash": "96fe994f740c42139a0da4d012c1866d0ee2570f50e6c1dd847acf215b03673b"
     },
     "mac-design": {
       "source": "daveebbelaar/bama",
       "sourceType": "github",
       "skillPath": "skills/design/mac-design/SKILL.md",
-      "computedHash": "e2a613e42a7a40f72dbafaa9a9ca8b1000a87493f705daef439b1dfe40192969"
+      "computedHash": "30501236d6a116cc67bddbd94b45ec6016a1b638207e4daa7ac32bdbfce96e1d"
     },
     "new-mac-app": {
       "source": "daveebbelaar/bama",
       "sourceType": "github",
       "skillPath": "skills/start/new-mac-app/SKILL.md",
-      "computedHash": "c09aba6b2c6b27d1e292a4764d0bef5ebcf2d5b229fcea85b5c885c74d6396f0"
+      "computedHash": "d0a00647f2cf3d2a51ed03a64e6102506c89c65cf139917a61a5f62232b51b58"
     },
     "os-integrations": {
       "source": "daveebbelaar/bama",
@@ -113,7 +113,7 @@
       "source": "daveebbelaar/bama",
       "sourceType": "github",
       "skillPath": "skills/ship/test-mac-app/SKILL.md",
-      "computedHash": "f1e6d92d721ca924f9ac9a8aac86f42a94d66ed14f563ec2fd4d3a218b624c34"
+      "computedHash": "c90d972c5634595623b3c66803f379732aec5f9859f473ca7a2121385fdca7c5"
     },
     "user-stories": {
       "source": "daveebbelaar/bama",

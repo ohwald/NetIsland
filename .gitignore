@@ -10,3 +10,6 @@ Resources/
 
 # build.sh-generated ActivityKit overlay copies (see ActivityKit/README.md)
 Sources/NetIsland/Activity/
+
+# IDE 插件写入的技能文件，不入库
+.codebuddy/

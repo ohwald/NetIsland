@@ -37,9 +37,8 @@ struct IslandView: View {
             // cloned icons. Otherwise: region slot | ↓ | notch | dodge |
             // ↑. The notch's width comes from the frame, never hard-coded.
             let clearance = model.leftOnly ? Island.cloneClearance : 0
-            let notchWidth = max(geo.size.width - Island.flankWidth
-                                 - (model.leftOnly ? Island.flankWidth : 0)
-                                 - model.dodgeRight - clearance - slotWidth, 0)
+            let notchWidth = max(geo.size.width - 2 * Island.flankWidth
+                                 - model.dodgeRight - clearance - model.regionSlotWidth, 0)
             let interactiveWidth = geo.size.width - clearance - notchWidth
             let down = SpeedFormat.format(model.download)
             let up = SpeedFormat.format(model.upload)
@@ -57,20 +56,21 @@ struct IslandView: View {
                 } else if !model.leftOnly {
                     IslandWingShape()
                         .fill(Surface.island)
-                        .frame(width: slotWidth + Island.flankWidth + notchWidth)
+                        .frame(width: model.regionSlotWidth + Island.flankWidth + notchWidth)
                         .opacity(model.hovered ? 1 : 0)
                         .accessibilityHidden(true)
                 }
                 HStack(spacing: 0) {
                     // INTERACTIVE ZONE: region slot + speed clusters (+ the
                     // notch area outside left-only). Hover materializes the
-                    // wing there and click expands. On hover the region
-                    // fades into the slot left of ↓ — pixels drawn over the
-                    // hardware notch are swallowed by the housing, so the
-                    // region rides visible space beside the speeds.
+                    // wing there and click expands. The slot is reserved at
+                    // full width ALWAYS — the region text fades into it on
+                    // hover, so nothing ever shifts layout. (Pixels drawn
+                    // over the hardware notch are swallowed by the housing;
+                    // the region rides visible space beside the speeds.)
                     HStack(spacing: 0) {
                         Color.clear
-                            .frame(width: slotWidth)
+                            .frame(width: model.regionSlotWidth)
                             .overlay(alignment: .trailing) {
                                 if model.hovered, let region = model.region,
                                    !region.notchText.isEmpty {
@@ -81,6 +81,7 @@ struct IslandView: View {
                                                          : Surface.islandSecondary)
                                         .lineLimit(1)
                                         .padding(.trailing, Space.xs)
+                                        .transition(.opacity)
                                 }
                             }
                         // ↓ hugs the notch's left edge, own unit always.
@@ -160,14 +161,6 @@ struct IslandView: View {
         .accessibilityAction { model.setExpanded(true) } // default action = AXPress
         .animation(Motion.hoverGrow(reduceMotion: reduceMotion), value: model.hovered)
         .animation(Motion.quick, value: model.dodgeRight)
-    }
-
-    /// Width of the region slot left of ↓: exists while hovered with a
-    /// region (and never on the pill capsule, whose width is fixed).
-    private var slotWidth: CGFloat {
-        guard model.hovered, !model.pill,
-              let region = model.region, !region.notchText.isEmpty else { return 0 }
-        return Island.regionSlotWidth
     }
 
     /// One speed cluster. `leading` = sits at the notch's right edge with the

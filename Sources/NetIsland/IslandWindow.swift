@@ -95,7 +95,7 @@ final class IslandWindowController: NSObject {
         if leftOnly {
             width = slot + 2 * Island.flankWidth + Island.cloneClearance
         } else {
-            width = Island.flankWidth + notchWidth + dodgeRight + slot
+            width = slot + 2 * Island.flankWidth + notchWidth + dodgeRight
         }
         let height = screen.safeAreaInsets.top
         return NSRect(x: left.maxX - Island.flankWidth - slot,
@@ -229,6 +229,12 @@ final class IslandWindowController: NSObject {
     /// The island frame cached when the card opened.
     private var preExpandFrame: NSRect?
     private var dodgeTimer: Timer?
+    /// Debounce state for the layout decision: the AX read can return
+    /// partial icon frames mid-refresh (a MenuBarAgent tree under
+    /// construction), so a layout flip requires two consecutive identical
+    /// measurements.
+    private var pendingLayout: (dodge: CGFloat, leftOnly: Bool)?
+    private var pendingLayoutCount = 0
 
     /// Self-test: stops the dodge cadence so frame checks are deterministic.
     func stopDodgeTimer() {
@@ -281,7 +287,6 @@ final class IslandWindowController: NSObject {
                   || UserDefaults.standard.bool(forKey: "dodgeIcons") else { return }
         let notchRight = right.minX
 
-        var occupied: CGFloat = 0
         // AX and CGWindowList frames are TOP-LEFT-origin; NSScreen frames
         // are BOTTOM-left-origin. Convert before any geometry — the naive
         // numeric intersect only works while the notch screen is the
@@ -292,11 +297,16 @@ final class IslandWindowController: NSObject {
             CGRect(x: f.minX, y: primaryHeight - f.maxY, width: f.width, height: f.height)
         }
         // AX frames (macOS 27 composites icons inside the menu-bar window):
-        // count only icons ON THIS SCREEN, right of the notch.
+        // count only icons ON THIS SCREEN, right of the notch. Track both
+        // the run's extent and its leading gap (first icon's distance from
+        // the cutout).
+        var occupied: CGFloat = 0
+        var leadingGap = CGFloat.greatestFiniteMagnitude
         for (axFrame, _) in AXExtras.iconFrames() {
             let frame = flipped(axFrame)
             guard frame.minX > notchRight, screen.frame.intersects(frame) else { continue }
             occupied = max(occupied, frame.maxX - notchRight)
+            leadingGap = min(leadingGap, frame.minX - notchRight)
         }
         // Older builds expose status items as separate layer-25 windows.
         let legacy = MenuDodge.extents(notchLeft: left.maxX, notchRight: notchRight,
@@ -308,25 +318,59 @@ final class IslandWindowController: NSObject {
                                        excluding: panel.windowNumber).right
         occupied = max(occupied, legacy)
 
-        // 8 pt margin; cap 600 pt (the icon run can exceed 460 pt on a
-        // crowded bar — the old 240 cap left the flank clipping icons).
-        let dodge = occupied > 0 ? min(occupied + 8, 600) : 0
-        model.setLeftOnly(dodge == 0)
-        let dodgeChanged = dodge != model.dodgeRight
-        model.setDodgeRight(dodge)
-        if dodgeChanged, !model.expanded, let target = collapsedFrame(on: screen) {
-            // Direct setFrame: animated variants have silently no-opped on
-            // this borderless nonactivating panel mid-setup.
-            panel.setFrame(target, display: true)
+        // Layout decision (final): the safe state is LEFT-ONLY — both
+        // clusters left of the cutout, the icons right of it untouched and
+        // clickable. The two-sided layout engages only when the run is
+        // MEASURED and provably fits:
+        // - the run starts far from the cutout (leading gap ≥ flank): hug,
+        //   dodge 0 — the flank lands in the gap, nothing covered;
+        // - the whole run fits right of the cutout (run + flank + margin ≤
+        //   available): dodge past the run.
+        // Anything else (no measurable icons — macOS 27.2 composites them
+        // into MenuBarAgent and per-app AX reads return nothing — or a run
+        // wider than the available space) stays LEFT-ONLY. Entering
+        // left-only is immediate (safe); leaving it requires two
+        // consecutive fitting measurements (the AX read occasionally
+        // returns partial frames that must not un-protect the icons).
+        let available = screen.frame.width - notchRight - Island.flankWidth
+        var leftOnly = true
+        var dodge: CGFloat = 0
+        if occupied > 0, leadingGap >= Island.flankWidth + 8 {
+            leftOnly = false
+        } else if occupied > 0, occupied + 8 + Island.flankWidth <= available {
+            leftOnly = false
+            dodge = occupied + 8
         }
-        // Keep the frame in sync with the reserved region slot: the region
-        // can arrive mid-run (first card open) — the next 5 s tick absorbs
-        // it; card collapse already re-syncs immediately.
-        if !model.expanded, let target = collapsedFrame(on: screen),
-           abs(panel.frame.width - target.width) > 0.5
-           || abs(panel.frame.minX - target.minX) > 0.5 {
-            panel.setFrame(target, display: true)
+        let decision = (dodge: dodge, leftOnly: leftOnly)
+        if decision.leftOnly {
+            // Safe state: engage immediately.
+            applyLayout(decision, panel: panel, on: screen)
+            pendingLayout = nil
+            pendingLayoutCount = 0
+        } else if let pending = pendingLayout, !pending.leftOnly,
+                  pending.dodge == decision.dodge {
+            pendingLayoutCount += 1
+            if pendingLayoutCount >= 2 {
+                applyLayout(decision, panel: panel, on: screen)
+                pendingLayout = nil
+                pendingLayoutCount = 0
+            }
+        } else {
+            pendingLayout = decision
+            pendingLayoutCount = 1
         }
+        updateGapRange()
+    }
+
+    /// Applies a measured layout decision to the panel.
+    private func applyLayout(_ decision: (dodge: CGFloat, leftOnly: Bool),
+                             panel: NSPanel, on screen: NSScreen) {
+        model.setDodgeRight(decision.dodge)
+        model.setLeftOnly(decision.leftOnly)
+        guard !model.expanded, let target = collapsedFrame(on: screen) else { return }
+        // Direct setFrame: animated variants have silently no-opped on this
+        // borderless nonactivating panel mid-setup.
+        panel.setFrame(target, display: true)
         updateGapRange()
     }
 
