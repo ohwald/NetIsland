@@ -28,6 +28,13 @@ enum Island {
     /// "🇭🇰 HK" + padding at 11 pt).
     static let regionSlotWidth: CGFloat = 56
 
+    /// Left-only mode: space kept clear between the ↑ cluster and the
+    /// cutout's left edge. Secondary-display menu bars clone the primary's
+    /// icons and the clones hug the cutout, but their frames are invisible
+    /// to AX and CGWindowList — this fixed clearance covers the leading
+    /// chevron so it stays visible and clickable.
+    static let cloneClearance: CGFloat = 60
+
     /// Horizontal padding of content inside the card.
     static let cardPadding: CGFloat = 20
 }

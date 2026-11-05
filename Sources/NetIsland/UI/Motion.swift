@@ -15,8 +15,12 @@ nonisolated enum Motion {
     /// orders out. Width again, never opacity on the shape.
     static let dismissShrink: Animation? = .easeIn(duration: 0.25)
 
-    /// Hover feedback: appears at once, never shifts layout.
-    static let hover: Animation? = .easeOut(duration: 0.12)
+    /// Hover growth: the wing extends from the notch with a spring — the
+    /// island morphs like a Live Activity pill, it never slides or jumps.
+    /// Under Reduce Motion the state flips with no animation.
+    static func hoverGrow(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.8)
+    }
 
     /// Presses and small flips.
     static let quick: Animation? = .snappy(duration: 0.15)

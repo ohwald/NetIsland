@@ -31,39 +31,43 @@ struct IslandView: View {
 
     private var flanks: some View {
         GeometryReader { geo in
-            // Window = region slot | left flank | notch | dodge | right
-            // flank. The notch's width comes from the frame, never
-            // hard-coded; the slot exists only while hovered (the controller
-            // widens the window to match — see syncHoverFrame).
-            let notchWidth = max(geo.size.width - 2 * Island.flankWidth
-                                 - model.dodgeRight - slotWidth, 0)
+            // Left-only mode keeps the window entirely LEFT of the cutout:
+            // region slot | ↓ | ↑ | clone clearance — nothing renders over
+            // the cutout strip (the system pill on OLED units) or the
+            // cloned icons. Otherwise: region slot | ↓ | notch | dodge |
+            // ↑. The notch's width comes from the frame, never hard-coded.
+            let clearance = model.leftOnly ? Island.cloneClearance : 0
+            let notchWidth = max(geo.size.width - Island.flankWidth
+                                 - (model.leftOnly ? Island.flankWidth : 0)
+                                 - model.dodgeRight - clearance - slotWidth, 0)
+            let interactiveWidth = geo.size.width - clearance - notchWidth
             let down = SpeedFormat.format(model.download)
             let up = SpeedFormat.format(model.upload)
-            ZStack(alignment: .leading) {
+            ZStack(alignment: .trailing) {
                 // Pill screens: always the capsule; notch screens: the black
                 // wing materializes ONLY while the pointer is over the notch
-                // zone or the wing itself — hovering the dodge gap or the
+                // zone or the left wing — hovering the dodge gap or the
                 // arrows never shows it, so the icons behind stay visible
-                // and clickable. The wing ends flush at the notch's right
-                // edge; the housing continues the black.
+                // and clickable. Left-only mode has no wing at all: hover is
+                // the region fading in beside the speeds, so the cloned
+                // icons and the system pill strip stay untouched.
                 if model.pill {
                     Capsule()
                         .fill(Surface.island)
-                } else {
+                } else if !model.leftOnly {
                     IslandWingShape()
                         .fill(Surface.island)
-                        .frame(width: slotWidth + Island.flankWidth
-                               + (model.leftOnly ? Island.flankWidth : 0) + notchWidth)
+                        .frame(width: slotWidth + Island.flankWidth + notchWidth)
                         .opacity(model.hovered ? 1 : 0)
                         .accessibilityHidden(true)
                 }
                 HStack(spacing: 0) {
-                    // INTERACTIVE ZONE: region slot + speed cluster(s) + the
-                    // notch area. Hover here materializes the wing and click
-                    // expands. On hover the region extends into the slot
-                    // left of ↓ — pixels drawn over the hardware notch are
-                    // swallowed by the housing, so the region rides visible
-                    // space beside the speeds instead of the notch area.
+                    // INTERACTIVE ZONE: region slot + speed clusters (+ the
+                    // notch area outside left-only). Hover materializes the
+                    // wing there and click expands. On hover the region
+                    // fades into the slot left of ↓ — pixels drawn over the
+                    // hardware notch are swallowed by the housing, so the
+                    // region rides visible space beside the speeds.
                     HStack(spacing: 0) {
                         Color.clear
                             .frame(width: slotWidth)
@@ -72,25 +76,26 @@ struct IslandView: View {
                                    !region.notchText.isEmpty {
                                     Text(region.notchText)
                                         .font(.system(size: 11, weight: .medium))
-                                        .foregroundStyle(Surface.islandSecondary)
+                                        .foregroundStyle(model.leftOnly
+                                                         ? Color.secondary
+                                                         : Surface.islandSecondary)
                                         .lineLimit(1)
                                         .padding(.trailing, Space.xs)
                                 }
                             }
                         // ↓ hugs the notch's left edge, own unit always.
                         flank("↓", down, leading: false,
-                              materialized: model.pill || model.hovered)
+                              materialized: model.pill
+                                  || (model.hovered && !model.leftOnly))
                             .frame(width: Island.flankWidth)
                         if model.leftOnly {
                             // No measurable icon run right of the cutout
                             // (secondary-display menu bars clone the
                             // primary's icons; AX and CGWindowList see only
-                            // the originals): keep ↑ left of the cutout so
-                            // the cloned icons stay visible and clickable.
-                            // Trailing-aligned — the box's slack separates
-                            // it from the ↓ cluster.
-                            flank("↑", up, leading: false,
-                                  materialized: model.pill || model.hovered)
+                            // the originals): keep ↑ left of the cutout
+                            // too. Trailing-aligned — the box's slack
+                            // separates it from the ↓ cluster.
+                            flank("↑", up, leading: false, materialized: model.pill)
                                 .frame(width: Island.flankWidth)
                         } else {
                             // The notch itself stays clear — the hardware
@@ -118,6 +123,20 @@ struct IslandView: View {
                             .contentShape(.rect)
                             .onTapGesture { model.setExpanded(true) }
                     }
+                    if model.leftOnly {
+                        // Clone clearance: transparent, never hit-tested —
+                        // the leading cloned icons (the « overflow chevron
+                        // hugs the cutout) stay visible and clickable.
+                        Color.clear
+                            .frame(width: clearance)
+                            .allowsHitTesting(false)
+                        // The cutout strip itself: never painted, never
+                        // interactive — the system pill (OLED) or the
+                        // housing reads as black.
+                        Color.clear
+                            .frame(width: notchWidth)
+                            .allowsHitTesting(false)
+                    }
                 }
             }
             .onAppear {
@@ -127,7 +146,7 @@ struct IslandView: View {
                 guard !Snapshot.isActive else { return }
                 let strip = geo.frame(in: .global)
                 let pointer = NSEvent.mouseLocation
-                let zoneMaxX = strip.minX + slotWidth + Island.flankWidth + notchWidth
+                let zoneMaxX = strip.minX + interactiveWidth
                 model.setHovered(pointer.x >= strip.minX && pointer.x <= zoneMaxX
                                  && pointer.y >= strip.minY && pointer.y <= strip.maxY)
             }
@@ -139,7 +158,7 @@ struct IslandView: View {
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { model.setExpanded(true) } // default action = AXPress
-        .animation(Motion.hover, value: model.hovered)
+        .animation(Motion.hoverGrow(reduceMotion: reduceMotion), value: model.hovered)
         .animation(Motion.quick, value: model.dodgeRight)
     }
 

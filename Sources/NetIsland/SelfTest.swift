@@ -163,7 +163,9 @@ enum SelfTest {
             if let panel = IslandWindowController.shared.panel,
                let screen = IslandWindowController.notchScreen,
                let expected = IslandWindowController.islandFrame(on: screen,
-                                                                 dodgeRight: model.dodgeRight) {
+                                                                 dodgeRight: model.dodgeRight,
+                                                                 slot: model.regionSlotWidth,
+                                                                 leftOnly: model.leftOnly) {
                 check("island panel exists", panel.isVisible)
                 let frame = panel.frame
                 check("island sits on the notch",

@@ -74,12 +74,15 @@ final class IslandWindowController: NSObject {
     }
 
     /// Island frame for a screen: anchored at the notch's LEFT edge (minus
-    /// the left flank), its full height, widened by the speed flanks on both
-    /// sides. `hoverExtra` extends it further leftward while the pointer is
-    /// over the island, making room for the region slot. nil when the screen
-    /// has no notch or the auxiliary areas do not describe one.
+    /// the left flank), its full height. Normal mode widens by the speed
+    /// flanks, the dodge, and the reserved region slot — the frame spans the
+    /// notch itself so the hover wing can end flush at its right edge.
+    /// Left-only mode keeps the frame entirely LEFT of the cutout (flanks +
+    /// slot + clone clearance): nothing of ours covers the cutout strip or
+    /// the cloned icons. nil when the screen has no notch or the auxiliary
+    /// areas do not describe one.
     static func islandFrame(on screen: NSScreen, dodgeRight: CGFloat = 0,
-                            hoverExtra: CGFloat = 0) -> NSRect? {
+                            slot: CGFloat = 0, leftOnly: Bool = false) -> NSRect? {
         guard screen.safeAreaInsets.top > 0 else { return nil }
         guard let left = screen.auxiliaryTopLeftArea,
               let right = screen.auxiliaryTopRightArea else { return nil }
@@ -88,9 +91,14 @@ final class IslandWindowController: NSObject {
         // edge so the dodge widens rightward only — a midX-centered anchor
         // would push the left flank into the app menus by dodge/2.
         guard notchWidth > 40, notchWidth < screen.frame.width / 2 else { return nil }
-        let width = 2 * Island.flankWidth + notchWidth + dodgeRight + hoverExtra
+        let width: CGFloat
+        if leftOnly {
+            width = slot + 2 * Island.flankWidth + Island.cloneClearance
+        } else {
+            width = Island.flankWidth + notchWidth + dodgeRight + slot
+        }
         let height = screen.safeAreaInsets.top
-        return NSRect(x: left.maxX - Island.flankWidth - hoverExtra,
+        return NSRect(x: left.maxX - Island.flankWidth - slot,
                       y: screen.frame.maxY - height,
                       width: width,
                       height: height)
@@ -99,7 +107,9 @@ final class IslandWindowController: NSObject {
     func show() {
         guard panel == nil else { return }
         if let screen = Self.notchScreen,
-           let frame = Self.islandFrame(on: screen, dodgeRight: model.dodgeRight) {
+           let frame = Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
+                                        slot: model.regionSlotWidth,
+                                        leftOnly: model.leftOnly) {
             setUpPanel(frame: frame, on: screen, pill: false)
             model.setIslandHeight(screen.safeAreaInsets.top)
         } else if let screen = NSScreen.main {
@@ -113,8 +123,8 @@ final class IslandWindowController: NSObject {
         model.onExpandedChange = { [weak self] expanded in
             MainActor.assumeIsolated { self?.resize(expanded: expanded) }
         }
-        model.onHoveredChange = { [weak self] _ in
-            MainActor.assumeIsolated { self?.syncHoverFrame() }
+        model.onRegionChange = { [weak self] in
+            MainActor.assumeIsolated { self?.syncSlotFrame() }
         }
         model.onFullscreenChange = { [weak self] hidden in
             MainActor.assumeIsolated { self?.setFullscreen(hidden) }
@@ -202,7 +212,9 @@ final class IslandWindowController: NSObject {
             preExpandFrame = panel.frame
             target = Self.expandedFrame(on: screen)
         } else {
-            target = preExpandFrame ?? (Self.islandFrame(on: screen, dodgeRight: model.dodgeRight) ?? panel.frame)
+            target = preExpandFrame ?? (Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
+                                                         slot: model.regionSlotWidth,
+                                                         leftOnly: model.leftOnly) ?? panel.frame)
             preExpandFrame = nil
         }
         NSAnimationContext.runAnimationGroup { context in
@@ -225,30 +237,23 @@ final class IslandWindowController: NSObject {
     }
 
     /// Collapsed frame for the current state (island or pill), including the
-    /// current dodge offset and the hover extension (region slot).
+    /// current dodge offset, the reserved region slot, and the layout mode.
     private func collapsedFrame(on screen: NSScreen) -> NSRect? {
         model.pill ? Self.pillFrame(on: screen)
                    : Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
-                                      hoverExtra: hoverRegionExtra)
+                                      slot: model.regionSlotWidth,
+                                      leftOnly: model.leftOnly)
     }
 
-    /// Extra width left of the left flank while hovered with a region —
-    /// mirrors the view's region slot exactly (Island.regionSlotWidth). Zero
-    /// on pill screens and while the region is unknown — the capsule never
-    /// grows and the wing never widens around empty space.
-    private var hoverRegionExtra: CGFloat {
-        guard model.hovered, !model.pill,
-              let region = model.region, !region.notchText.isEmpty else { return 0 }
-        return Island.regionSlotWidth
-    }
-
-    /// Hover on/off: grow the window leftward for the region slot and shrink
-    /// back. Direct setFrame — animated variants have silently no-opped on
-    /// this borderless nonactivating panel.
-    private func syncHoverFrame() {
+    /// Region mutations change the reserved slot width: re-sync the panel
+    /// frame (immediate, so the first card session already leaves the wide
+    /// frame in place).
+    private func syncSlotFrame() {
         guard let panel, !model.expanded, !model.pill,
               let screen = (panel.screen ?? Self.notchScreen ?? NSScreen.main),
-              let target = collapsedFrame(on: screen) else { return }
+              let target = collapsedFrame(on: screen),
+              abs(panel.frame.width - target.width) > 0.5
+              || abs(panel.frame.minX - target.minX) > 0.5 else { return }
         panel.setFrame(target, display: true)
         updateGapRange()
     }
@@ -307,12 +312,21 @@ final class IslandWindowController: NSObject {
         // crowded bar — the old 240 cap left the flank clipping icons).
         let dodge = occupied > 0 ? min(occupied + 8, 600) : 0
         model.setLeftOnly(dodge == 0)
-        guard dodge != model.dodgeRight else { return }
+        let dodgeChanged = dodge != model.dodgeRight
         model.setDodgeRight(dodge)
-        guard !model.expanded, let target = collapsedFrame(on: screen) else { return }
-        // Direct setFrame: animated variants have silently no-opped on this
-        // borderless nonactivating panel mid-setup.
-        panel.setFrame(target, display: true)
+        if dodgeChanged, !model.expanded, let target = collapsedFrame(on: screen) {
+            // Direct setFrame: animated variants have silently no-opped on
+            // this borderless nonactivating panel mid-setup.
+            panel.setFrame(target, display: true)
+        }
+        // Keep the frame in sync with the reserved region slot: the region
+        // can arrive mid-run (first card open) — the next 5 s tick absorbs
+        // it; card collapse already re-syncs immediately.
+        if !model.expanded, let target = collapsedFrame(on: screen),
+           abs(panel.frame.width - target.width) > 0.5
+           || abs(panel.frame.minX - target.minX) > 0.5 {
+            panel.setFrame(target, display: true)
+        }
         updateGapRange()
     }
 
@@ -351,7 +365,9 @@ final class IslandWindowController: NSObject {
             model.setPill(false)
             model.setIslandHeight(screen.safeAreaInsets.top)
             panel.setFrame(model.expanded ? Self.expandedFrame(on: screen)
-                : (Self.islandFrame(on: screen, dodgeRight: model.dodgeRight)
+                : (Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
+                                    slot: model.regionSlotWidth,
+                                    leftOnly: model.leftOnly)
                    ?? Self.pillFrame(on: screen)), display: true)
         } else if let screen = NSScreen.main {
             model.setPill(true)

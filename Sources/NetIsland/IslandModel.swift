@@ -68,14 +68,22 @@ final class IslandModel {
         guard leftOnly != value else { return }
         leftOnly = value
     }
+
+    /// Reserved width of the hover region slot: nonzero once a region is
+    /// known — the panel frame always includes it so hover growth is a pure
+    /// in-window shape animation (no window moves).
+    var regionSlotWidth: CGFloat {
+        guard let region, !region.notchText.isEmpty else { return 0 }
+        return Island.regionSlotWidth
+    }
     /// Called when the fullscreen verdict flips; the controller orders the
     /// panel out and back.
     var onFullscreenChange: ((Bool) -> Void)?
     /// Called by the view on toggle; the window controller resizes the panel.
     var onExpandedChange: ((Bool) -> Void)?
-    /// Called on hover flips; the controller widens the panel leftward for
-    /// the region slot.
-    var onHoveredChange: ((Bool) -> Void)?
+    /// Called whenever the region mutates; the window controller re-syncs
+    /// the panel frame with the reserved region slot.
+    var onRegionChange: (() -> Void)?
 
     /// Badge text for a detail row: VPN (tunnel prefixes), Wi-Fi (CoreWLAN's
     /// active interface name), or Ethernet.
@@ -121,7 +129,6 @@ final class IslandModel {
     func setHovered(_ value: Bool) {
         guard hovered != value, !expanded, !Snapshot.isActive else { return }
         hovered = value
-        onHoveredChange?(value)
     }
 
     /// Pill fallback switches the collapsed material to a capsule; the
@@ -172,12 +179,20 @@ final class IslandModel {
     /// action), with a 15 s cooldown when retrying the same network. A
     /// failed fetch for a changed network clears the stale region — wrong
     /// region is worse than no region (S-012).
+    /// Single region mutation point: fires `onRegionChange` so the window
+    /// controller can re-sync the frame with the reserved region slot.
+    private func setRegion(_ value: GeoLocation?) {
+        guard region != value else { return }
+        region = value
+        onRegionChange?()
+    }
+
     func refreshRegion(signature: String?) {
         guard !regionInFlight else { return }
         guard networkSatisfied else {
             // Offline: a stale region would read as truth.
             if region != nil || regionSignature != nil {
-                region = nil
+                setRegion(nil)
                 regionSignature = nil
             }
             return
@@ -185,14 +200,14 @@ final class IslandModel {
         guard let signature else {
             // No network to geolocate: a stale region would read as truth.
             if region != nil || regionSignature != nil {
-                region = nil
+                setRegion(nil)
                 regionSignature = nil
             }
             return
         }
         guard signature != regionSignature else { return }
         if let cached = regionCache[signature] {
-            region = cached
+            setRegion(cached)
             regionSignature = signature
             return
         }
@@ -206,11 +221,11 @@ final class IslandModel {
             regionInFlight = false
             guard let location else {
                 // Stale region for a changed network reads as truth; drop it.
-                if signature != self.regionSignature { self.region = nil }
+                if signature != self.regionSignature { self.setRegion(nil) }
                 return
             }
             self.regionCache[signature] = location
-            self.region = location
+            self.setRegion(location)
             self.regionSignature = signature
         }
     }
@@ -358,7 +373,7 @@ final class IslandModel {
     func seedRegionForSnapshot() {
         let location = GeoLocation(ip: region?.ip ?? "203.0.113.9",
                                    city: "Hong Kong", countryCode: "HK")
-        region = location
+        setRegion(location)
         if let signature = networkSignature() {
             regionCache[signature] = location
             regionSignature = signature
