@@ -1,5 +1,7 @@
 import ActivityKit
 import Foundation
+import SwiftUI
+import WidgetKit
 
 /// The ActivityAttributes conformance + widget views for the system Live
 /// Activity. Compiled only by build.sh when the SDK supports Mac Live
@@ -19,11 +21,10 @@ struct LiveNetSpeedAttributes: ActivityAttributes {
     var interfaceName: String
 }
 
-import SwiftUI
-
 // On Mac a Live Activity widget is a plain Widget whose body is the
 // ActivityConfiguration — no @main WidgetBundle (the system discovers the
 // Widget-conforming type in the extension bundle; Tech Talk 111467 3:20).
+@available(macOS 27.3, *)
 struct NetSpeedLiveActivity: Widget {
     private func cluster(_ arrow: String, _ value: String, _ unit: String) -> some View {
         HStack(spacing: 2) {
