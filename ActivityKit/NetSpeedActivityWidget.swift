@@ -21,11 +21,9 @@ struct LiveNetSpeedAttributes: ActivityAttributes {
 
 import SwiftUI
 
-@main
-struct NetSpeedActivityBundle: WidgetBundle {
-    var body: some Widget { NetSpeedLiveActivity() }
-}
-
+// On Mac a Live Activity widget is a plain Widget whose body is the
+// ActivityConfiguration — no @main WidgetBundle (the system discovers the
+// Widget-conforming type in the extension bundle; Tech Talk 111467 3:20).
 struct NetSpeedLiveActivity: Widget {
     private func cluster(_ arrow: String, _ value: String, _ unit: String) -> some View {
         HStack(spacing: 2) {

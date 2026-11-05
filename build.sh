@@ -39,7 +39,7 @@ import ActivityKit
 EOS
 if swiftc -typecheck "$probe" >/dev/null 2>&1; then
   mkdir -p "$activity_src"
-  cp "$activity_dir/NetSpeedAttributes.swift" "$activity_dir/NetSpeedActivityController.swift" "$activity_src/"
+  cp -p "$activity_dir/NetSpeedAttributes.swift" "$activity_dir/NetSpeedActivityController.swift" "$activity_src/"
   echo "ActivityKit overlay compiled in"
 else
   # Stale overlay files would break the 27.2 build.

@@ -9,8 +9,10 @@ struct SettingsView: View {
             Section("Menu bar") {
                 DodgeSettings()
             }
-            Section("System island") {
-                SystemIslandSettings()
+            if #available(macOS 27.3, *) {
+                Section("System island") {
+                    SystemIslandSettings()
+                }
             }
             Section("Appearance") {
                 AppearanceSettings()
