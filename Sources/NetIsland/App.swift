@@ -29,7 +29,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The island itself never activates (nonactivating panel).
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
-        UserDefaults.standard.register(defaults: ["dodgeIcons": true])
+        UserDefaults.standard.register(defaults: ["dodgeIcons": true, "systemIsland": false])
+        // ActivityKit overlay (Xcode 27.3+): uncomment once the SDK supports
+        // Mac Live Activities — see ActivityKit/README.md step 2.
+        // NetIslandActivityOverlay.install()
+        SystemIslandHook.activate?()
         IslandWindowController.shared.show()
         HotKey.register()
         Snapshot.runIfRequested()
@@ -41,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {
+        SystemIslandHook.deactivate?()
         if SelfTest.requested { exit(SelfTest.exitCode) }
     }
 }

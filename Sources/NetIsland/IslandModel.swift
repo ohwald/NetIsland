@@ -354,12 +354,24 @@ final class IslandModel {
             download = 0
             upload = 0
             recordSample(SpeedSample(down: 0, up: 0))
+            publishSystemIsland()
             return
         }
         download = active.bytesInPerSecond
         upload = active.bytesOutPerSecond
         interfaceName = active.name
         recordSample(SpeedSample(down: download, up: upload))
+        publishSystemIsland()
+    }
+
+    /// Pushes the current snapshot into the system-island seam. A no-op
+    /// until the ActivityKit overlay is compiled in — see
+    /// ActivityKit/README.md.
+    func publishSystemIsland() {
+        let down = SpeedFormat.format(download)
+        let up = SpeedFormat.format(upload)
+        let unit = SpeedFormat.sharedUnit(down, up) ?? down.unit
+        SystemIslandHook.update?(down.value, up.value, unit, !networkSatisfied)
     }
 
     /// Graph buffer: one sample per poll, 60 kept, oldest drops first.

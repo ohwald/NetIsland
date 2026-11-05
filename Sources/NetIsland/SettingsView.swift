@@ -9,6 +9,9 @@ struct SettingsView: View {
             Section("Menu bar") {
                 DodgeSettings()
             }
+            Section("System island") {
+                SystemIslandSettings()
+            }
             Section("Appearance") {
                 AppearanceSettings()
             }
@@ -17,6 +20,19 @@ struct SettingsView: View {
         .fitsContent()
         .frame(width: 520)
         .noInitialFocus()
+    }
+}
+
+/// The system Live Activity (menu bar / Dynamic Island, macOS 27.3+):
+/// shows the live speeds rendered by the system with its own springs.
+/// Hidden on older systems — the overlay cannot run there.
+struct SystemIslandSettings: View {
+    @AppStorage("systemIsland") private var systemIsland = false
+
+    var body: some View {
+        if #available(macOS 27.3, *) {
+            Toggle("Show speeds in the system island", isOn: $systemIsland)
+        }
     }
 }
 

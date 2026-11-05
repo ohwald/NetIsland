@@ -7,3 +7,6 @@ xcuserdata/
 .env*
 /shots/
 Resources/
+
+# build.sh-generated ActivityKit overlay copies (see ActivityKit/README.md)
+Sources/NetIsland/Activity/

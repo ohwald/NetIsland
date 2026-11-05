@@ -120,12 +120,16 @@ notch" (concentric corners, materials) is what earns "feels native".
 6. **Concentric detail pass**: card content inside an inset rounded
    container concentric with the island shape; separators as inset pills
    or thick lines, never edge-to-edge.
-7. **ActivityKit migration path (not now)**: a Mac Live Activity would
+7. **ActivityKit migration path (prepared, not active)**: a Mac Live Activity would
    render in the menu bar and the REAL Dynamic Island on OLED hardware
    with system-owned springs — the authentic look. Blocked on Xcode 27.3
-   + macOS 27.3 (local: 27.2/27.0.1). Keep the NSPanel design; add a
-   WidgetKit extension behind `#available(macOS 27.3, *)` when the SDK
-   ships. Planned test: Xcode 27.3 build + `Activity.request` from the
+   + macOS 27.3 (local: 27.2/27.0.1). The scaffold is in place
+   (2026-11-05): `ActivityKit/` holds the widget bundle, payload, and
+   app-side controller; build.sh probes the SDK and conditionally compiles
+   them in (on 27.2 the probe fails and the build is untouched — verified
+   both paths, including a stub pass through the whole .appex assembly).
+   When Xcode 27.3 lands: run ./build.sh, uncomment the bootstrap line in
+   App.swift, enable the Settings toggle, and test [U]. Planned test: Xcode 27.3 build + `Activity.request` from the
    app process; check whether menu-bar hosting needs notch hardware [U].
 8. **Hover latency**: keep instant (already zone-scoped, zero-gate); add a
    tunable delay only if users report accidental triggers [V pattern](
