@@ -220,21 +220,17 @@ struct IslandView: View {
 }
 
 /// The expanded detail card. Content blocks land here story by story
-/// (S-007 graph ✓, S-008 rows ✓, S-009 totals ✓, S-010 IPs ✓).
+/// (S-007 graph ✓, S-008 rows ✓, S-009 totals ✓, S-010 IPs ✓,
+/// S-021 headline + sections ✓).
 struct CardView: View {
     let model: IslandModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.md) {
-            GraphLegend()
-            TrafficGraph(model: model)
-                .frame(height: 88)
-                .allowsHitTesting(false)
-            interfaceRows
-            Divider().overlay(Surface.islandHairline)
-            publicRow
-            regionRow
-            totalsRow
+        VStack(alignment: .leading, spacing: Space.lg) {
+            headline
+            speedSection
+            interfacesSection
+            addressesSection
             Spacer(minLength: 0)
         }
         .padding(Island.cardPadding)
@@ -244,6 +240,98 @@ struct CardView: View {
         // Tap anywhere on the card collapses it; the copy buttons take
         // priority over this gesture.
         .onTapGesture { model.setExpanded(false) }
+    }
+
+    // MARK: Headline (S-021) — the numbers a glance is for.
+
+    private var headline: some View {
+        let down = SpeedFormat.format(model.download)
+        let up = SpeedFormat.format(model.upload)
+        return HStack(spacing: Space.xxl) {
+            headlineValue("Download", arrow: "↓", down)
+            headlineValue("Upload", arrow: "↑", up)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit).")
+    }
+
+    private func headlineValue(_ label: String, arrow: String,
+                               _ formatted: (value: String, unit: String)) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                Text(arrow)
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(Surface.islandSecondary)
+                Text(formatted.value)
+                    .font(.system(size: 28, weight: .semibold).monospacedDigit())
+                Text(formatted.unit)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Surface.islandSecondary)
+            }
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(Surface.islandSecondary)
+        }
+    }
+
+    // MARK: Sections (S-021) — titled groups, each a VoiceOver heading.
+
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(Surface.islandSecondary)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var speedSection: some View {
+        let peak = SpeedFormat.format(model.peakSpeed)
+        return VStack(alignment: .leading, spacing: Space.xs) {
+            sectionHeader("Speed")
+            GraphLegend(peak: "\(peak.value) \(peak.unit)")
+            TrafficGraph(model: model)
+                .frame(height: 88)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var interfacesSection: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            sectionHeader("Interfaces")
+            interfaceRows
+            connectionRow
+            totalRow("Total Download", model.totalsIn, arrow: "↓")
+            totalRow("Total Upload", model.totalsOut, arrow: "↑")
+        }
+    }
+
+    private var addressesSection: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            sectionHeader("Addresses")
+            publicRow
+            regionRow
+        }
+    }
+
+    private var connectionRow: some View {
+        HStack(spacing: Space.sm) {
+            Text("Connection").font(.caption).foregroundStyle(Surface.islandSecondary)
+            Spacer()
+            Text(model.networkSatisfied ? "Connected" : "Disconnected")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(model.networkSatisfied ? Surface.islandText : Surface.warning)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func totalRow(_ label: String, _ bytes: Double, arrow: String) -> some View {
+        let text = SpeedFormat.format(bytes)
+        return HStack(spacing: Space.sm) {
+            Text(label).font(.caption).foregroundStyle(Surface.islandSecondary)
+            Spacer()
+            Text("\(arrow)\(text.value) \(text.unit.replacingOccurrences(of: "/s", with: ""))")
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .foregroundStyle(Surface.islandText)
+        }
     }
 
     /// One row per moving interface, busiest first.
@@ -367,20 +455,6 @@ struct CardView: View {
         .disabled(value == "—")
         .help(loading ? "Public IP is loading" : "Copy \(value)")
         .accessibilityLabel(copied ? "Copied" : "Copy \(value)")
-    }
-
-    /// Boot-cumulative bytes: quiet caption row under the interfaces. Totals
-    /// are quantities, not rates — the "/s" comes off the unit.
-    private var totalsRow: some View {
-        let inText = SpeedFormat.format(model.totalsIn)
-        let outText = SpeedFormat.format(model.totalsOut)
-        return HStack(spacing: Space.sm) {
-            Text("Since boot").font(.caption).foregroundStyle(Surface.islandSecondary)
-            Spacer()
-            Text("↓\(inText.value) \(inText.unit.replacingOccurrences(of: "/s", with: ""))  ↑\(outText.value) \(outText.unit.replacingOccurrences(of: "/s", with: ""))")
-                .font(.system(size: 11, weight: .medium).monospacedDigit())
-                .foregroundStyle(Surface.islandSecondary)
-        }
     }
 
     private func speedLabel(down: (value: String, unit: String),

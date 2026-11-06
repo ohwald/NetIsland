@@ -254,8 +254,8 @@ UX:
 - Words: English throughout. docs/GLOSSARY.md fixes UI copy as English (macOS convention); the reference's Chinese labels belong to another app. Title-case section headers `Speed`, `Interfaces`, `Addresses`; labels `Download`, `Upload`, `Peak: 1.0 MB/s`, `Total Download`, `Total Upload`, `Connected`, `Disconnected`; unchanged `Public`, `IPv4`, `Region`, `60 s`, `Copied`. Never "History" (Totals' forbidden alias) or "Offline" (Idle's forbidden alias).
 - Hover: no new icon-only controls. The existing copy buttons keep `.help("Copy <value>")`; Peak, Connection and section headers are labels, not controls, so they get no tooltip.
 - Access: section headers get `.accessibilityAddTraits(.isHeader)`; headline numbers get spoken labels ("Download 210 kilobytes per second"), not glyphs; the Curve gets a one-line summary as its label; Connection uses words, never color alone; all text ≥10 pt (headline ≥28 pt); Reduce Motion already gates the numeric roll. Verify keyboard-only, VoiceOver and Accessibility Inspector after implementation.
-Status: todo
-Note: zero new data sources — model.download/upload, history, totalsIn/totalsOut, networkSatisfied all exist. Cheapest path to "more meaningful data"; do this one first.
+Status: done — [snap] card-light/dark.png show the headline, three sections, Peak, split Totals and Connection; [unit] 30/30 + [self] 37/37; grid-lint PASS; [manual] keyboard-only / VoiceOver / Accessibility Inspector audit remains
+Note: zero new data sources — model.download/upload, history, totalsIn/totalsOut, networkSatisfied all exist (`peakSpeed` is derived from history; `networkSatisfied` became observable so the Card can show it). `Island.cardHeight` grew 340 → 448 to fit the new blocks; `expandedFrame` and the snapshot region both read that token. Cheapest path to "more meaningful data"; did this one first.
 
 ### S-022 Add locally readable interface/address data
 As the user, the card shows the active interface's MAC and my public IPv6 alongside the existing IP rows.

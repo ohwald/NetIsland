@@ -240,9 +240,10 @@ final class IslandModel {
     var publicIPLoading: Bool { regionInFlight }
     /// Below Traffic.idleFloor the flanks dim their digits (S-016).
     var isIdle: Bool { download + upload < Traffic.idleFloor }
-    /// NWPathMonitor verdict (internal for SelfTest). False = offline: the
-    /// region clears and fetches stop until the network recovers.
-    @ObservationIgnored var networkSatisfied = true
+    /// NWPathMonitor verdict. False = disconnected: the region clears and
+    /// fetches stop until the network recovers. Observable because the Card
+    /// shows it as Connection (S-021); SelfTest also sets it directly.
+    var networkSatisfied = true
     /// The signature the published region belongs to (internal for SelfTest).
     @ObservationIgnored var regionSignature: String?
     @ObservationIgnored private var regionAttempt: Date = .distantPast
@@ -254,6 +255,13 @@ final class IslandModel {
     /// polyline left between samples from this date. Read-only view over
     /// `lastSample`; the ring buffer itself stays encapsulated.
     var lastSampleDateForGraph: Date? { lastSample }
+
+    /// Highest Speed in the rolling window, for the Card's Peak label
+    /// (S-021). The graph itself floors its own scale at 4 KB/s so idle
+    /// traffic still reads as a line; the label reports the true maximum.
+    var peakSpeed: Double {
+        history.reduce(0.0) { max($0, max($1.down, $1.up)) }
+    }
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var activity: NSObjectProtocol?
 

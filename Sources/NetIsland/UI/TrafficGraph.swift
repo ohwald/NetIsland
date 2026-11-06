@@ -41,7 +41,14 @@ struct TrafficGraph: View {
                 }
             }
         }
-        .accessibilityHidden(true) // the island's VoiceOver label carries the values
+        .accessibilityElement()
+        .accessibilityLabel(spokenSummary) // the chart speaks as one line, not two curves
+    }
+
+    /// One-line summary so VoiceOver can describe a chart it cannot see.
+    private var spokenSummary: String {
+        let peak = SpeedFormat.format(model.peakSpeed)
+        return "Speed over the last 60 seconds. Peak \(peak.value) \(peak.unit)."
     }
 
     /// Polyline over the samples, scaled to the window's peak (floored at
@@ -66,11 +73,14 @@ struct TrafficGraph: View {
 /// Legend: which curve is which direction. Meaning never rests on opacity
 /// alone — arrows carry the direction.
 struct GraphLegend: View {
+    let peak: String
+
     var body: some View {
         HStack(spacing: Space.sm) {
             legend("↓", opacity: 1)
             legend("↑", opacity: 0.45)
             Spacer()
+            Text("Peak \(peak)").font(.caption).foregroundStyle(Surface.islandSecondary)
             Text("60 s").font(.caption).foregroundStyle(Surface.islandSecondary)
         }
         .font(.system(size: 11, weight: .medium))

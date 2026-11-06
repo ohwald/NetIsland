@@ -8,7 +8,9 @@ enum Island {
     /// Expanded card width.
     static let cardWidth: CGFloat = 340
     /// Expanded card height. Fixed in v1: the content blocks are known.
-    static let cardHeight: CGFloat = 340
+    /// S-021 added a headline, three section headers, a Peak label, split
+    /// Totals rows and a Connection row — the old 340 clipped them.
+    static let cardHeight: CGFloat = 448
     /// Card content never grows past this height; it scrolls beyond it.
     static let cardMaxHeight: CGFloat = 480
 
