@@ -1,7 +1,7 @@
 # NetIsland
 
-A native macOS app in SwiftUI. It runs on this Mac only, with a local
-SwiftData database and no server.
+A native macOS menu-bar app in SwiftUI. It runs on this Mac only; settings
+live in UserDefaults, with no database and no server.
 
 ## Layout
 
@@ -9,7 +9,8 @@ SwiftData database and no server.
   `IslandWindow.swift` the borderless island panel; `IslandModel.swift` the
   1 Hz sampler; `UI/IslandShape.swift` + `UI/IslandView.swift` the notch look.
 - `Sources/NetIslandKit/` rules and data logic with no SwiftUI (`Traffic.swift`
-  sysctl sampling, `SpeedFormat.swift`). Tests in `Tests/NetIslandKitTests/`.
+  sysctl sampling, `SpeedFormat.swift`, `Fullscreen.swift`, `GeoIP.swift`,
+  `NotchGeometry.swift`). Tests in `Tests/NetIslandKitTests/`.
 - `Package.swift` a Swift package. There is no Xcode project.
 - `build.sh` builds, signs, and installs `~/Applications/NetIsland.app`.
 - `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.
@@ -22,9 +23,9 @@ SwiftData database and no server.
   (`--disable-sandbox` lets the live-counter test read the route table.)
 - Self-test (the app's real functions, no store): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in `SelfTest.swift`.
 - After every UI change, take snapshots and look at them: `tools/snap.sh`.
-  It writes `/tmp/NetIsland-shots/island-light.png` and `-dark.png`, and
-  `settings-light.png` and `-dark.png`, then quits.
-  `APP_SNAPSHOT_PAGES=island,settings tools/snap.sh` limits the pages.
+  It writes `/tmp/NetIsland-shots/island.png`, `card-light.png`,
+  `card-dark.png`, `settings-light.png` and `settings-dark.png`, then quits.
+  `APP_SNAPSHOT_PAGES=island,card,settings tools/snap.sh` limits the pages.
 - Then check the grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/NetIsland-shots/*-layout.json`. Both print PASS.
 - A change is done when the build has no errors, the grid checks pass, and you looked at the light and dark snapshots.
 

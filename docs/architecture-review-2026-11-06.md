@@ -184,3 +184,34 @@ delegates. Proof was identical before and after: 41 unit tests, 39
 self-test checks, grid-lint, 5 snapshots, and a live window still reading
 x=-1112..-828 on the secondary notched display. `IslandLayout` is the one
 card left for the user to pick.
+
+## M7 check-in (post-S-026, 2026-11-06)
+
+Re-surveyed after S-026; no code changed in this check-in.
+
+- Sizes moved with the refactors above: `IslandView.swift` 482 → 220
+  (`CardView` 264 in its own file), `IslandWindow.swift` 467 → 443, and
+  `NetIslandKit/NotchGeometry.swift` is new at 118 lines. No file is over
+  600 lines; `IslandWindowController` (~380) and `IslandModel` (~415) still
+  cross the type-over-400 signal, which is exactly the open `IslandLayout`
+  card.
+- **Survey correction**: the earlier claim "no `@unchecked Sendable`, no
+  `nonisolated(unsafe)`" was wrong. `Activity/NetSpeedActivityController.swift`
+  has both — `ActivityBox: @unchecked Sendable` and `nonisolated(unsafe)
+  static var activity`. They are deliberate and documented in-file: the box
+  lets update/end Tasks hold an `Activity` reference under Swift 6 without a
+  sending error, and the whole type is `@MainActor @available(macOS 27.3, *)`.
+  `App.swift:35` still comments out `install()`, so this v2 path is dormant
+  on 27.2. No change needed; revisit when the 27.3 overlay is activated.
+- **Signal retired**: the geometry area now has 5 FIXLOG entries, but the
+  "no test seam" half of that signal is gone — `NotchGeometryTests.swift`
+  has 10 table tests (43 unit tests total) covering every frame, the dodge
+  decision and the secondary-display budget. Future regressions land in
+  `swift test`, not in a live CGWindowList probe.
+- Churn is still concentrated in the card / model / window / self-test,
+  unchanged from the M6 survey. No drifted `private struct` copies, no
+  single-conformer protocol, no new target boundary.
+
+**Result: no new Strong card.** The code is fine for version one; the only
+open card is `IslandLayout` (Worth exploring, widest diff, needs a user
+decision). Per the skill's unattended rule, nothing was refactored here.
