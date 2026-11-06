@@ -33,6 +33,14 @@ this step. Supersedes the re-check notes in `architecture-review-2026-11-04.md`.
 - `SelfTest.swift` (305) and `Snapshot.swift` (175) are test hooks inside
   the app target. That is deliberate: a single-instance menu bar app cannot
   launch a second copy with `--selftest`, so the harness must be in-process.
+- Found during the M6 final verification: `Snapshot.swift`'s region captures
+  (`screencapture -R`) fail with "could not create image from rect" when a
+  second display is attached — it converts y with `NSScreen.screens[0].frame.maxY`
+  but the island may live on the secondary display with a negative global x.
+  Window captures (`-l`) still work. This is a harness limitation, not an app
+  rendering bug; the full 5-page set was captured on the single-display
+  arrangement (`/tmp/ni-shots4/`). Worth a fix if snapshots are ever needed
+  on a multi-display CI machine.
 
 ## Cards
 

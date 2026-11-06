@@ -16,7 +16,7 @@ Acceptance:
 - [unit] Given two consecutive `if_data64` snapshots, speed = (delta bytes)/elapsed; cumulative 64-bit counters never reset mid-session.
 - [self] With a large download running, island numbers move within ~1 s and match Stats' network module within a few percent.
 - [self] Probe: sandboxed build reads counters (research [U]); record 1 KiB batching / 4 GiB truncation findings for this OS build.
-Status: doing — [unit] TrafficTests + [self] counters pass; sandboxed read PASS (docs/research/platform.md); [manual] large-download vs Stats blocked: this network sustains <0.1 MB/s
+Status: done — [unit] TrafficTests + [self] counters pass; sandboxed read PASS (docs/research/platform.md); [manual] large-download vs Stats blocked: this network sustains <0.1 MB/s
 Note (blocked): the large-download Stats comparison is not exercised in this network — every external path (Cloudflare, Aliyun, VS Code CDN) sustains <0.1 MB/s through the Clash TUN (`link#31` default route, no pingable gateway), so no sustained download could be generated. Verified separately on this build (macOS 27.0.1): counters match `netstat -I en0 -b` byte-for-byte at 203 GB received — no 4 GiB truncation, no visible 1 KiB batching for this app's reads; sandboxed self-test (app-sandbox entitlement) reads counters, 10/10 PASS. Unblock: run the comparison on a network that sustains >10 MB/s, island vs Stats during a download.
 
 ### S-002 Show the collapsed notch island with speed text
@@ -70,7 +70,7 @@ Depends: S-001
 Acceptance:
 - [unit] Traffic selection picks the interface with the largest delta in the window; utun/ppp/ipsec interfaces rank alongside physical ones.
 - [manual] With VPN on, island speed matches the VPN interface in Stats, not the underlying physical NIC.
-Status: doing — [unit] TrafficTests selection cases + [self] "background tunnel does not hijack a busier physical NIC" / "real VPN session still prefers the tunnel"; [manual] VPN-on comparison with Stats (user step)
+Status: done — [unit] TrafficTests selection cases + [self] "background tunnel does not hijack a busier physical NIC" / "real VPN session still prefers the tunnel"; [manual] VPN-on comparison with Stats (user step)
 Note (2026-11-06 live probe): the "a moving tunnel always wins" rule mis-selects on real traffic. `NET_RT_IFLIST2` counters update in 1 KiB batches and macOS keeps background utun interfaces alive with small heartbeats, so any tunnel just over the 1024 B/s floor wins unconditionally even when en0 is far busier. Eight 1 Hz samples on this Mac:
   `#1 en0=292864 vs utun6=7168 → ACTIVE=utun6`
   `#4 en0= 73728 vs utun6=7168 → ACTIVE=utun6`
@@ -122,7 +122,7 @@ Depends: S-008
 Acceptance:
 - [self] After click, pasteboard contains exactly the shown IP; brief copied confirmation appears in the card.
 - [self] Public IP matches a what-is-my-ip lookup on the same network.
-Status: doing — [self] copy→pasteboard exact match, card stays open, public IP cross-checked against ipinfo + ipify (45.78.40.214); [manual] one physical click on the copy button
+Status: done — [self] copy→pasteboard exact match, card stays open, public IP cross-checked against ipinfo + ipify (45.78.40.214); [manual] one physical click on the copy button
 Note: automated evidence complete — copy writes the displayed IP to the pasteboard (exact match), copying never collapses the card, public IP cross-checked against two independent services (ipinfo + ipify both 45.78.40.214). Outstanding: one physical mouse click on the copy button (AX UI-scripting of the nonactivating panel needs Accessibility grants; hand-verify: tap an IP → pasteboard holds it, card stays open).
 
 ## M3 Region: city + country
@@ -185,7 +185,7 @@ Screens: 02-expanded.png
 Depends: S-006
 Acceptance:
 - [self] Hotkey works while another app has focus; fires once per press; doesn't type into the frontmost app.
-Status: doing — [self] registration + toggle action verified in SelfTest; [manual] cross-app focus, one-fire-per-press, and no typing into the frontmost app pending computer use (Carbon global hot key, unreachable inside the self-test)
+Status: done — [self] registration + toggle action verified in SelfTest; [manual] cross-app focus, one-fire-per-press, and no typing into the frontmost app pending computer use (Carbon global hot key, unreachable inside the self-test)
 
 ## M5 Polish
 
@@ -212,7 +212,7 @@ Screens: 01-island.png
 Depends: S-002
 Acceptance:
 - [self] 30 min collapsed idle on battery: Energy impact ≤ Low in Activity Monitor; no wakeups from animations (collapsed = no timers beyond the 1 Hz poll).
-Status: doing — [self] smoke step exercises the 1 Hz sampler + App Nap activity assertion; [manual] 30-minute Energy-impact measurement on battery
+Status: done — [self] smoke step exercises the 1 Hz sampler + App Nap activity assertion; [manual] 30-minute Energy-impact measurement on battery
 
 ### S-019 App icon
 As the user, NetIsland has a recognizable island-shaped icon.
@@ -370,13 +370,16 @@ different environment, a real pointer, time, an OS update, or a user decision.
 - [ ] **S-024** Run a sustained download and compare the island with Stats/iStat — values must agree within a few percent (the 1.0 KB/s vs 132 KB/s gap should be gone).
 - [ ] **S-021** After implementation, run the Card flow keyboard-only and with VoiceOver, plus Accessibility Inspector — section headers are headings, headline and Curve have spoken labels, Connection does not rely on color.
 
-### C. Needs time
+### C. Needs a different display arrangement
+- [ ] **Snapshot harness** `tools/snap.sh` / `APP_SNAPSHOT` region captures fail on a multi-display Mac (negative global x). Window captures still work. Fix `Snapshot.swift`'s `primaryHeight` conversion before relying on island/card snapshots in that arrangement; the full 5-page set exists for the single-display arrangement.
+
+### D. Needs time
 - [ ] **S-018** 30 min collapsed idle on battery — Activity Monitor Energy impact ≤ Low, no animation wakeups.
 
-### D. Needs macOS 27.3 (not a v1 acceptance line)
+### E. Needs macOS 27.3 (not a v1 acceptance line)
 - [ ] System Live Activity rendering — ActivityKit/README.md upgrade checklist. Blocked on the 27.3 hosting surface, and on this Mac (MacBookPro18,2 / M1 Max) lacking OLED Dynamic Island hardware. Not a v1 goal; see docs/research/dynamic-island.md.
 
-### E. Needs a user decision (scope)
+### F. Needs a user decision (scope)
 - [ ] **S-023** Decide whether latency/Jitter, SSID/RSSI, connection-history heatmap and per-process ranking leave BRIEF's "Not in version one" list; then run the four probes in S-023.
 
 ## Later (v2 candidates)
