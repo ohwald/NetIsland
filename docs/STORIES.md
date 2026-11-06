@@ -177,7 +177,7 @@ Depends: S-002
 Acceptance:
 - [snap] Pill = same compact content, rounded capsule, small margin from top edge; no fake notch bar drawn.
 - [self] On external display session, pill shows on the menu-bar screen; mirrored non-notched screens never show a black notch overlay.
-Status: done — pill geometry implemented; [manual] no notchless display on this Mac, needs an external-monitor session
+Status: done — pill geometry implemented and reachable via Settings > Display (S-025); [manual] visual check of the capsule on the external display remains
 
 ### S-015 Global hotkey toggles the card
 As the user, a global shortcut expands/collapses the card from any app.
@@ -267,7 +267,7 @@ Acceptance:
 - [self] A public IPv6 Address, when present, is a valid literal and round-trips through click-to-copy.
 - [snap] Long IPv6 truncates in the middle; copying still yields the full value.
 - [snap] With no public IPv6 the row is omitted entirely — no dash, no placeholder.
-Status: todo — blocked on the MAC-source decision in the Note
+Status: todo — design complete, MAC source verified; ready to implement
 Note (live probe 2026-11-06): two surprises on this Mac.
   1. There is NO global-unicast IPv6 right now: `Traffic.addresses()` gives
      en0 `192.168.149.153` + `fe80::…` only; the only non-link-local v6 is
@@ -281,7 +281,13 @@ Note (live probe 2026-11-06): two surprises on this Mac.
      address, which is exactly what the reference screenshot shows). Swift
      cannot see `SCNetworkInterfaceCopyMACAddress`, so the realistic sources
      are `ifconfig` (current) or `networksetup`/IOKit (hardware). Which one
-     is "the MAC Address" is a product decision, not a parser detail.
+     is "the MAC Address" was a product decision, now settled below.
+  3. Resolved 2026-11-06: the person chose the HARDWARE address
+     (`f4:d4:88:5f:4a:7c`), matching the reference screenshot. An IOKit
+     probe (`IOEthernetInterface` → parent `IOMACAddress`) returns exactly
+     that value plus a MAC for every interface, with no shell, no permission
+     and no Swift-visibility problems. Use it; the `getifaddrs` AF_LINK
+     placeholder is rejected.
 UX:
 - Flow: unchanged from S-021 — Click Island / ⌥⌘N → Card expands → Addresses section → MAC Address row → IPv6 row → click a value copies it → click anywhere collapses.
 - Surface: two inline rows in the existing Addresses section of the Card; no new surface, no permission prompt.
@@ -315,6 +321,18 @@ Acceptance:
 Status: done — [unit] 3 updated + 2 new TrafficTests cases, [self] 2 checks, and a live 8-sample probe; [manual] sustained-download comparison with Stats remains
 Note: three existing TrafficTests cases encoded the old rule; their expectations were updated and two regression cases added (`backgroundTunnelsDoNotHijackBusyPhysical`, `kibHeartbeatDoesNotDisplaceBusyPhysical`), plus `realVpnSessionStillPrefersTheTunnel`. Counter parsing and unit formatting were both correct — the fault was the selection rule in `Traffic.active(in:)`, now gated by `tunnelDominance = 0.5`. Red/green verified: 3 assertions failed before the fix, 30/30 unit + 37/37 self-test after. See FIXLOG.
 
+### S-025 Let the person choose the island's display (multi-display)
+As the user, I choose whether the island sits on the notched display or on the main display, because no automatic rule handles every multi-display arrangement.
+Screens: 01-island.png, 03-pill.png
+Depends: S-002, S-014
+Acceptance:
+- [self] Settings > Display offers `Notched display` and `Main display (pill)` and persists the choice.
+- [self] Changing the choice re-lays out the panel immediately, without a relaunch.
+- [self] The layout reads the same store the picker writes (`placement follows the Settings store`).
+- [snap] `Main display (pill)` renders the opaque capsule centred on a notchless display; `Notched display` keeps the left-only island.
+Status: done — Settings picker + `applyPlacementChange()` + shared placement decision for launch and screen changes; 38/38 self-test; [manual] visually confirm both picker states on this Mac
+Note (2026-11-06, user decision): auto-detection was built and reverted. On a multi-display Mac the built-in notched display becomes secondary, macOS clones the whole status-item row onto that menu bar, and the transparent flanks overlap it — `cloneClearance` (60 pt) is nowhere near enough and AX measurement is unreliable on 27.2, so no heuristic can reliably pick a display. The person chooses instead. A real fix likely has to wait for macOS 27.3 / the system Live Activity surface, which owns its own placement. External `defaults write` does not reach this ad-hoc signed app's preference store, so verify through the Settings UI, not the command line.
+
 ## Manual checks (audited 2026-11-06)
 
 Every acceptance line above maps to a passing test, self-test step or snapshot,
@@ -326,7 +344,7 @@ different environment, a real pointer, time, an OS update, or a user decision.
 - [ ] **S-005** VPN on — enable a tunnel; island must follow the utun/ppp interface, not the physical NIC.
 - [ ] **S-008** Plug/unplug ethernet, toggle Wi-Fi — a row must appear/disappear within one poll.
 - [ ] **S-011** Switch Wi-Fi networks — region refreshes within seconds, no Location Services prompt.
-- [ ] **S-014** External notchless display — pill at top-center, no fake notch bar on mirrored screens.
+- [ ] **S-014 / S-025** In Settings > Display, switch to `Main display (pill)` and confirm the opaque capsule sits centred on the external display with no fake notch bar; switch back to `Notched display` and confirm the island returns.
 - [ ] **S-019** Icon at 32/128/256/512 pt — run `tools/icon_review.sh` and eyeball every size.
 - [ ] **S-022** On a network that gives a global-unicast IPv6, confirm the IPv6 row appears, truncates in the middle, and copies the full literal — this Mac currently has none, so the row cannot be snapshot-verified here.
 

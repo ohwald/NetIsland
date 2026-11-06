@@ -9,6 +9,9 @@ struct SettingsView: View {
             Section("Menu bar") {
                 DodgeSettings()
             }
+            Section("Display") {
+                DisplaySettings()
+            }
             if #available(macOS 27.3, *) {
                 Section("System island") {
                     SystemIslandSettings()
@@ -22,6 +25,23 @@ struct SettingsView: View {
         .fitsContent()
         .frame(width: 520)
         .noInitialFocus()
+    }
+}
+
+/// The person chooses which display the island uses. No auto-detection:
+/// multi-display arrangements vary too much (cloned status items on a
+/// secondary menu bar, unreliable AX measurement on 27.2).
+struct DisplaySettings: View {
+    @AppStorage("islandPlacement") private var placement = "notched"
+
+    var body: some View {
+        Picker("Show island on", selection: $placement) {
+            Text("Notched display").tag("notched")
+            Text("Main display (pill)").tag("main")
+        }
+        .onChange(of: placement) { _, _ in
+            IslandWindowController.shared.applyPlacementChange()
+        }
     }
 }
 

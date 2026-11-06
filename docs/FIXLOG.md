@@ -137,3 +137,24 @@
   channel — compare magnitudes before letting a special case win. Kernel byte
   counters are 1 KiB-batched, so small readings are quantised, not precise;
   never trust a low-rate tunnel reading as the whole machine's speed.
+
+## Secondary-display menu bar overlapped the island
+- Symptom: with an external monitor attached, the built-in notched display
+  became secondary; macOS cloned the whole status-item row onto its menu bar
+  and the transparent speed text rendered on top of "CPU 20%", arrow icons
+  and notification badges. The single-display left-only placement was fine.
+- Cause: `notchScreen` always picks the built-in notched display, even when
+  it is not the main display. A secondary menu bar has no app-menu gap and is
+  filled with cloned items across its full width; the 60 pt `cloneClearance`
+  and the dodge logic (unreliable AX on 27.2) cannot avoid them. An
+  auto-detection pass tried `CGDisplayIsMain` and `NSScreen.frame` origins,
+  but no heuristic covers every arrangement.
+- Fix: stop auto-detecting. Settings > Display offers "Notched display"
+  (island) or "Main display (pill)" — the opaque capsule owns its surface and
+  is centred on a notchless display. `show()`, `screenChanged()` and
+  `resize()` all follow one placement decision, and the card opens on the
+  panel's own screen. Added a self-test for the picker's read/write path.
+- Rule: when the OS owns the layout (menu bar, cloned status items), do not
+  guess — expose the choice. And an ad-hoc signed app's preference store is
+  not reachable through external `defaults write`; verify settings via the
+  in-app UI or a self-test, never the command line.

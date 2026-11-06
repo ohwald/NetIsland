@@ -73,6 +73,28 @@ final class IslandWindowController: NSObject {
         return builtin ?? notched.first ?? NSScreen.main
     }
 
+    /// Which display the island occupies. Multi-display arrangements cannot
+    /// be auto-resolved reliably: macOS clones status items onto a secondary
+    /// menu bar and AX measurement is unreliable on 27.2, so a notched
+    /// display that is not primary overlaps them. The person chooses instead
+    /// (Settings > Display); defaults to the notched display, which is the
+    /// original single-display look.
+    enum Placement: String {
+        case notched
+        case main
+    }
+
+    static var placement: Placement {
+        Placement(rawValue: UserDefaults.standard.string(forKey: "islandPlacement") ?? "")
+            ?? .notched
+    }
+
+    /// Where the pill goes: a display WITHOUT a notch, so the opaque capsule
+    /// is never centred behind the housing. Falls back to the main screen.
+    static var pillScreen: NSScreen? {
+        NSScreen.screens.first { $0.safeAreaInsets.top == 0 } ?? NSScreen.main
+    }
+
     /// Island frame for a screen: anchored at the notch's LEFT edge (minus
     /// the left flank), its full height. Normal mode widens by the speed
     /// flanks, the dodge, and the reserved region slot — the frame spans the
@@ -113,14 +135,20 @@ final class IslandWindowController: NSObject {
 
     func show() {
         guard panel == nil else { return }
-        if let screen = Self.notchScreen,
+        // Placement is the person's choice, not an auto-detection: no
+        // heuristic handles every multi-display arrangement. On the main
+        // display the opaque pill keeps other menu-bar items from showing
+        // through; on the notched display the island keeps its original look.
+        if Self.placement == .notched, let screen = Self.notchScreen,
            let frame = Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
                                         slot: model.regionSlotWidth,
                                         leftOnly: model.leftOnly) {
             setUpPanel(frame: frame, on: screen, pill: false)
             model.setIslandHeight(screen.safeAreaInsets.top)
-        } else if let screen = NSScreen.main {
-            // Notchless display: a floating capsule near the top edge.
+        } else if let screen = Self.pillScreen {
+            // Notchless / secondary display: a floating capsule near the top
+            // edge. Its opaque surface is what keeps other items from
+            // showing through.
             setUpPanel(frame: Self.pillFrame(on: screen), on: screen, pill: true)
             model.setIslandHeight(Island.pillHeight)
         } else {
@@ -213,7 +241,10 @@ final class IslandWindowController: NSObject {
     /// exact pre-expansion frame (auxiliary areas can shift by a point when
     /// the menu bar reflows, so the frame is cached, not recomputed).
     func resize(expanded: Bool) {
-        guard let panel, let screen = Self.notchScreen else { return }
+        // Follow the panel's own screen: in the secondary-display layout the
+        // pill is on the notchless main display, so the card must open there
+        // instead of jumping back to the built-in screen.
+        guard let panel, let screen = (panel.screen ?? Self.notchScreen) else { return }
         let target: NSRect
         if expanded {
             preExpandFrame = panel.frame
@@ -407,12 +438,15 @@ final class IslandWindowController: NSObject {
         }
     }
 
+    /// Settings changed the placement — run the same layout decision.
+    func applyPlacementChange() { screenChanged() }
+
     /// Dock/Display changes: recompute frame and pill/island mode (the
     /// cached pre-expand frame no longer applies — geometry changed).
     @objc private func screenChanged() {
         guard let panel else { return }
         preExpandFrame = nil
-        if let screen = Self.notchScreen {
+        if Self.placement == .notched, let screen = Self.notchScreen {
             model.setPill(false)
             model.setIslandHeight(screen.safeAreaInsets.top)
             panel.setFrame(model.expanded ? Self.expandedFrame(on: screen)
@@ -420,7 +454,7 @@ final class IslandWindowController: NSObject {
                                     slot: model.regionSlotWidth,
                                     leftOnly: model.leftOnly)
                    ?? Self.pillFrame(on: screen)), display: true)
-        } else if let screen = NSScreen.main {
+        } else if let screen = Self.pillScreen {
             model.setPill(true)
             model.setIslandHeight(Island.pillHeight)
             model.setDodgeRight(0) // pill screens never dodge; stale offset would overflow the capsule

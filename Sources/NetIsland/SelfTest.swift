@@ -187,6 +187,7 @@ enum SelfTest {
 
             if let panel = IslandWindowController.shared.panel,
                let screen = IslandWindowController.notchScreen,
+               !model.pill,
                let expected = IslandWindowController.islandFrame(on: screen,
                                                                  dodgeRight: model.dodgeRight,
                                                                  slot: model.regionSlotWidth,
@@ -211,6 +212,16 @@ enum SelfTest {
                           frame.maxX <= left.maxX + 1 && expected.maxX <= left.maxX + 1,
                           "frameMaxX=\(frame.maxX) expectedMaxX=\(expected.maxX) cutoutLeft=\(left.maxX)")
                 }
+            } else if let panel = IslandWindowController.shared.panel, model.pill,
+                      let screen = panel.screen {
+                // Secondary-display layout: the opaque pill lives on the
+                // main display, so notch geometry does not apply.
+                check("island panel exists", panel.isVisible)
+                let expected = IslandWindowController.shared.pillFrameOn(screen)
+                check("pill frame matches the main display",
+                      abs(panel.frame.minX - expected.minX) < 1
+                      && abs(panel.frame.width - expected.width) < 1,
+                      "frame=\(panel.frame) expected=\(expected)")
             } else {
                 check("island panel exists", false, "no panel or no notch screen")
             }
@@ -236,6 +247,19 @@ enum SelfTest {
             HotKey.toggle()
             try? await Task.sleep(for: .seconds(0.3))
             check("hotkey action collapses the card", model.expanded == wasExpanded)
+
+            // S-025: the Display picker writes into the same store the
+            // layout reads. External `defaults write` does not reach an
+            // ad-hoc signed app, so verify the in-process path instead.
+            let savedPlacement = UserDefaults.standard.string(forKey: "islandPlacement")
+            UserDefaults.standard.set("main", forKey: "islandPlacement")
+            check("placement follows the Settings store",
+                  IslandWindowController.placement == .main)
+            if let savedPlacement {
+                UserDefaults.standard.set(savedPlacement, forKey: "islandPlacement")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "islandPlacement")
+            }
 
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
