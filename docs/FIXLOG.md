@@ -214,3 +214,24 @@
 - Rule: with ad-hoc signing, do not re-sign after the person grants a TCC
   permission — or expect to re-grant. Gate on the actual AX read, never on
   `AXIsProcessTrusted()`, and give the person an in-app path to re-grant.
+
+## Overflow detection watched only the island's own display
+- Symptom: after granting Accessibility and enabling S-027, expanding the
+  hidden menu-bar icons still left the speeds overlapping `CPU 31%`, keys
+  and badges. `AXPress` on the island's (secondary) toggle did flip that
+  button's identifier, but the person's `»` is on the other display.
+- Cause: `overflowIdentifier(on:)` filtered MenuBarAgent's AXWindows by
+  `belongsToScreen(window, panel.screen)`. The two displays' overflow
+  toggles are independent (verified: pressing the primary leaves the
+  secondary identifier collapsed), while macOS CLONES the status-item row
+  onto the secondary menu bar. So expanding the primary spreads icons over
+  the island but never changes the identifier the code watched. Third-party
+  menu-bar managers replace the system toggle entirely, so no identifier
+  matches them either.
+- Fix: `overflowIdentifiers()` reads all displays' toggles and
+  `anyExpanded(in:)` wins if any is expanded; `iconsReachLeft(of:on:)`
+  adds a position fallback — live probe measured `win2 leftmost` -684
+  collapsed vs -1310 expanded against the panel at -1112..-828.
+- Rule: when the OS clones a row of items across displays, do not scope a
+  layout decision to one display. Watch all of them, and keep a geometric
+  fallback that does not depend on a particular vendor's identifier.

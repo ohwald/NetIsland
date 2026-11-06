@@ -41,8 +41,9 @@ enum AXExtras {
     /// (frame, owning app name) for every visible status icon.
     ///
     /// [macOS 27.2] per-app `AXExtrasMenuBar` reads return empty: the icons
-    /// are composited into MenuBarAgent. `overflowIdentifier(on:)` below is
-    /// the path that DOES work there — it reads MenuBarAgent's AXWindows.
+    /// are composited into MenuBarAgent. `overflowIdentifiers()` and
+    /// `iconsReachLeft(of:on:)` below read MenuBarAgent's AXWindows directly —
+    /// that is the path that DOES work there.
     static func iconFrames() -> [(frame: CGRect, app: String)] {
         var out: [(frame: CGRect, app: String)] = []
         for app in NSWorkspace.shared.runningApplications
@@ -56,30 +57,58 @@ enum AXExtras {
         return out
     }
 
-    /// `AXIdentifier` of macOS's overflow toggle on `screen`'s menu bar.
-    /// MenuBarAgent exposes one AXWindow per display; its DIRECT children
-    /// carry accurate global frames — only the nested `AXMenuBar` frames are
-    /// in a wrong coordinate space. nil when Accessibility is not trusted or
-    /// the toggle is absent.
-    static func overflowIdentifier(on screen: NSScreen) -> String? {
-        // Try the read itself rather than gating on `trusted`: an ad-hoc
-        // re-sign can make AXIsProcessTrusted() report false even while the
-        // existing TCC grant still allows this read. A denied read returns
-        // nil here and the caller falls back to showing the speeds.
-        guard let agent = NSWorkspace.shared.runningApplications.first(where: {
-            $0.bundleIdentifier == "com.apple.MenuBarAgent"
-        }) else { return nil }
-        let app = AXUIElementCreateApplication(agent.processIdentifier)
-        guard let windows = value(app, "AXWindows") as? [AXUIElement] else { return nil }
-        for window in windows where belongsToScreen(window, screen) {
+    /// `AXIdentifier` of macOS's overflow toggle on EVERY display.
+    /// MenuBarAgent exposes one AXWindow per display and the toggles are
+    /// independent: macOS clones the status-item row onto a secondary menu
+    /// bar, so expanding the PRIMARY toggle can cover the island on the
+    /// SECONDARY display. Watching only the island's own screen missed that.
+    /// Empty when the AX tree cannot be read (grant missing / re-signed).
+    static func overflowIdentifiers() -> [String] {
+        guard let windows = menuBarWindows() else { return [] }
+        var ids: [String] = []
+        for window in windows {
             guard let children = value(window, "AXChildren") as? [AXUIElement] else { continue }
             for child in children where role(of: child) == "AXButton" {
                 guard let id = value(child, "AXIdentifier") as? String,
                       id.hasPrefix("menu-bar-overflow-indicator") else { continue }
-                return id
+                ids.append(id)
             }
         }
-        return nil
+        return ids
+    }
+
+    /// True when at least one display's overflow toggle is expanded.
+    static func anyExpanded(in identifiers: [String]) -> Bool {
+        identifiers.contains { isExpanded(identifier: $0) }
+    }
+
+    /// Whether any status icon on `screen` has spread left of `threshold`
+    /// (the island's left edge). This does not depend on a particular
+    /// toggle's identifier, so third-party menu-bar managers that replace
+    /// the system toggle are covered too. nil when the AX tree is unreadable.
+    static func iconsReachLeft(of threshold: CGFloat, on screen: NSScreen) -> Bool? {
+        guard let windows = menuBarWindows() else { return nil }
+        var leftmost: CGFloat?
+        for window in windows where belongsToScreen(window, screen) {
+            guard let children = value(window, "AXChildren") as? [AXUIElement] else { continue }
+            for child in children {
+                guard let f = attributeFrame(of: child), f.width > 0 else { continue }
+                leftmost = min(leftmost ?? .greatestFiniteMagnitude, f.minX)
+            }
+        }
+        guard let leftmost else { return nil }
+        return leftmost < threshold
+    }
+
+    private static func menuBarWindows() -> [AXUIElement]? {
+        // Try the read itself rather than gating on `trusted`: an ad-hoc
+        // re-sign can make AXIsProcessTrusted() report false even while the
+        // existing TCC grant still allows this read.
+        guard let agent = NSWorkspace.shared.runningApplications.first(where: {
+            $0.bundleIdentifier == "com.apple.MenuBarAgent"
+        }) else { return nil }
+        let app = AXUIElementCreateApplication(agent.processIdentifier)
+        return value(app, "AXWindows") as? [AXUIElement]
     }
 
     /// Collapsed: `menu-bar-overflow-indicator`; expanded:

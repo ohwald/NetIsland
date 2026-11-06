@@ -372,6 +372,37 @@ UX:
 Note: this reverses the earlier conclusion that 27.2 cannot detect the expansion. `AXExtras.iconFrames()` reads per-app `AXExtrasMenuBar` (empty on 27.2); the working path is MenuBarAgent's `AXWindows`, whose DIRECT children carry accurate global frames. The old `AXExtras.swift` comment had treated the nested `AXMenuBar`'s wrong-coordinate frames as the whole tree being unusable. `CGWindowList` shows no change on expansion, so AX is required. A 1 Hz poll runs only while the switch is on.
 Grant note: re-signing the ad-hoc app drops its Accessibility grant (FIXLOG). `overflowIdentifier(on:)` tries the read directly instead of gating on `AXIsProcessTrusted()`, and `checkMenuBarOverflow()` asks once per launch when the read is denied, so the next poll takes effect without a relaunch.
 
+## M9 App commands + overflow coverage (2026-11-06)
+
+### S-028 Put Settings and Quit on the Card
+As the user, I can open Settings and quit the app from the expanded Card, because the island is the only surface and there is no main window or menu bar to reach them from.
+Screens: 02-expanded.png
+Depends: S-006
+Acceptance:
+- [snap] Card footer shows `Settings…` and `Quit` with SF Symbols, separated from the data by a hairline, in both light and dark.
+- [self] The Settings opener is wired; clicking `Settings…` collapses the Card and opens the Settings scene.
+- [self] Clicking `Quit` calls `NSApp.terminate`; the Card's tap-to-collapse gesture does not swallow the buttons.
+- [snap] Nothing is clipped at the bottom; the grid checks still pass.
+Status: done — inline footer in `UI/CardView.swift`; `Island.cardHeight` 468 → 508
+UX:
+- Flow: click Island / ⌥⌘N -> Card expands -> `Settings…` collapses the Card and opens Settings; `Quit` ends the app
+- Surface: inline footer row in the Card (adds actions to the only surface, not a modal/popover/sheet); `Divider` + two `Label` buttons
+- States: same footer in light and dark (`Surface.islandSecondary` ink); no new empty/loading/error states — both commands are immediate
+- Words: `Settings…` (ellipsis: opens another window), `Quit` (immediate), tooltips `Open Settings` / `Quit NetIsland`; English per GLOSSARY, Apple's words for system actions
+- Access: `Label` supplies the spoken name, `.help` adds hover detail, 11 pt text, meaning not carried by color; buttons take priority over the Card's tap-to-collapse gesture
+Note: `GLOSSARY.md` previously said "Quit lives in the Dock context menu" — updated, since the Dock is not discoverable from a menu-bar-only app.
+
+### S-029 Cover overflow on every display, not just the island's
+As the user, expanding hidden menu-bar icons hides the speeds whether I click the toggle on the main display, the secondary display, or a third-party menu-bar manager.
+Screens: 01-island.png
+Depends: S-027
+Acceptance:
+- [unit/self] `anyExpanded(in:)` is true when any identifier ends in `-expanded`, false when all are collapsed or unrelated.
+- [probe] Expanding the PRIMARY toggle does not flip the SECONDARY toggle, but macOS clones the status-item row onto the secondary menu bar, so watching only the island's screen misses the overlap.
+- [unit/self] `iconsReachLeft(of:on:)` compares the leftmost status-icon frame with the panel's left edge, so a third-party manager that replaces the system toggle is still detected.
+Status: done — `AXExtras.overflowIdentifiers()` reads all MenuBarAgent windows; `iconsReachLeft` position fallback; 1 Hz poll unchanged
+Note: live probe measured `win2 leftmost` -684 collapsed vs -1310 expanded (panel at -1112..-828), and the two displays' `menu-bar-overflow-indicator` identifiers toggle independently. See FIXLOG for the ad-hoc re-sign grant pitfall.
+
 ## Manual checks (audited 2026-11-06)
 
 Every acceptance line above maps to a passing test, self-test step or snapshot,

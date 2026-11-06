@@ -296,11 +296,20 @@ enum SelfTest {
                 UserDefaults.standard.removeObject(forKey: "avoidOverflowIcons")
             }
             print("AX trusted (this process) = \(AXExtras.trusted)")
-            if AXExtras.trusted,
-               let screen = IslandWindowController.shared.panel?.screen
-                   ?? IslandWindowController.notchScreen {
-                print("AX overflow identifier = \(AXExtras.overflowIdentifier(on: screen) ?? "nil")")
-            }
+            let liveIDs = AXExtras.overflowIdentifiers()
+            print("AX overflow identifiers (all displays) = \(liveIDs)")
+            check("any-display overflow detection ignores collapsed toggles",
+                  !AXExtras.anyExpanded(in: ["menu-bar-overflow-indicator",
+                                             "menu-bar-overflow-indicator"]))
+            check("any-display overflow detection catches an expanded toggle",
+                  AXExtras.anyExpanded(in: ["menu-bar-overflow-indicator",
+                                            "menu-bar-overflow-indicator-expanded"]))
+            check("any-display overflow detection ignores unrelated identifiers",
+                  !AXExtras.anyExpanded(in: ["third-party-toggle", "other-button"]))
+            // S-028: the Card is the only surface, so Settings must be
+            // reachable without a main window's menu bar.
+            check("Settings opener is wired for the Card footer",
+                  SettingsOpener.shared.open != nil)
 
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)

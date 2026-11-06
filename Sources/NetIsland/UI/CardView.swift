@@ -1,9 +1,10 @@
+import AppKit
 import NetIslandKit
 import SwiftUI
 
 /// The expanded detail card. Content blocks land here story by story
 /// (S-007 graph ✓, S-008 rows ✓, S-009 totals ✓, S-010 IPs ✓,
-/// S-021 headline + sections ✓, S-022 MAC/IPv6 ✓).
+/// S-021 headline + sections ✓, S-022 MAC/IPv6 ✓, S-028 footer ✓).
 struct CardView: View {
     let model: IslandModel
 
@@ -14,14 +15,42 @@ struct CardView: View {
             interfacesSection
             addressesSection
             Spacer(minLength: 0)
+            Divider().overlay(Surface.islandHairline)
+            footer
         }
         .padding(Island.cardPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .foregroundStyle(Surface.islandText)
         .contentShape(.rect)
-        // Tap anywhere on the card collapses it; the copy buttons take
-        // priority over this gesture.
+        // Tap anywhere on the card collapses it; the copy buttons and footer
+        // buttons take priority over this gesture.
         .onTapGesture { model.setExpanded(false) }
+    }
+
+    // MARK: Footer (S-028) — app commands on the only surface.
+
+    /// The island is the app's only surface: there is no main window or menu
+    /// bar to reach Settings or Quit from, so the Card carries both inline.
+    private var footer: some View {
+        HStack(spacing: Space.md) {
+            Button {
+                model.setExpanded(false)
+                _ = SettingsOpener.shared.openIfPossible()
+            } label: {
+                Label("Settings…", systemImage: "gearshape")
+            }
+            .help("Open Settings")
+            Spacer(minLength: 0)
+            Button {
+                NSApp.terminate(nil)
+            } label: {
+                Label("Quit", systemImage: "power")
+            }
+            .help("Quit NetIsland")
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 11, weight: .medium))
+        .foregroundStyle(Surface.islandSecondary)
     }
 
     // MARK: Headline (S-021) — the numbers a glance is for.

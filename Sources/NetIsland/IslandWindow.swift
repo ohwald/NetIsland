@@ -290,9 +290,8 @@ final class IslandWindowController: NSObject {
     }
 
     private func checkMenuBarOverflow() {
-        let screen = panel?.screen ?? Self.notchScreen
-        let identifier = screen.flatMap { AXExtras.overflowIdentifier(on: $0) }
-        guard let identifier else {
+        let ids = AXExtras.overflowIdentifiers()
+        guard !ids.isEmpty else {
             // No grant yet (or MenuBarAgent has no toggle): show the speeds
             // rather than hide them on a stale guess, and ask once.
             model.setMenuBarOverflowExpanded(false)
@@ -302,7 +301,16 @@ final class IslandWindowController: NSObject {
             }
             return
         }
-        model.setMenuBarOverflowExpanded(AXExtras.isExpanded(identifier: identifier))
+        // Any display's toggle counts: macOS clones the status row onto a
+        // secondary menu bar, so expanding the primary `»` can cover the
+        // island on the secondary display. A third-party manager that
+        // replaces the toggle is caught by the icon-position check instead.
+        let toggleExpanded = AXExtras.anyExpanded(in: ids)
+        let screen = panel?.screen ?? Self.notchScreen
+        let iconsIntrude = screen.flatMap { s in
+            panel.map { p in AXExtras.iconsReachLeft(of: p.frame.minX, on: s) }
+        } ?? false
+        model.setMenuBarOverflowExpanded(toggleExpanded || iconsIntrude == true)
     }
 
     /// Collapsed frame for the current state (island or pill), including the

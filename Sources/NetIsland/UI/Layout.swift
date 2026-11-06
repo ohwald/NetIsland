@@ -10,10 +10,11 @@ enum Island {
     /// Expanded card height. Fixed in v1: the content blocks are known.
     /// S-021 added a headline, three section headers, a Peak label, split
     /// Totals rows and a Connection row; S-022 added MAC Address and IPv6
-    /// rows — the old 340 clipped them all.
-    static let cardHeight: CGFloat = 468
+    /// rows; S-028 added the Settings/Quit footer — the old 340 clipped
+    /// them all.
+    static let cardHeight: CGFloat = 548
     /// Card content never grows past this height; it scrolls beyond it.
-    static let cardMaxHeight: CGFloat = 480
+    static let cardMaxHeight: CGFloat = 560
 
     /// Pill fallback (displays without a notch): capsule height and top
     /// margin, sized to fit "↓18.6 ↑3.1 MB/s Hong Kong HK".
