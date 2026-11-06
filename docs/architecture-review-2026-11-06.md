@@ -192,9 +192,9 @@ Re-surveyed after S-026; no code changed in this check-in.
 - Sizes moved with the refactors above: `IslandView.swift` 482 → 220
   (`CardView` 264 in its own file), `IslandWindow.swift` 467 → 443, and
   `NetIslandKit/NotchGeometry.swift` is new at 118 lines. No file is over
-  600 lines; `IslandWindowController` (~380) and `IslandModel` (~415) still
-  cross the type-over-400 signal, which is exactly the open `IslandLayout`
-  card.
+  600 lines. `IslandModel` (~415) still crosses the type-over-400 signal —
+  exactly the open `IslandLayout` card — while `IslandWindowController`
+  shrank by ~24 lines when the inline geometry moved to Kit.
 - **Survey correction**: the earlier claim "no `@unchecked Sendable`, no
   `nonisolated(unsafe)`" was wrong. `Activity/NetSpeedActivityController.swift`
   has both — `ActivityBox: @unchecked Sendable` and `nonisolated(unsafe)
