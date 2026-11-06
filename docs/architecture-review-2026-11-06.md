@@ -1,0 +1,159 @@
+# Architecture review — 2026-11-06
+
+Check-in at the end of M6 (S-021–S-025). Survey only; no code changed in
+this step. Supersedes the re-check notes in `architecture-review-2026-11-04.md`.
+
+## Survey
+
+- Targets unchanged: `NetIsland` (app, main-actor default isolation) →
+  `NetIslandKit` (pure logic, no SwiftUI/AppKit). Dependency direction is
+  still app → Kit only.
+- File sizes (was ~260 / ~250 / ~190 at the last review):
+
+  | File | Lines | 30-day commits |
+  | --- | --- | --- |
+  | `UI/IslandView.swift` | 482 | 24 |
+  | `IslandWindow.swift` | 467 | 17 |
+  | `IslandModel.swift` | 433 | 24 |
+  | `SelfTest.swift` | 305 | 22 |
+  | `NetIslandKit/Traffic.swift` | 262 | 8 |
+
+  `IslandWindowController` (~404 lines, 49–452) and `IslandModel` (~415
+  lines) both cross the **type over 400 lines** signal. `IslandView.swift`
+  holds two types (`IslandView` ~216, `CardView` ~261), neither over 400.
+- Churn is concentrated: the card, the model, the window and the self-test
+  are the top four files; `Traffic.swift` is comparatively stable.
+- **FIXLOG has 4 entries in the geometry/layout area** — coordinate systems
+  (line 45), notch-swallowed pixels (73), left-only anchor (102),
+  secondary-display overlap (141). That crosses the "same area in 3
+  fix-log entries" signal. All four were found by a live probe or a
+  screenshot, never by a unit test: the geometry has no test seam.
+- No drifted `private struct` copies; no `@unchecked Sendable`, no
+  `nonisolated(unsafe)`; no protocol with a single conformer.
+- `SelfTest.swift` (305) and `Snapshot.swift` (175) are test hooks inside
+  the app target. That is deliberate: a single-instance menu bar app cannot
+  launch a second copy with `--selftest`, so the harness must be in-process.
+
+## Cards
+
+## CardView into its own file  [Strong]
+
+Files: `Sources/NetIsland/UI/IslandView.swift` (482 lines, two types:
+`IslandView` 1–220, `CardView` 222–482).
+Signal: the 2026-11-04 review said "split CardView to its own file at the
+next touch"; M6 then touched it twice (S-021, S-022) and it grew to 261
+lines. 24 of the last 30-day commits land in this one file.
+Problem: every card change — a row, a section, a label — edits the same file
+as the collapsed island, which has different layout rules (native ink vs
+black surface, hover geometry, hit-testing). Two unrelated surfaces share
+one diff and one file history.
+Proposal: pure move. New `UI/CardView.swift` holds `CardView` and all of its
+helpers (`headline`, sections, `interfaceRows`, `row`, `publicRow`,
+`regionRow`, `flag`, `copyButton`, `speedLabel`). `IslandView.swift` keeps
+`IslandView` + `expandedContent`'s `CardView(model:)` call. Interface is
+unchanged: `CardView(model: IslandModel)` stays internal in the same module.
+
+```swift
+// UI/CardView.swift
+import SwiftUI
+import NetIslandKit
+
+struct CardView: View {
+    let model: IslandModel
+    var body: some View { /* unchanged */ }
+    // all existing private helpers, unchanged
+}
+```
+
+Benefits: pure locality — card work stops touching island code and vice
+versa. Leverage is modest but the cost is near zero: no new types, no
+changed behavior, no new seam.
+Proof of same behavior: `swift test` (33), `tools/selftest.sh` (39),
+`grid-lint.sh` + `check-layout.swift`, and `card-light/dark.png` reviewed
+by eye (live speed values differ per run, so compare structure, not bytes).
+Plan: one move commit, then build and snapshot. No follow-up step needed.
+
+## NotchGeometry as a pure, testable value type  [Worth exploring]
+
+Files: `Sources/NetIsland/IslandWindow.swift` (467 lines;
+`IslandWindowController` ~404) and `UI/Layout.swift`.
+Signal: type over 400 lines **and** 4 FIXLOG entries in the same area.
+Problem: `islandFrame`, `expandedFrame`, `pillFrame`, `collapsedFrame` and
+the dodge decision all take `NSScreen` and read `auxiliaryTopLeftArea` /
+`safeAreaInsets` directly. They can only be exercised by launching a real
+window and measuring it with CGWindowList — which is exactly how all four
+geometry bugs slipped through. There is no unit test for the notch math.
+Proposal: a plain `NotchGeometry` value in Kit (or a small app-target
+struct) that takes plain values — screen frame, left/right area widths,
+top inset, slot, dodge, leftOnly — and returns `CGRect`s. The controller
+passes `NSScreen`'s numbers in and keeps only the AppKit side
+(panel, ordering, screen-change notifications).
+
+```swift
+struct NotchGeometry {
+    var screenFrame: CGRect
+    var leftWidth: CGFloat, rightWidth: CGFloat, topInset: CGFloat
+    func islandFrame(slot: CGFloat, dodge: CGFloat, leftOnly: Bool) -> CGRect?
+    func expandedFrame() -> CGRect
+}
+```
+
+Benefits: locality for the fourth geometry bug — a regression becomes a
+unit test over numbers instead of a live screen probe. Leverage: the
+self-test's frame assertions can be replaced by table tests.
+Proof of same behavior: existing self-test geometry checks +
+`CGWindowList` frame measurements (487..771 vs cutout 771.5) as a golden
+value before and after.
+Plan: (1) add the type + table tests, (2) route the controller through it,
+(3) delete the old inline math. Three commits.
+Risk: medium — screen coordinates are global/negative on secondary displays,
+so the value type must keep the exact current arithmetic.
+
+## IslandLayout out of the sampler model  [Worth exploring]
+
+Files: `Sources/NetIsland/IslandModel.swift` (433 lines), plus
+`IslandWindow.swift`, `UI/IslandView.swift`, `SelfTest.swift`.
+Signal: type over 400 lines; the M2 Speculative card from 2026-11-04
+graduated to "Worth exploring when M6-class features begin" — M6 is done.
+Problem: `IslandModel` mixes 6 concerns: sampled traffic (download/upload/
+interfaces/totals/addresses/history), region cache, layout state
+(`expanded`, `collapsing`, `hovered`, `pill`, `islandHeight`, `dodgeRight`,
+`leftOnly`, `fullscreen`), copy feedback, network path verdict, and
+snapshot fixtures. 39 self-test assertions all drive one god model; a
+layout change edits the sampler's file.
+Proposal: extract an `IslandLayout` @Observable holding the layout flags
+and the three callbacks (`onExpandedChange`, `onRegionChange`,
+`onFullscreenChange`). `IslandModel` keeps traffic, region, copy and path.
+Benefits: layout changes stop touching sampler tests; the card and window
+each observe the type they actually need.
+Proof of same behavior: all 39 self-test checks, snapshots, and the
+`left-only frame stays left of the cutout` guard.
+Plan: (1) add `IslandLayout`, (2) move flags + callbacks one group at a
+time, (3) update the 3 callers. At least three commits.
+Risk: high for the benefit — this is the widest diff of the three cards,
+and the flags are read from `IslandView`, `CardView`, `IslandWindowController`
+and `SelfTest`. Do it before the next big feature, not as a cleanup.
+
+## Considered, not recommended
+
+- **A protocol seam in front of `Traffic.counters()`** — Kit functions are
+  already static and take plain values; the self-test injects snapshots
+  through `apply(previous:now:elapsed:)`. A protocol would be a
+  pass-through and fails the deletion test.
+- **A third SwiftPM target for networking** — `GeoIP` is one function; a
+  target would spread complexity to every caller.
+- **Moving `SelfTest.swift` / `Snapshot.swift` out of the app target** — a
+  single-instance menu bar app cannot launch a second copy with
+  `--selftest`, so the harness has to run in-process. Keeping it is correct.
+- **Splitting `Traffic.swift`** (262 lines, 5 responsibilities) — under both
+  size signals and stable (8 commits). Revisit if S-023's latency checker
+  ever lands.
+
+## Top recommendation
+
+**CardView into its own file** — the only `Strong` card. It was already
+planned in the previous review, the file has since doubled, and it is a
+zero-behavior-risk move with a complete proof (tests + snapshots). The two
+`Worth exploring` cards are left here for the user to pick; the geometry
+card has the better cost/benefit if only one more is done, because that
+area has produced four bugs with no test seam.

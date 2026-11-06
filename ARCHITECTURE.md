@@ -11,8 +11,9 @@ NetIslandKit (no SwiftUI, plain defaults)
 NetIsland (app, depends on Kit)
   IslandModel        1 Hz sampler + published card state (@Observable)
   IslandWindow       borderless panel, notch geometry, expand resize
-  UI/                IslandView + CardView, IslandShape, Theme/Grid/
-                     Surfaces/Radius/Line/Motion/Layout tokens
+  UI/                IslandView (collapsed surface), CardView (expanded
+                     detail, own file), IslandShape, TrafficGraph,
+                     Theme/Grid/Surfaces/Radius/Motion/Layout tokens
   Snapshot, SelfTest agent harnesses
 ```
 
@@ -28,4 +29,8 @@ NetIsland (app, depends on Kit)
   Revisit when a dependency can't be replaced in a test.
 
 Design rules and tokens: `design/DESIGN-SYSTEM.md`. Story backlog:
-`docs/STORIES.md`. Bug rules: `docs/FIXLOG.md`.
+`docs/STORIES.md`. Bug rules: `docs/FIXLOG.md`. Architecture check-ins:
+`docs/architecture-review-2026-11-04.md` and
+`docs/architecture-review-2026-11-06.md` — the M6 review moved `CardView`
+to its own file and left `NotchGeometry` / `IslandLayout` as Worth-exploring
+cards.
