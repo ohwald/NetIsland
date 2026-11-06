@@ -235,3 +235,24 @@
 - Rule: when the OS clones a row of items across displays, do not scope a
   layout decision to one display. Watch all of them, and keep a geometric
   fallback that does not depend on a particular vendor's identifier.
+
+## Every rebuild silently revoked the Accessibility grant
+- Symptom: the person granted Accessibility and restarted the app several
+  times, but `AXIsProcessTrusted()` stayed false in the app while probes run
+  from the terminal could read the AX tree. Settings showed both
+  "Accessibility" rows as "Open System Settings…" even though System Settings
+  displayed NetIsland as enabled.
+- Cause: `build.sh` signed ad hoc (`--sign -`). An ad-hoc Designated
+  Requirement is `cdhash H"…"`, and the cdhash changes with every recompile.
+  TCC keys the grant to the DR, so each build invalidated it; the System
+  Settings toggle stays blue because it shows the stored entry, not a live
+  validation. Restarting the app cannot fix a mismatched DR.
+- Fix: `tools/make_signing_identity.sh` creates a local self-signed code
+  signing certificate; `build.sh` now prefers it (overridable via
+  `SIGN_IDENTITY` or an Apple Development cert). The DR becomes
+  `identifier "com.nux.netisland" and certificate root = H"…"` — verified
+  byte-identical across two consecutive rebuilds and free of cdhash.
+- Rule: never ship a permission-dependent app with an ad-hoc signature.
+  A stable signing identity is a prerequisite for any TCC grant; use
+  `codesign -d -r-` to check that the DR does not contain `cdhash` before
+  asking the person to grant anything.

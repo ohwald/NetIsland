@@ -13,11 +13,20 @@ scratch="$HOME/Library/Developer/$name/build"
 config=release
 [[ " $* " == *" --debug "* ]] && config=debug
 
-# Sign with your Apple Development certificate when you have one (Xcode >
-# Settings > Accounts). Otherwise sign ad hoc, which is fine for your own Mac.
+# Sign with a STABLE identity. An ad-hoc signature's cdhash changes on every
+# rebuild, and TCC keys the Accessibility grant to that cdhash — so each build
+# silently invalidates the grant and the person has to re-authorise. A local
+# self-signed certificate ("NetIsland Local Development", created by
+# tools/make_signing_identity.sh) keeps the same identity across rebuilds.
+# Override with SIGN_IDENTITY, e.g. an Apple Development certificate.
 identity="${SIGN_IDENTITY:-}"
 if [[ -z "$identity" ]]; then
   identity=$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 -o '"Apple Development: [^"]*"' | tr -d '"' || true)
+fi
+if [[ -z "$identity" ]]; then
+  if security find-identity -v -p codesigning 2>/dev/null | grep -q '"NetIsland Local Development"'; then
+    identity="NetIsland Local Development"
+  fi
 fi
 [[ -n "$identity" ]] || identity=-
 
