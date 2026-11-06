@@ -120,6 +120,15 @@ Plan: (1) add the type + table tests, (2) route the controller through it,
 Risk: medium — screen coordinates are global/negative on secondary displays,
 so the value type must keep the exact current arithmetic.
 
+Observation (deliberately NOT fixed — a refactor must not change behavior):
+`layoutDecision`'s `available = screenFrame.width - notchRight - flank`
+subtracts a GLOBAL x (`notchRight`) from a RELATIVE width. On the primary
+display that is `1496-668-84=744`; on this Mac's secondary notched display
+it becomes `1496-(-668)-84=2080`, so the two-sided layout can engage too
+easily — one contributor to the secondary-display overlap in FIXLOG. The
+table tests pin the current arithmetic verbatim. Fixing it is a separate
+behavior change, not part of this check-in.
+
 ## IslandLayout out of the sampler model  [Worth exploring]
 
 Files: `Sources/NetIsland/IslandModel.swift` (433 lines), plus
@@ -164,7 +173,14 @@ and `SelfTest`. Do it before the next big feature, not as a cleanup.
 
 **CardView into its own file** — the only `Strong` card. It was already
 planned in the previous review, the file has since doubled, and it is a
-zero-behavior-risk move with a complete proof (tests + snapshots). The two
-`Worth exploring` cards are left here for the user to pick; the geometry
-card has the better cost/benefit if only one more is done, because that
-area has produced four bugs with no test seam.
+zero-behavior-risk move with a complete proof (tests + snapshots).
+
+Result (2026-11-06): `CardView` was moved to `UI/CardView.swift`, and the
+`NotchGeometry` card below was also completed —
+`Sources/NetIslandKit/NotchGeometry.swift` now holds all five calculations
+with eight table tests pinned to live CGWindowList golden values, and
+`IslandWindowController` only converts `NSScreen` into plain values and
+delegates. Proof was identical before and after: 41 unit tests, 39
+self-test checks, grid-lint, 5 snapshots, and a live window still reading
+x=-1112..-828 on the secondary notched display. `IslandLayout` is the one
+card left for the user to pick.

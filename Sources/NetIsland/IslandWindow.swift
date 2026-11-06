@@ -49,11 +49,30 @@ final class GapPassThroughContainer: NSView {
 final class IslandWindowController: NSObject {
     static let shared = IslandWindowController()
 
+    /// The pure geometry for a screen. The only place NSScreen is converted
+    /// into plain numbers; the arithmetic lives in Kit where table tests
+    /// cover it. Shipped Island dimensions are passed in as values.
+    private static func geometry(on screen: NSScreen) -> NotchGeometry {
+        let metrics = NotchGeometry.Metrics(
+            flank: Island.flankWidth,
+            clearance: Island.cloneClearance,
+            pillWidth: Island.pillWidth,
+            pillHeight: Island.pillHeight,
+            pillTopMargin: Island.pillTopMargin,
+            cardWidth: Island.cardWidth,
+            cardHeight: Island.cardHeight)
+        return NotchGeometry(screenFrame: screen.frame,
+                            leftArea: screen.auxiliaryTopLeftArea,
+                            rightArea: screen.auxiliaryTopRightArea,
+                            topInset: screen.safeAreaInsets.top,
+                            metrics: metrics)
+    }
+
     /// The dodge gap's x range inside the content container: everything
     /// between the notch zone's end and the ↑ cluster — dead to the mouse.
     static func gapRange(width: CGFloat, dodgeRight: CGFloat) -> Range<CGFloat> {
-        let start = max(width - Island.flankWidth - dodgeRight, 0)
-        return start..<(start + dodgeRight)
+        NotchGeometry.gapRange(width: width, dodge: dodgeRight,
+                               flank: Island.flankWidth)
     }
 
     /// Exposed for the self-test and snapshot mode.
@@ -95,42 +114,13 @@ final class IslandWindowController: NSObject {
         NSScreen.screens.first { $0.safeAreaInsets.top == 0 } ?? NSScreen.main
     }
 
-    /// Island frame for a screen: anchored at the notch's LEFT edge (minus
-    /// the left flank), its full height. Normal mode widens by the speed
-    /// flanks, the dodge, and the reserved region slot — the frame spans the
-    /// notch itself so the hover wing can end flush at its right edge.
-    /// Left-only mode keeps the frame entirely LEFT of the cutout (flanks +
-    /// slot + clone clearance): nothing of ours covers the cutout strip or
-    /// the cloned icons. nil when the screen has no notch or the auxiliary
-    /// areas do not describe one.
+    /// Collapsed island frame. The arithmetic (and its rationale) lives in
+    /// `NetIslandKit/NotchGeometry.swift`; this wrapper only converts the
+    /// screen. nil when the screen has no usable notch.
     static func islandFrame(on screen: NSScreen, dodgeRight: CGFloat = 0,
                             slot: CGFloat = 0, leftOnly: Bool = false) -> NSRect? {
-        guard screen.safeAreaInsets.top > 0 else { return nil }
-        guard let left = screen.auxiliaryTopLeftArea,
-              let right = screen.auxiliaryTopRightArea else { return nil }
-        let notchWidth = screen.frame.width - left.width - right.width
-        // The notch itself is never painted over. Anchor at the notch's LEFT
-        // edge so the dodge widens rightward only — a midX-centered anchor
-        // would push the left flank into the app menus by dodge/2.
-        guard notchWidth > 40, notchWidth < screen.frame.width / 2 else { return nil }
-        let width: CGFloat
-        let x: CGFloat
-        if leftOnly {
-            width = slot + 2 * Island.flankWidth + Island.cloneClearance
-            // Both clusters must sit LEFT of the cutout: pixels drawn over
-            // the hardware notch are swallowed by the housing (framebuffer
-            // screenshots still show them). Anchor the panel's right edge
-            // at the cutout's left edge instead of the two-sided anchor.
-            x = left.maxX - width
-        } else {
-            width = slot + 2 * Island.flankWidth + notchWidth + dodgeRight
-            x = left.maxX - Island.flankWidth - slot
-        }
-        let height = screen.safeAreaInsets.top
-        return NSRect(x: x,
-                      y: screen.frame.maxY - height,
-                      width: width,
-                      height: height)
+        Self.geometry(on: screen).islandFrame(slot: slot, dodge: dodgeRight,
+                                              leftOnly: leftOnly)
     }
 
     func show() {
@@ -212,18 +202,12 @@ final class IslandWindowController: NSObject {
 
     /// Pill frame for a screen: centered, floating below the top edge.
     static func pillFrame(on screen: NSScreen) -> NSRect {
-        NSRect(x: screen.frame.midX - Island.pillWidth / 2,
-               y: screen.frame.maxY - Island.pillTopMargin - Island.pillHeight,
-               width: Island.pillWidth,
-               height: Island.pillHeight)
+        Self.geometry(on: screen).pillFrame()
     }
 
     /// Expanded card frame for a screen: same top-center anchor as the island.
     static func expandedFrame(on screen: NSScreen) -> NSRect {
-        NSRect(x: screen.frame.midX - Island.cardWidth / 2,
-               y: screen.frame.maxY - Island.cardHeight,
-               width: Island.cardWidth,
-               height: Island.cardHeight)
+        Self.geometry(on: screen).expandedFrame()
     }
 
     /// Instance wrappers so SelfTest can assert against the same geometry
@@ -370,16 +354,8 @@ final class IslandWindowController: NSObject {
         // left-only is immediate (safe); leaving it requires two
         // consecutive fitting measurements (the AX read occasionally
         // returns partial frames that must not un-protect the icons).
-        let available = screen.frame.width - notchRight - Island.flankWidth
-        var leftOnly = true
-        var dodge: CGFloat = 0
-        if occupied > 0, leadingGap >= Island.flankWidth + 8 {
-            leftOnly = false
-        } else if occupied > 0, occupied + 8 + Island.flankWidth <= available {
-            leftOnly = false
-            dodge = occupied + 8
-        }
-        let decision = (dodge: dodge, leftOnly: leftOnly)
+        let decision = Self.geometry(on: screen).layoutDecision(
+            occupied: occupied, leadingGap: leadingGap, notchRight: notchRight)
         if decision.leftOnly {
             // Safe state: engage immediately.
             applyLayout(decision, panel: panel, on: screen)
