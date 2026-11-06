@@ -129,9 +129,37 @@ import NetIslandKit
         #expect(decision.dodge == 0)
     }
 
+    @Test func longIconRunKeepsLeftOnlyInsteadOfDriftingThePanel() {
+        // Live 2026-11-06, single built-in display, Accessibility granted:
+        // two status icons at 1048..1123 and 1197..1295 gave occupied 338.5
+        // and leadingGap 91.5 (just under the 92 pt hug threshold). The old
+        // rule returned dodge 346.5, producing a 756 pt panel at 631..1387
+        // whose ↑ cluster overlapped the other menu-bar speed widgets. It
+        // engaged only ~10 s after launch (5 s timer x 2 confirmations), so
+        // the speeds visibly "drifted" from their original position.
+        let g = NotchGeometry(
+            screenFrame: CGRect(x: 0, y: 0, width: 1728, height: 1117),
+            leftArea: CGRect(x: 0, y: 1085, width: 771.5, height: 32),
+            rightArea: CGRect(x: 956.5, y: 1085, width: 771.5, height: 32),
+            topInset: 32,
+            metrics: metrics)
+        let long = g.layoutDecision(occupied: 338.5, leadingGap: 91.5,
+                                    notchRight: 956.5)
+        #expect(long.leftOnly == true)
+        #expect(long.dodge == 0)
+        // A compact run still dodges, so the feature is not simply disabled.
+        let compact = g.layoutDecision(occupied: 100, leadingGap: 20,
+                                       notchRight: 956.5)
+        #expect(compact.leftOnly == false)
+        #expect(compact.dodge == 108)
+    }
+
     @Test func dodgeBudgetIsUnchangedOnThePrimaryDisplay() {
         // On a primary display maxX == width, so the fix must be a no-op
-        // there: 1496 - 668 - 84 = 744 pt.
+        // there: 1496 - 668 - 84 = 744 pt. Use a COMPACT run: a long run
+        // now falls back to left-only on every display (S-030), so pinning
+        // a 600 pt dodge here would freeze the very behaviour that drifted
+        // the panel onto other menu-bar widgets. The budget is unchanged.
         let primary = NotchGeometry(
             screenFrame: CGRect(x: 0, y: 0, width: 1496, height: 967),
             leftArea: CGRect(x: 0, y: 939.5, width: 668, height: 27.5),
@@ -139,9 +167,9 @@ import NetIslandKit
             topInset: 27.5,
             metrics: metrics)
         let decision = primary.layoutDecision(
-            occupied: 600, leadingGap: 20, notchRight: 668)
+            occupied: 100, leadingGap: 20, notchRight: 668)
         #expect(decision.leftOnly == false)
-        #expect(decision.dodge == 608)
+        #expect(decision.dodge == 108)
     }
 
     @Test func gapRangeMatchesPassThroughGap() {

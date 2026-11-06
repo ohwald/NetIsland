@@ -339,7 +339,7 @@ listed above are declined for version one:
   ~130-line adapter with two cohesive jobs; a split would be a pass-through
   boundary. No action.
 
-All 29 stories are done; every automatable acceptance line is covered by
+All 30 stories are done; every automatable acceptance line is covered by
 tests, self-test, snapshots and grid checks. The code is fine to ship. The
 only remaining work is the environment-bound manual checklist in
 `docs/STORIES.md`. Nothing here needs another decision.

@@ -101,7 +101,19 @@ public struct NotchGeometry {
         var dodge: CGFloat = 0
         if occupied > 0, leadingGap >= metrics.flank + 8 {
             leftOnly = false
-        } else if occupied > 0, occupied + 8 + metrics.flank <= available {
+        } else if occupied > 0, occupied + 8 + metrics.flank <= available,
+                  // A large dodge means the icon run stretches far right of
+                  // the cutout. Pushing the ↑ cluster past it moves the panel
+                  // hundreds of points, splits the two clusters, and lands
+                  // them on OTHER menu-bar widgets: the 27.2 AX read only
+                  // sees some of those icons, so "the space past the run" is
+                  // not actually empty. Live case (2026-11-06): icons at
+                  // 1048..1123 and 1197..1295 gave occupied 338.5, dodge
+                  // 346.5 and a 756 pt panel whose ↑ cluster overlapped the
+                  // other speed widgets. Cap the shift at two flanks; beyond
+                  // that the stable left-only layout wins (short dodges past
+                  // a compact icon run still work).
+                  occupied + 8 <= 2 * metrics.flank {
             leftOnly = false
             dodge = occupied + 8
         }

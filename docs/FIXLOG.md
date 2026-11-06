@@ -256,3 +256,27 @@
   A stable signing identity is a prerequisite for any TCC grant; use
   `codesign -d -r-` to check that the DR does not contain `cdhash` before
   asking the person to grant anything.
+
+## The collapsed speeds jumped to another part of the menu bar ~10 s after launch
+- Symptom: after Accessibility was granted, `↓ 34.9 KB/s` appeared alone at
+  the far left and the ↑ cluster was buried among the right-hand status icons
+  and other speed widgets. The user reported it as "漂移到其他地方".
+- Cause: `refreshDodge()` runs on a 5 s timer and needs two consecutive
+  fitting measurements before applying a two-sided layout. With the grant
+  active, `AXExtras.iconFrames()` finally returned real frames (微信
+  1048..1123 and Shadowrocket 1197..1295 on a 1728 pt display), giving
+  `occupied = 338.5`, `leadingGap = 91.5` (0.5 pt under the hug threshold)
+  and `dodge = 346.5`. That widened the panel from 284 to 756 pt
+  (631..1387) and moved the ↑ cluster to ~1303 — on top of widgets the AX
+  read did not enumerate. Before the grant `occupied = 0` kept left-only
+  engaged, so the bug only appeared once permissions started working.
+- Fix: cap the dodge at two flanks (168 pt) in
+  `NotchGeometry.layoutDecision`; a longer icon run falls back to the stable
+  left-only layout, compact runs still dodge. A table test pins the live
+  numbers; two live window samples 10 s apart both read x=487..771 w=284
+  while the AX probe still reports occupied 338.5.
+- Rule: an auto-detect path that was dormant because a permission was missing
+  becomes LIVE CODE the moment that permission is granted — treat granting a
+  permission as enabling a feature and re-verify its geometry. Never assume
+  a partial AX enumeration means the space past the last icon is free; bound
+  any displacement derived from it.

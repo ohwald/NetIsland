@@ -159,7 +159,7 @@ Acceptance:
 - [self] Live: dodge offset matches the icon run right of the notch (AX-measured on macOS 27, CGWindowList on older builds, capped 600 pt); the icons stay visible in the gap.
 - Note (2026-11-05): the gap is pass-through at the AppKit level — the content container's hitTest returns nil inside the gap (plus SwiftUI allowsHitTesting(false)), so the icons are genuinely clickable, not just visible. The hover material ends flush at the notch's right edge and never covers the gap.
 Status: done — [unit] MenuDodgeTests (7 cases) + [self] "left-only frame stays left of the cutout"; [manual] live dodge past a measured icon run is unexercised on 27.2 (see Note)
-Note (2026-11-06 audit): [unit] covers the extents math and the left-only fallback is verified by the self-test guard. The [self] "live dodge offset matches the icon run" line is NOT exercised on 27.2 — per-app AX reads return nothing and MenuBarAgent's frames report a stale wrong-space layout, so refreshDodge keeps left-only engaged. Re-test on an OS/build where the icon run is measurable.
+Note (2026-11-06 audit): [unit] covers the extents math and the left-only fallback is verified by the self-test guard. The [self] "live dodge offset matches the icon run" line was NOT exercised on 27.2 while Accessibility was ungranted — per-app AX reads returned nothing, so refreshDodge kept left-only engaged. Once the grant became durable (stable signing identity), those reads DID return frames and live dodge activated — exposing a drift that S-030 fixed by capping the displacement. A compact run now dodges; a long run falls back to left-only. Re-test the gap's clickability on an OS/build with reliable icon measurement.
 
 ### S-013 Auto-hide in fullscreen
 As the user, the island hides itself when an app goes fullscreen and returns when it leaves.
@@ -403,9 +403,36 @@ Acceptance:
 Status: done — `AXExtras.overflowIdentifiers()` reads all MenuBarAgent windows; `iconsReachLeft` position fallback; 1 Hz poll unchanged
 Note: live probe measured `win2 leftmost` -684 collapsed vs -1310 expanded (panel at -1112..-828), and the two displays' `menu-bar-overflow-indicator` identifiers toggle independently. See FIXLOG for the ad-hoc re-sign grant pitfall.
 
+## M10 Dodge drift (2026-11-06)
+
+### S-030 Keep the collapsed island from drifting after launch
+As the user, the two speed clusters stay where they first appeared; they do
+not jump to a different part of the menu bar a few seconds later.
+Screens: 01-island.png
+Depends: S-020, S-027
+Acceptance:
+- [unit] `layoutDecision` with the live measured run (occupied 338.5,
+  leadingGap 91.5, notchRight 956.5) returns left-only / dodge 0, while a
+  compact run (occupied 100) still dodges 108.
+- [self] The live window reads `x=487..771 w=284` at 12 s and again at 22 s
+  after launch — no drift — while `AXExtras.iconFrames()` still reports the
+  same two icons (occupied 338.5), proving the grant and the 5 s dodge poll
+  are active rather than silently skipped.
+Status: done — cap the dodge at two flanks in `NotchGeometry.layoutDecision`;
+  50 unit / 43 self-test / grid-lint; live window stable across two samples
+Note: once Accessibility was granted (made durable by the stable signing
+  identity), the 5 s `refreshDodge()` finally read per-app `AXExtrasMenuBar`
+  frames — 微信 1048..1123 and Shadowrocket 1197..1295 on a 1728 pt display.
+  `occupied` became 338.5 and `leadingGap` 91.5 (just under the 92 pt hug
+  threshold), so the old rule computed `dodge = 346.5` and a 756 pt panel at
+  631..1387, pushing the ↑ cluster onto other menu-bar speed widgets; the
+  two-confirmation delay made it appear ~10 s after launch as a "drift".
+  The 27.2 AX read only sees SOME of those widgets, so "the space past the
+  run" is not actually empty. See FIXLOG.
+
 ## Final manual checklist (v1 code-complete, 2026-11-06)
 
-All 29 stories are done. Every acceptance line that can be automated is
+All 30 stories are done. Every acceptance line that can be automated is
 covered by 49 unit tests, 42 self-test checks, 5 light/dark snapshots,
 `grid-lint` and `check-layout`. Nothing below is blocked by missing code —
 each needs a different network/hardware, a real pointer, time, or an OS
@@ -422,17 +449,17 @@ Resolved on this Mac (removed from the checklist; evidence in the log):
   two-display Mac was intermittent display/window-server state; the same
   arrangement later produced all 5 pages. Retry, no code fix needed.
 
-### Known limitation (accepted, 2026-11-06)
-In the collapsed state on a crowded secondary menu bar, the two transparent
-speed clusters sit immediately beside the frontmost app's trailing menu item
-and other menu-bar speed widgets: the final `island.png` reads
-`帮助 2.3 KB/s  ↑ 10.3 KB/s` with a second widget's `115.8 KB/s` touching
-our `↑` cluster. This is the left-only anchor's inherent trade-off on 27.2,
-not a regression (no code changed in the final pass) — the OS owns that strip
-and per-item extents are not measurable here. Both escapes already exist and
-are verified: expanding the hidden icons hides the speeds (S-027/S-029, live
-1 → 0 → 1), and Settings > Display > `Main display (pill)` gives the readout
-its own opaque surface (S-025). No code change for v1.
+### Known limitation (accepted, 2026-11-06; drift fixed by S-030)
+In the collapsed state on a crowded menu bar, the two transparent speed
+clusters sit immediately beside the frontmost app's trailing menu item and
+other menu-bar speed widgets: `帮助 2.3 KB/s  ↑ 10.3 KB/s` with a second
+widget's `115.8 KB/s` touching our `↑` cluster. This is the left-only
+anchor's inherent trade-off on 27.2 — the OS owns that strip and per-item
+extents are not measurable here. S-030 keeps this frame STABLE: the dodge
+timer no longer widens the panel, so the clusters no longer jump elsewhere
+after launch. Both escapes still apply: expanding the hidden icons hides the
+speeds (S-027/S-029, live 1 → 0 → 1), and Settings > Display >
+`Main display (pill)` gives the readout its own opaque surface (S-025).
 
 ### A. Needs a different network or hardware (not available on this Mac)
 - [ ] **S-001** Large download vs Stats — need a link sustaining >10 MB/s; this Clash TUN tops out at <0.1 MB/s. Start a download; island and Stats must agree within a few percent.
@@ -455,7 +482,7 @@ its own opaque surface (S-025). No code change for v1.
 - [ ] **S-015** ⌥⌘N from another app — fires once per press, never types into the frontmost app (computer use).
 - [ ] **S-016** Dimmed digits — legible in both light and dark menu bars on a quiet network.
 - [ ] **S-017** Second system accent — `APP_ACCENT=<id> tools/snap.sh`, compare contrast and curves.
-- [ ] **S-020** Live dodge — on a build with reliable icon measurement, the ↑ flank clears the status-icon run and the gap stays clickable.
+- [ ] **S-020** Live dodge — with Accessibility granted, a compact icon run still dodges past it (unit-tested); a long run falls back to the stable left-only layout (S-030). On a build with reliable icon measurement, confirm the ↑ flank clears the run and the gap stays clickable.
 - [ ] **S-024** Run a sustained download and compare the island with Stats/iStat — values must agree within a few percent (the 1.0 KB/s vs 132 KB/s gap should be gone).
 - [ ] **S-021** Run the Card flow keyboard-only and with VoiceOver, plus Accessibility Inspector — section headers are headings, headline and Curve have spoken labels, Connection does not rely on color.
 - [ ] **S-028** Physically click `Settings…` and `Quit` in the Card footer — Quit actually ends the app; the tap-to-collapse gesture does not swallow the buttons.
