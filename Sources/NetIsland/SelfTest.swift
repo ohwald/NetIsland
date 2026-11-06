@@ -273,15 +273,10 @@ enum SelfTest {
             }
 
             // S-027: the overflow toggle is read from MenuBarAgent's
-            // AXWindows (per-app AXExtrasMenuBar is empty on 27.2). Verify
-            // the identifier parser and the Settings -> model chain, and
-            // report whether the app itself can read the AX tree.
-            check("collapsed overflow identifier reads as collapsed",
-                  !AXExtras.isExpanded(identifier: "menu-bar-overflow-indicator"))
-            check("expanded overflow identifier reads as expanded",
-                  AXExtras.isExpanded(identifier: "menu-bar-overflow-indicator-expanded"))
-            check("unrelated identifiers are not expanded",
-                  !AXExtras.isExpanded(identifier: "other-button"))
+            // AXWindows (per-app AXExtrasMenuBar is empty on 27.2). The pure
+            // identifier/verdict matrix is table-tested in Kit
+            // (MenuBarOverflowTests); here we check only the in-process
+            // Settings -> model chain and report the live AX read.
             let savedAvoid = UserDefaults.standard.object(forKey: "avoidOverflowIcons")
             UserDefaults.standard.set(true, forKey: "avoidOverflowIcons")
             check("overflow switch is stored in the Settings domain",
@@ -296,35 +291,7 @@ enum SelfTest {
                 UserDefaults.standard.removeObject(forKey: "avoidOverflowIcons")
             }
             print("AX trusted (this process) = \(AXExtras.trusted)")
-            let liveIDs = AXExtras.overflowIdentifiers()
-            print("AX overflow identifiers (all displays) = \(liveIDs)")
-            check("any-display overflow detection ignores collapsed toggles",
-                  !AXExtras.anyExpanded(in: ["menu-bar-overflow-indicator",
-                                             "menu-bar-overflow-indicator"]))
-            check("any-display overflow detection catches an expanded toggle",
-                  AXExtras.anyExpanded(in: ["menu-bar-overflow-indicator",
-                                            "menu-bar-overflow-indicator-expanded"]))
-            check("any-display overflow detection ignores unrelated identifiers",
-                  !AXExtras.anyExpanded(in: ["third-party-toggle", "other-button"]))
-            // S-029: the geometric fallback must never hide the pill's speeds
-            // (the whole icon run sits to its left). Collapsed/expanded toggles
-            // still win on the notch island; an unreadable AX tree is not a
-            // reason to hide anything.
-            check("pill never hides speeds on a geometric hint",
-                  !AXExtras.shouldHideSpeeds(toggleExpanded: false,
-                                             iconsIntrude: true, isPill: true))
-            check("pill still hides when a toggle is expanded",
-                  AXExtras.shouldHideSpeeds(toggleExpanded: true,
-                                            iconsIntrude: nil, isPill: true))
-            check("notch island hides when icons reach it",
-                  AXExtras.shouldHideSpeeds(toggleExpanded: false,
-                                            iconsIntrude: true, isPill: false))
-            check("notch island shows speeds when collapsed and clear",
-                  !AXExtras.shouldHideSpeeds(toggleExpanded: false,
-                                             iconsIntrude: false, isPill: false))
-            check("unreadable icon geometry alone never hides speeds",
-                  !AXExtras.shouldHideSpeeds(toggleExpanded: false,
-                                             iconsIntrude: nil, isPill: false))
+            print("AX overflow identifiers (all displays) = \(AXExtras.overflowIdentifiers())")
             // S-028: the Card is the only surface, so Settings must be
             // reachable without a main window's menu bar.
             check("Settings opener is wired for the Card footer",

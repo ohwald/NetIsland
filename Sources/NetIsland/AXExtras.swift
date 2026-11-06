@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import NetIslandKit
 
 /// Reads the on-screen frames of every status icon from the Accessibility
 /// tree, plus macOS's "show hidden menu bar items" toggle state.
@@ -70,31 +71,19 @@ enum AXExtras {
             guard let children = value(window, "AXChildren") as? [AXUIElement] else { continue }
             for child in children where role(of: child) == "AXButton" {
                 guard let id = value(child, "AXIdentifier") as? String,
-                      id.hasPrefix("menu-bar-overflow-indicator") else { continue }
+                      MenuBarOverflow.isOverflowToggle(id) else { continue }
                 ids.append(id)
             }
         }
         return ids
     }
 
-    /// True when at least one display's overflow toggle is expanded.
-    static func anyExpanded(in identifiers: [String]) -> Bool {
-        identifiers.contains { isExpanded(identifier: $0) }
-    }
-
-    /// Pure decision: hide the collapsed speeds when any toggle is expanded,
-    /// or when icons have physically reached the island. The geometric check
-    /// never applies to the pill — it sits mid-screen with the whole icon run
-    /// to its left, so it would hide the speeds permanently.
-    static func shouldHideSpeeds(toggleExpanded: Bool, iconsIntrude: Bool?,
-                                 isPill: Bool) -> Bool {
-        toggleExpanded || (!isPill && iconsIntrude == true)
-    }
-
     /// Whether any status icon on `screen` has spread left of `threshold`
     /// (the island's left edge). This does not depend on a particular
     /// toggle's identifier, so third-party menu-bar managers that replace
-    /// the system toggle are covered too. nil when the AX tree is unreadable.
+    /// the system toggle are covered too. Only the AX read lives here; the
+    /// verdict is `MenuBarOverflow.iconsReachLeft` in Kit.
+    /// nil when the AX tree is unreadable.
     static func iconsReachLeft(of threshold: CGFloat, on screen: NSScreen) -> Bool? {
         guard let windows = menuBarWindows() else { return nil }
         var leftmost: CGFloat?
@@ -105,8 +94,7 @@ enum AXExtras {
                 leftmost = min(leftmost ?? .greatestFiniteMagnitude, f.minX)
             }
         }
-        guard let leftmost else { return nil }
-        return leftmost < threshold
+        return MenuBarOverflow.iconsReachLeft(of: threshold, leftmostIconX: leftmost)
     }
 
     private static func menuBarWindows() -> [AXUIElement]? {
@@ -118,13 +106,6 @@ enum AXExtras {
         }) else { return nil }
         let app = AXUIElementCreateApplication(agent.processIdentifier)
         return value(app, "AXWindows") as? [AXUIElement]
-    }
-
-    /// Collapsed: `menu-bar-overflow-indicator`; expanded:
-    /// `menu-bar-overflow-indicator-expanded`. Verified with AXPress on
-    /// macOS 27.2 — primary and secondary displays toggle independently.
-    static func isExpanded(identifier: String) -> Bool {
-        identifier.hasSuffix("-expanded")
     }
 
     private static func belongsToScreen(_ window: AXUIElement, _ screen: NSScreen) -> Bool {

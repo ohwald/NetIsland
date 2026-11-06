@@ -319,6 +319,16 @@ It is a pure move with zero behavior change, and it closes the exact test
 seam whose absence let the S-029 pill bug reach a commit. The other two
 cards are left for the user.
 
+Result (2026-11-06): DONE in two commits. Step 1 added
+`NetIslandKit/MenuBarOverflow.swift` and six table tests with no caller
+changes; step 2 routed `AXExtras` and `IslandWindowController` through it,
+deleted the three pure functions from `AXExtras` and replaced 11 shallow
+SelfTest assertions with the table tests. `AXExtras` is now an adapter
+that only reads the AX tree and requests the grant. Proof: 49 unit tests
+(8 suites), 42 self-test checks, grid-lint, 5 light/dark snapshots and
+`check-layout` 5/5; the live window and snapshots are unchanged.
+`IslandLayout` and the speculative `AXExtras` split remain open.
+
 **Result: no new Strong card.** The code is fine for version one; the only
 open card is `IslandLayout` (Worth exploring, widest diff, needs a user
 decision). Per the skill's unattended rule, nothing was refactored here.

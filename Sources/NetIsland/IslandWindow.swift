@@ -305,12 +305,12 @@ final class IslandWindowController: NSObject {
         // secondary menu bar, so expanding the primary `»` can cover the
         // island on the secondary display. A third-party manager that
         // replaces the toggle is caught by the icon-position check instead.
-        let toggleExpanded = AXExtras.anyExpanded(in: ids)
+        let toggleExpanded = MenuBarOverflow.anyExpanded(in: ids)
         var iconsIntrude: Bool?
         if let screen = panel?.screen ?? Self.notchScreen, let panel {
             iconsIntrude = AXExtras.iconsReachLeft(of: panel.frame.minX, on: screen)
         }
-        model.setMenuBarOverflowExpanded(AXExtras.shouldHideSpeeds(
+        model.setMenuBarOverflowExpanded(MenuBarOverflow.shouldHideSpeeds(
             toggleExpanded: toggleExpanded, iconsIntrude: iconsIntrude,
             isPill: model.pill))
     }
