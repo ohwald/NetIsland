@@ -296,18 +296,24 @@ UX:
 - Hover: both values use the existing copy button with `.help("Copy <value>")`; the full IPv6 lives in that button's tooltip.
 - Access: rows are combined elements with spoken labels ("MAC Address 92:94:ef:7a:1b:0d", "IPv6 2409:8a1e:…"); no color-only meaning; ≥10 pt; verify keyboard-only, VoiceOver and Accessibility Inspector after implementation.
 
-### S-023 Decide whether v2 data belongs in the card
-As the user, I want latency/Jitter, SSID+RSSI, a connection-history heatmap, and a per-process ranking like the reference.
+### S-023 Decide the version-one scope for the reference's extra data
+As the user, I decide which of the reference panel's extra readings belong in version one, so the BRIEF's boundary stays explicit instead of drifting.
 Screens: 02-expanded.png
 Depends: S-021
 Acceptance:
-- [decision] User confirms which of these leave BRIEF's "Not in version one" list.
-- [probe] Latency/Jitter: ICMP may be swallowed by the TUN; HTTP RTT is permission-free — record which source is stable here.
-- [probe] SSID/RSSI: CoreWLAN + Location Services prompt — record whether the prompt is acceptable.
-- [probe] Connection-history heatmap needs persisted samples — decide retention and where they live.
-- [probe] Per-process ranking needs lsof/nettop or elevated rights — record what is reachable without root.
-Status: todo — blocked on a scope decision, not on code
-Note: all four are already under "Later (v2 candidates)" and explicitly excluded by docs/BRIEF.md § Not in version one. Do not implement until v1 is widened.
+- [manual] The decision is recorded here: which (if any) of latency/Jitter, SSID/RSSI, connection history and per-process ranking move into v1.
+- [manual] docs/BRIEF.md § Not in version one is updated to match, so the brief and the backlog do not disagree.
+Status: todo — blocked on the user's scope decision
+Note (probe 2026-11-06, this Mac): all four readings are technically reachable; the blockers are scope, permission and architecture, **not the OS version**. macOS 27.3 only changes the system Live Activity surface — it supplies none of these readings. The "wait for 27.3" reasoning belongs to the multi-display overlap (S-025), not here.
+
+| Reading | Source | Permission | Cost | Fit with v1 | 27.3? |
+| --- | --- | --- | --- | --- | --- |
+| Latency / Jitter | ICMP `ping 223.5.5.5` → 164 ms; HTTP RTT to apple.com → 57 ms | none | low: a second background timer, extra network traffic; Jitter needs several samples | not one of BRIEF's three main jobs; on this proxy network ~164 ms will not read like the reference's 10 ms | no |
+| SSID / RSSI | CoreWLAN `CWWiFiClient` | **Location Services prompt** + `NSLocationWhenInUseUsageDescription` (Info.plist currently has no permission keys) | medium: entitlement, prompt UX, refused state | breaks v1's "no startup permission prompts" (docs/research/platform.md) | no |
+| Connection-history heatmap | persisted samples | none | **high**: today only 60 in-memory samples; needs a store, retention, daily/monthly aggregation and reset | BRIEF explicitly excludes daily/monthly history | no |
+| Per-process ranking | `nettop -l 1 -J bytes_in,bytes_out` works **without root** (verified) | none | medium-high: poll/parse nettop, map pids to names, sort, keep the 1 Hz sampler cheap | BRIEF explicitly excludes it; also pulls in other processes' data | no |
+
+Recommendation: keep all four in v2 and mark this story `dropped` for version one. v1's three main jobs are all done; these widen the permission surface and add persistence without serving "现在网速多少、走的哪个网络". If exactly one must come forward, latency/Jitter is the cheapest (no permission, ICMP verified) — but its number will read ~164 ms on this network, not the reference's 10 ms.
 
 ### S-024 Correct the active-interface selection
 As the user, the island shows the interface actually carrying my traffic, not a background VPN heartbeat.
@@ -374,11 +380,11 @@ different environment, a real pointer, time, an OS update, or a user decision.
 - [ ] **S-023** Decide whether latency/Jitter, SSID/RSSI, connection-history heatmap and per-process ranking leave BRIEF's "Not in version one" list; then run the four probes in S-023.
 
 ## Later (v2 candidates)
-- Per-process network usage ranking. (S-023)
-- Wi-Fi SSID/RSSI details (CoreLocation prompt). (S-023)
-- History graphs + daily/monthly totals reset. (S-023)
+- Per-process network usage ranking — `nettop` works without root; cost is polling/parsing and pid→name mapping. (S-023)
+- Wi-Fi SSID/RSSI details — needs a Location Services prompt and a new Info.plist key; breaks v1's no-prompt rule. (S-023)
+- History graphs + daily/monthly totals reset — needs persisted samples; today only 60 live in memory. (S-023)
+- Latency & connectivity checker — ICMP 164 ms / HTTP RTT 57 ms both reachable with no permission. (S-023)
 - Threshold / IP-change notifications.
-- Latency & connectivity checker (ICMP/HTTP). (S-023)
 - Unit settings (bytes vs bits).
 - Shortcuts / CLI support.
 
