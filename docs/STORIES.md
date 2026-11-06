@@ -303,7 +303,7 @@ Depends: S-021
 Acceptance:
 - [manual] The decision is recorded here: which (if any) of latency/Jitter, SSID/RSSI, connection history and per-process ranking move into v1.
 - [manual] docs/BRIEF.md § Not in version one is updated to match, so the brief and the backlog do not disagree.
-Status: todo — blocked on the user's scope decision
+Status: done — 2026-11-06 decision: all four stay in v2; docs/BRIEF.md reviewed and its boundary left unchanged
 Note (probe 2026-11-06, this Mac): all four readings are technically reachable; the blockers are scope, permission and architecture, **not the OS version**. macOS 27.3 only changes the system Live Activity surface — it supplies none of these readings. The "wait for 27.3" reasoning belongs to the multi-display overlap (S-025), not here.
 
 | Reading | Source | Permission | Cost | Fit with v1 | 27.3? |
@@ -313,7 +313,7 @@ Note (probe 2026-11-06, this Mac): all four readings are technically reachable; 
 | Connection-history heatmap | persisted samples | none | **high**: today only 60 in-memory samples; needs a store, retention, daily/monthly aggregation and reset | BRIEF explicitly excludes daily/monthly history | no |
 | Per-process ranking | `nettop -l 1 -J bytes_in,bytes_out` works **without root** (verified) | none | medium-high: poll/parse nettop, map pids to names, sort, keep the 1 Hz sampler cheap | BRIEF explicitly excludes it; also pulls in other processes' data | no |
 
-Recommendation: keep all four in v2 and mark this story `dropped` for version one. v1's three main jobs are all done; these widen the permission surface and add persistence without serving "现在网速多少、走的哪个网络". If exactly one must come forward, latency/Jitter is the cheapest (no permission, ICMP verified) — but its number will read ~164 ms on this network, not the reference's 10 ms.
+Decision (2026-11-06): **all four stay in v2**; none moves into version one. v1's three main jobs are all done, and these widen the permission surface and add persistence without serving "现在网速多少、走的哪个网络". docs/BRIEF.md § Not in version one was reviewed and left unchanged — the brief and the backlog already agree. If the scope is ever widened, latency/Jitter is the cheapest first step (no permission, ICMP verified), but its number will read ~164 ms on this network, not the reference's 10 ms.
 
 ### S-024 Correct the active-interface selection
 As the user, the island shows the interface actually carrying my traffic, not a background VPN heartbeat.

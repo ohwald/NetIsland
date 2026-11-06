@@ -37,6 +37,14 @@ NotchNook / Atoll（刘海几何 185×32 / 220×38pt、展开 spring 动画 widt
 - 单位设置项（v1 固定自动 MB/s）
 - Shortcuts/CLI 支持、付费授权
 
+Reviewed 2026-11-06 (S-023): all four reference-panel extras — latency/Jitter,
+SSID/RSSI, a connection-history heatmap, and per-process ranking — are
+confirmed to stay in v2. All are reachable on macOS 27.2 (ICMP/HTTP RTT and
+`nettop` need no permission; SSID/RSSI needs Location Services), but keeping
+the v1 boundary avoids a permission prompt, a persistent store and a wider
+data surface. macOS 27.3 supplies none of them, so this is a scope decision,
+not an OS-version dependency.
+
 ## Tests to run first（研究中的 [U] 项，scaffold 后探针验证）
 1. 沙盒 App 读 `NET_RT_IFLIST2`：字节增量正确、观察 1 KiB 粒度与 4 GiB 截断是否出现在本机系统版本。
 2. 窗口层级 `.statusBar` vs `.mainMenuWindow`：全屏空间与多显示器上是否正确显示。
