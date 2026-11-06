@@ -241,15 +241,19 @@ As the user, the card leads with big headline ↓/↑ speeds and groups its cont
 Screens: 02-expanded.png
 Depends: S-006
 Acceptance:
-- [snap] Headline ↓/↑ values at ≥28 pt with download/upload labels, in the card's black-surface language.
-- [snap] Graph shows its peak scale (e.g. `1.0 MB/s` / `5.2 MB/s`) instead of an unlabelled chart.
-- [snap] Totals split into two rows (总上传 / 总下载) replacing the single "Since boot" line.
-- [snap] Section headers separate history / interface / address blocks; no new data source, no new permission.
-- [snap] Connection status (UP/DOWN) from NWPathMonitor shown beside the interface block.
+- [snap] Headline ↓/↑ values at ≥28 pt with `Download` / `Upload` labels, in the Card's black-surface language.
+- [snap] Curve shows a `Peak` label (e.g. `1.0 MB/s`) instead of an unlabelled chart.
+- [snap] Totals split into two rows (`Total Download` / `Total Upload`) replacing the single "Since boot" line.
+- [snap] Section headers (`Speed`, `Interfaces`, `Addresses`) separate the blocks; no new data source, no new permission.
+- [snap] Connection (`Connected` / `Disconnected`) from NWPathMonitor shown in the Interfaces section, as words not color.
+- [a11y] Section headers carry `.isHeader`; headline and Curve have spoken labels; VoiceOver reads the same words as the screen.
 UX:
-- Flow: open card -> headline speeds -> history graph -> interface rows -> address rows
-- Surface: the existing black card; nothing modal, no new permission prompt
-- Words: docs/GLOSSARY.md fixes UI copy as English (macOS convention) while the reference is Chinese — resolve labels in ux-design before coding
+- Flow: Click Island / ⌥⌘N / VoiceOver AXPress → Card expands → headline Download/Upload → Speed (Curve + Peak) → Interfaces (rows, Connection, Totals) → Addresses (Public, Region) → click anywhere or ⌥⌘N collapses. Every step's way back is the collapse; Escape is not wired (S-006).
+- Surface: inline inside the existing Card. No new window, sheet, popover or inspector — the Card is already the app's only detail surface (table row "changes one value on something already on screen → Inline"; lighter is better).
+- States: first open without a region → Region row omitted; Public IP shows `…` while loading and `—` on failure; Peak with no samples reads `0.0 KB/s`; Connection reads `Connected` / `Disconnected`; copy feedback stays `Copied`; interface rows already cap at 8. All are existing behaviours, no new error strings.
+- Words: English throughout. docs/GLOSSARY.md fixes UI copy as English (macOS convention); the reference's Chinese labels belong to another app. Title-case section headers `Speed`, `Interfaces`, `Addresses`; labels `Download`, `Upload`, `Peak: 1.0 MB/s`, `Total Download`, `Total Upload`, `Connected`, `Disconnected`; unchanged `Public`, `IPv4`, `Region`, `60 s`, `Copied`. Never "History" (Totals' forbidden alias) or "Offline" (Idle's forbidden alias).
+- Hover: no new icon-only controls. The existing copy buttons keep `.help("Copy <value>")`; Peak, Connection and section headers are labels, not controls, so they get no tooltip.
+- Access: section headers get `.accessibilityAddTraits(.isHeader)`; headline numbers get spoken labels ("Download 210 kilobytes per second"), not glyphs; the Curve gets a one-line summary as its label; Connection uses words, never color alone; all text ≥10 pt (headline ≥28 pt); Reduce Motion already gates the numeric roll. Verify keyboard-only, VoiceOver and Accessibility Inspector after implementation.
 Status: todo
 Note: zero new data sources — model.download/upload, history, totalsIn/totalsOut, networkSatisfied all exist. Cheapest path to "more meaningful data"; do this one first.
 
@@ -319,6 +323,7 @@ different environment, a real pointer, time, an OS update, or a user decision.
 - [ ] **S-017** Second system accent — `APP_ACCENT=<id> tools/snap.sh`, compare contrast and curves.
 - [ ] **S-020** Live dodge — on a build with reliable icon measurement, the ↑ flank clears the status-icon run and the gap stays clickable.
 - [ ] **S-024** Run a sustained download and compare the island with Stats/iStat — values must agree within a few percent (the 1.0 KB/s vs 132 KB/s gap should be gone).
+- [ ] **S-021** After implementation, run the Card flow keyboard-only and with VoiceOver, plus Accessibility Inspector — section headers are headings, headline and Curve have spoken labels, Connection does not rely on color.
 
 ### C. Needs time
 - [ ] **S-018** 30 min collapsed idle on battery — Activity Monitor Energy impact ≤ Low, no animation wakeups.

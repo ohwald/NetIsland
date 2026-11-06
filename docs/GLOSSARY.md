@@ -13,6 +13,13 @@
 | Totals | Total bytes received/sent since boot | session, history, usage |
 | Curve | One line of the ~60 s rolling graph in the Card | chart, widget |
 | Idle | Traffic below the dim threshold; digits render dimmed | offline, sleeping |
+| Peak | Highest Speed in the ~60 s rolling window, labelled above the Curve | maximum, scale, axis, limit |
+| Connection | NWPathMonitor's verdict, shown as "Connected" / "Disconnected" in the Card | status, UP, offline |
+| Address | An IP address shown in the Card: private or public, IPv4 or IPv6 | host, endpoint, location |
 
 UI copy language: English (macOS convention); Region values rendered as returned by geo-IP (e.g. "Shanghai CN").
 The Island is the app's only surface. Quit lives in the Dock context menu (app runs as accessory + Dock icon).
+
+## Voice
+
+calm, direct, brief. Talk to people as "you"; say "click", never "tap".
