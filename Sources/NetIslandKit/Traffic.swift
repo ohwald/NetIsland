@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import IOKit
 
 /// Cumulative byte counters for one interface, from the kernel's route table.
 public struct InterfaceCounters: Sendable, Equatable {
@@ -185,6 +186,58 @@ public enum Traffic {
             // IPv4 before IPv6, each sorted for stable display.
             values.sorted { ($0.contains(":") ? 1 : 0, $0) < ($1.contains(":") ? 1 : 0, $1) }
         }
+    }
+
+    /// Six octets as lowercase colon-separated hex; nil for any other length.
+    static func formatMAC(_ bytes: [UInt8]) -> String? {
+        guard bytes.count == 6 else { return nil }
+        return bytes.map { String(format: "%02x", $0) }.joined(separator: ":")
+    }
+
+    /// Hardware (link-layer) address of every interface, from IOKit's
+    /// `IOEthernetInterface` registry. This is the stable device address
+    /// that `networksetup -getmacaddress` reports — not `getifaddrs`' AF_LINK
+    /// placeholder (`02:00:00:00:00:00`) and not the current private Wi-Fi
+    /// address from `ifconfig`. No permission prompt, no shell.
+    public static func hardwareMACs() -> [String: String] {
+        var result: [String: String] = [:]
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault,
+                                           IOServiceMatching("IOEthernetInterface"),
+                                           &iterator) == KERN_SUCCESS else { return result }
+        defer { IOObjectRelease(iterator) }
+        while true {
+            let service = IOIteratorNext(iterator)
+            guard service != 0 else { break }
+            defer { IOObjectRelease(service) }
+            guard let bsdRef = IORegistryEntryCreateCFProperty(service, "BSD Name" as CFString,
+                                                               kCFAllocatorDefault, 0),
+                  let bsd = bsdRef.takeRetainedValue() as? String else { continue }
+            var parent: io_object_t = 0
+            guard IORegistryEntryGetParentEntry(service, kIOServicePlane, &parent) == KERN_SUCCESS else { continue }
+            defer { IOObjectRelease(parent) }
+            guard let macRef = IORegistryEntryCreateCFProperty(parent, "IOMACAddress" as CFString,
+                                                               kCFAllocatorDefault, 0),
+                  let data = macRef.takeRetainedValue() as? Data,
+                  let formatted = formatMAC([UInt8](data)) else { continue }
+            result[bsd] = formatted
+        }
+        return result
+    }
+
+    /// First global-unicast IPv6 address across the interfaces, if any.
+    /// Link-local (`fe80`), unique-local (`fc`/`fd`) and loopback (`::1`)
+    /// are not public and must not be shown.
+    public static func publicIPv6(in addresses: [String: [String]]) -> String? {
+        for name in addresses.keys.sorted() {
+            for ip in addresses[name] ?? [] where ip.contains(":") {
+                let lower = ip.lowercased()
+                if lower.hasPrefix("fe80") || lower.hasPrefix("fc") || lower.hasPrefix("fd")
+                    || lower == "::1" { continue }
+                return ip
+            }
+        }
+        return nil
     }
 
     /// inet_ntop over typed sockaddr casts; nil for anything malformed.

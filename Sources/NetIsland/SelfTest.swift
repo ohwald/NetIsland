@@ -248,6 +248,17 @@ enum SelfTest {
             try? await Task.sleep(for: .seconds(0.3))
             check("hotkey action collapses the card", model.expanded == wasExpanded)
 
+            // S-022: IOKit reports the stable hardware address as six
+            // lowercase hex pairs (getifaddrs' AF_LINK placeholder is not it).
+            let macs = Traffic.hardwareMACs()
+            if let en0 = macs["en0"] {
+                check("hardware MAC is lowercase colon hex",
+                      en0.split(separator: ":").count == 6 && en0 == en0.lowercased(),
+                      en0)
+            } else {
+                print("SKIP hardware MAC (no en0 in the IOKit registry)")
+            }
+
             // S-025: the Display picker writes into the same store the
             // layout reads. External `defaults write` does not reach an
             // ad-hoc signed app, so verify the in-process path instead.

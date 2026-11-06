@@ -262,11 +262,24 @@ final class IslandModel {
     var peakSpeed: Double {
         history.reduce(0.0) { max($0, max($1.down, $1.up)) }
     }
+    /// Hardware MAC of the active Interface (IOKit); nil for a tunnel that
+    /// has no link-layer address.
+    var macAddress: String? { hardwareMACs[interfaceName] }
+
+    /// First global-unicast IPv6 address, if this network has one.
+    var publicIPv6: String? { Traffic.publicIPv6(in: addresses) ?? snapshotIPv6 }
+
+    /// Snapshot-only fixture: this Mac has no global-unicast IPv6, so pin
+    /// one to make the long-address truncation reviewable.
+    @ObservationIgnored private(set) var snapshotIPv6: String?
+    @ObservationIgnored private var hardwareMACs: [String: String] = [:]
+
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var activity: NSObjectProtocol?
 
     func start() {
         guard timer == nil else { return }
+        hardwareMACs = Traffic.hardwareMACs() // stable for the session
         // App Nap suspends timers of occluded apps; the island must keep
         // sampling while hidden behind the notch or during fullscreen.
         activity = ProcessInfo.processInfo.beginActivity(
@@ -386,6 +399,12 @@ final class IslandModel {
     func recordSample(_ sample: SpeedSample) {
         history.append(sample)
         if history.count > 60 { history.removeFirst(history.count - 60) }
+    }
+
+    /// Snapshot-only fixture so the IPv6 row (and its middle truncation) is
+    /// reviewable on a machine with no global-unicast IPv6.
+    func seedIPv6ForSnapshot() {
+        snapshotIPv6 = "2409:8a1e:9734:5c70:e853:b48c:b498:cc56"
     }
 
     /// Snapshot/preview fixture: pins a region so the island and card show

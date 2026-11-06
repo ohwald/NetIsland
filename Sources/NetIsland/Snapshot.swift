@@ -64,6 +64,7 @@ enum Snapshot {
                     // graph so the curves are reviewable.
                     let model = IslandWindowController.shared.model
                     model.seedHistoryForSnapshot()
+                    model.seedIPv6ForSnapshot()
                     if only?.contains("island") ?? true || only?.contains("card") ?? true {
                         // The island and card shots include the region; seed it
                         // so the review shows the real layout.

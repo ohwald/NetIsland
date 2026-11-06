@@ -309,7 +309,23 @@ struct CardView: View {
             sectionHeader("Addresses")
             publicRow
             regionRow
+            // S-022: both rows are omitted when there is no value — never a
+            // dash. The copy button truncates a long IPv6 in the middle but
+            // still copies the full literal.
+            if let mac = model.macAddress { addressRow("MAC Address", mac) }
+            if let ipv6 = model.publicIPv6 { addressRow("IPv6", ipv6) }
         }
+    }
+
+    private func addressRow(_ label: String, _ value: String) -> some View {
+        HStack(spacing: Space.sm) {
+            Text(label).font(.caption).foregroundStyle(Surface.islandSecondary)
+            Spacer()
+            copyButton(value)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label) \(value)")
+        .accessibilityAction(named: "Copy") { model.copy(value) }
     }
 
     private var connectionRow: some View {

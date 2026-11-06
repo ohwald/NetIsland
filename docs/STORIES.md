@@ -255,7 +255,7 @@ UX:
 - Hover: no new icon-only controls. The existing copy buttons keep `.help("Copy <value>")`; Peak, Connection and section headers are labels, not controls, so they get no tooltip.
 - Access: section headers get `.accessibilityAddTraits(.isHeader)`; headline numbers get spoken labels ("Download 210 kilobytes per second"), not glyphs; the Curve gets a one-line summary as its label; Connection uses words, never color alone; all text ≥10 pt (headline ≥28 pt); Reduce Motion already gates the numeric roll. Verify keyboard-only, VoiceOver and Accessibility Inspector after implementation.
 Status: done — [snap] card-light/dark.png show the headline, three sections, Peak, split Totals and Connection; [unit] 30/30 + [self] 37/37; grid-lint PASS; [manual] keyboard-only / VoiceOver / Accessibility Inspector audit remains
-Note: zero new data sources — model.download/upload, history, totalsIn/totalsOut, networkSatisfied all exist (`peakSpeed` is derived from history; `networkSatisfied` became observable so the Card can show it). `Island.cardHeight` grew 340 → 448 to fit the new blocks; `expandedFrame` and the snapshot region both read that token. Cheapest path to "more meaningful data"; did this one first.
+Note: zero new data sources — model.download/upload, history, totalsIn/totalsOut, networkSatisfied all exist (`peakSpeed` is derived from history; `networkSatisfied` became observable so the Card can show it). `Island.cardHeight` grew 340 → 468 to fit the new blocks (S-021 + S-022); `expandedFrame` and the snapshot region both read that token. Cheapest path to "more meaningful data"; did this one first.
 
 ### S-022 Add locally readable interface/address data
 As the user, the card shows the active Interface's MAC Address and any public IPv6 Address alongside the existing IP rows.
@@ -267,7 +267,7 @@ Acceptance:
 - [self] A public IPv6 Address, when present, is a valid literal and round-trips through click-to-copy.
 - [snap] Long IPv6 truncates in the middle; copying still yields the full value.
 - [snap] With no public IPv6 the row is omitted entirely — no dash, no placeholder.
-Status: todo — design complete, MAC source verified; ready to implement
+Status: done — [snap] card-light/dark.png show MAC Address + IPv6 with middle truncation; [unit] 33/33 + [self] 39/39; grid-lint PASS; [manual] verify the IPv6 row on a network with a real global-unicast v6
 Note (live probe 2026-11-06): two surprises on this Mac.
   1. There is NO global-unicast IPv6 right now: `Traffic.addresses()` gives
      en0 `192.168.149.153` + `fe80::…` only; the only non-link-local v6 is
