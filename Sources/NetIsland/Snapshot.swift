@@ -35,6 +35,12 @@ enum Snapshot {
             if only?.contains("island") ?? true || only?.contains("card") ?? true {
                 IslandWindowController.shared.model.seedRegionForSnapshot()
             }
+            // Agent fixture (S-027): render the collapsed surface as it
+            // looks while macOS's hidden status icons are expanded. The
+            // speeds must be gone, leaving the menu bar fully legible.
+            if ProcessInfo.processInfo.environment["APP_SNAPSHOT_OVERFLOW"] == "1" {
+                IslandWindowController.shared.model.setMenuBarOverflowExpanded(true)
+            }
             // The island strip shows the REAL system menu bar — NSApp
             // appearance cannot restyle it, so capture once as-is.
             if only?.contains("island") ?? true {

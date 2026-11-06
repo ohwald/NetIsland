@@ -33,6 +33,8 @@ struct SettingsView: View {
 /// secondary menu bar, unreliable AX measurement on 27.2).
 struct DisplaySettings: View {
     @AppStorage("islandPlacement") private var placement = "notched"
+    @AppStorage("avoidOverflowIcons") private var avoidOverflow = false
+    @State private var granted = AXExtras.trusted
 
     var body: some View {
         Picker("Show island on", selection: $placement) {
@@ -41,6 +43,36 @@ struct DisplaySettings: View {
         }
         .onChange(of: placement) { _, _ in
             IslandWindowController.shared.applyPlacementChange()
+        }
+        Toggle("Hide speeds when menu bar icons expand", isOn: $avoidOverflow)
+            .onChange(of: avoidOverflow) { _, newValue in
+                // Only a person turning this on triggers the one-time
+                // Accessibility prompt — never at launch.
+                if newValue { AXExtras.requestAccessibility() }
+                IslandWindowController.shared.refreshOverflowMonitoring()
+            }
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(2))
+                    granted = AXExtras.trusted
+                }
+            }
+        if avoidOverflow {
+            LabeledContent {
+                if granted {
+                    Label("Granted", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .labelStyle(.titleAndIcon)
+                } else {
+                    Button("Open System Settings…") {
+                        NSWorkspace.shared.open(
+                            URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
+                        )
+                    }
+                }
+            } label: {
+                Text("Accessibility")
+            }
         }
     }
 }

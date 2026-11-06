@@ -353,6 +353,24 @@ Acceptance:
 Status: done — [unit] 2 new NotchGeometryTests cases (red/green: 2 assertions failed before), 43/43 unit, 39/39 self-test, 5 snapshots, live window unchanged
 Note: found as an Observation while extracting NotchGeometry (docs/architecture-review-2026-11-06.md). `available = screenFrame.width - notchRight - flank` mixed a GLOBAL x with a RELATIVE width: 1496-(-668)-84 = 2080 pt instead of 584 pt on this Mac's secondary display. Fixed to `screenFrame.maxX - notchRight - flank`. See FIXLOG.
 
+## M8 Menu bar overflow (2026-11-06)
+
+### S-027 Step aside when macOS expands its hidden status icons
+As the user, when I expand the menu bar's hidden status icons, the collapsed speeds hide like the app menu does, leaving the expanded icons legible and clickable.
+Screens: 01-island.png, settings-light.png
+Depends: S-025
+Acceptance:
+- [probe] `AXPress` on the overflow toggle flips `AXIdentifier` from `menu-bar-overflow-indicator` to `menu-bar-overflow-indicator-expanded`; the secondary display's icon run grows from leftmost -684 to -1310, covering the island at -1112..-828. Primary and secondary displays toggle independently. `CGWindowList` shows no change.
+- [self] `AXExtras.isExpanded(identifier:)` parses both states; the Settings switch, model flag and view guard are wired; the app process reads the AX tree (`AX trusted = true`, identifier returned).
+- [snap] With the overflow state set, `island.png` shows no speed text; with it clear, both clusters show with units.
+Status: done — Settings > Display switch (off by default) + one-time Accessibility prompt + 1 Hz AX poll + `IslandView` guard; 45/45 self-test, 43/43 unit, 5 snapshots, overflow fixture snapshot
+UX:
+- Flow: Settings > Display > "Hide speeds when menu bar icons expand" -> turning it on prompts once for Accessibility -> expanding the hidden icons hides the collapsed speeds -> collapsing restores them
+- Surface: no new window; the collapsed `flanks` simply stop rendering, so the transparent panel leaves the OS's icons visible and clickable
+- States: off (default) = unchanged; on + collapsed = speeds shown; on + expanded = speeds hidden; no grant = speeds shown (never hidden on a stale guess)
+- Words: English UI copy per GLOSSARY; "Accessibility" reuses the existing DodgeSettings label
+Note: this reverses the earlier conclusion that 27.2 cannot detect the expansion. `AXExtras.iconFrames()` reads per-app `AXExtrasMenuBar` (empty on 27.2); the working path is MenuBarAgent's `AXWindows`, whose DIRECT children carry accurate global frames. The old `AXExtras.swift` comment had treated the nested `AXMenuBar`'s wrong-coordinate frames as the whole tree being unusable. `CGWindowList` shows no change on expansion, so AX is required. A 1 Hz poll runs only while the switch is on.
+
 ## Manual checks (audited 2026-11-06)
 
 Every acceptance line above maps to a passing test, self-test step or snapshot,
@@ -383,6 +401,7 @@ different environment, a real pointer, time, an OS update, or a user decision.
 - [ ] **S-020** Live dodge — on a build with reliable icon measurement, the ↑ flank clears the status-icon run and the gap stays clickable.
 - [ ] **S-024** Run a sustained download and compare the island with Stats/iStat — values must agree within a few percent (the 1.0 KB/s vs 132 KB/s gap should be gone).
 - [ ] **S-021** After implementation, run the Card flow keyboard-only and with VoiceOver, plus Accessibility Inspector — section headers are headings, headline and Curve have spoken labels, Connection does not rely on color.
+- [ ] **S-027** In Settings > Display turn on "Hide speeds when menu bar icons expand" (and grant Accessibility if prompted), then click the menu bar's "show hidden menu bar items" toggle: the collapsed speeds must disappear within ~1 s and return when the icons collapse. The snapshot fixture proves the view guard, not the live AX poll.
 
 ### C. Needs a different display arrangement
 - [ ] **Snapshot harness** `APP_SNAPSHOT` region captures (`screencapture -R`) failed once on a two-display Mac with "could not create image from rect"; a later run on the same arrangement (island at global x `-1112..-828`) produced all 5 pages, negative x included. Intermittent, likely display-sleep / window-server state — not negative coordinates and not a deterministic limit, so retry rather than rewrite `Snapshot.swift`. Window captures (`-l`) always work. Full 5-page sets: `/tmp/ni-shots4/` and `/tmp/NetIsland-shots/`.

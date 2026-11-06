@@ -3,12 +3,10 @@ import ApplicationServices
 import Foundation
 
 /// Reads the on-screen frames of every status icon from the Accessibility
-/// tree (menu bar extras of each running app, plus Control Center's system
-/// items). macOS 27 composites all icons inside the menu-bar window, so
-/// CGWindowList cannot see them individually — AX is the only measurement.
+/// tree, plus macOS's "show hidden menu bar items" toggle state.
 ///
-/// Requires the Accessibility grant; until it is given, `granted` is false
-/// and every call returns an empty list (the flanks fall back to covering).
+/// Requires the Accessibility grant; until it is given, reads return
+/// empty/nil and the island falls back to its safe layout.
 @MainActor
 enum AXExtras {
     /// True when at least one app's extras tree answers an AX read.
@@ -16,11 +14,17 @@ enum AXExtras {
         !iconFrames().isEmpty || canaryReadable
     }
 
-    /// Control Center always exposes an extras menu bar; if even that read
-    /// fails, Accessibility is not granted.
-    private static var canaryReadable: Bool {
-        guard let controlCenter else { return false }
-        return readExtras(of: controlCenter).1
+    /// The process-level Accessibility verdict. Unlike `granted`, this does
+    /// not depend on a particular AX tree answering.
+    static var trusted: Bool { AXIsProcessTrusted() }
+
+    /// Asks macOS once to grant Accessibility (system prompt). Call only
+    /// from a user-initiated settings toggle, never at launch.
+    static func requestAccessibility() {
+        // Swift 6 flags the SDK's global `kAXTrustedCheckOptionPrompt` as
+        // shared mutable state; the literal is the same CFString key.
+        _ = AXIsProcessTrustedWithOptions(
+            ["AXTrustedCheckOptionPrompt": true] as CFDictionary)
     }
 
     private static var controlCenter: NSRunningApplication? {
@@ -29,15 +33,16 @@ enum AXExtras {
         }
     }
 
+    private static var canaryReadable: Bool {
+        guard let controlCenter else { return false }
+        return readExtras(of: controlCenter).1
+    }
+
     /// (frame, owning app name) for every visible status icon.
     ///
-    /// [macOS 27.2+ probe] the status icons are composited into the
-    /// MenuBarAgent window and per-app AXExtrasMenuBar reads return empty;
-    /// MenuBarAgent's own AX tree DOES list the icons but its frames are in
-    /// a wrong coordinate space (offset ~320 pt from the visible positions)
-    /// — unusable for measurement, so this returns per-app reads only. The
-    /// island falls back to the left-only layout when the run is
-    /// unmeasurable (docs/research/dynamic-island.md).
+    /// [macOS 27.2] per-app `AXExtrasMenuBar` reads return empty: the icons
+    /// are composited into MenuBarAgent. `overflowIdentifier(on:)` below is
+    /// the path that DOES work there — it reads MenuBarAgent's AXWindows.
     static func iconFrames() -> [(frame: CGRect, app: String)] {
         var out: [(frame: CGRect, app: String)] = []
         for app in NSWorkspace.shared.runningApplications
@@ -49,6 +54,51 @@ enum AXExtras {
             }
         }
         return out
+    }
+
+    /// `AXIdentifier` of macOS's overflow toggle on `screen`'s menu bar.
+    /// MenuBarAgent exposes one AXWindow per display; its DIRECT children
+    /// carry accurate global frames — only the nested `AXMenuBar` frames are
+    /// in a wrong coordinate space. nil when Accessibility is not trusted or
+    /// the toggle is absent.
+    static func overflowIdentifier(on screen: NSScreen) -> String? {
+        guard trusted,
+              let agent = NSWorkspace.shared.runningApplications.first(where: {
+                  $0.bundleIdentifier == "com.apple.MenuBarAgent"
+              }) else { return nil }
+        let app = AXUIElementCreateApplication(agent.processIdentifier)
+        guard let windows = value(app, "AXWindows") as? [AXUIElement] else { return nil }
+        for window in windows where belongsToScreen(window, screen) {
+            guard let children = value(window, "AXChildren") as? [AXUIElement] else { continue }
+            for child in children where role(of: child) == "AXButton" {
+                guard let id = value(child, "AXIdentifier") as? String,
+                      id.hasPrefix("menu-bar-overflow-indicator") else { continue }
+                return id
+            }
+        }
+        return nil
+    }
+
+    /// Collapsed: `menu-bar-overflow-indicator`; expanded:
+    /// `menu-bar-overflow-indicator-expanded`. Verified with AXPress on
+    /// macOS 27.2 — primary and secondary displays toggle independently.
+    static func isExpanded(identifier: String) -> Bool {
+        identifier.hasSuffix("-expanded")
+    }
+
+    private static func belongsToScreen(_ window: AXUIElement, _ screen: NSScreen) -> Bool {
+        guard let f = attributeFrame(of: window) else { return false }
+        return abs(f.minX - screen.frame.minX) < 2
+            && abs(f.width - screen.frame.width) < 2
+    }
+
+    private static func value(_ e: AXUIElement, _ key: String) -> CFTypeRef? {
+        var v: CFTypeRef?
+        return AXUIElementCopyAttributeValue(e, key as CFString, &v) == .success ? v : nil
+    }
+
+    private static func role(of e: AXUIElement) -> String {
+        (value(e, "AXRole") as? String) ?? ""
     }
 
     /// (extras menu element, readable?) for one app.

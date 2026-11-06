@@ -161,6 +161,7 @@ final class IslandWindowController: NSObject {
         self.dodgeTimer = dodgeTimer
         refreshDodge()
         model.start()
+        refreshOverflowMonitoring()
     }
 
     /// Creates the borderless panel with its collapsed frame.
@@ -251,6 +252,9 @@ final class IslandWindowController: NSObject {
     /// The island frame cached when the card opened.
     private var preExpandFrame: NSRect?
     private var dodgeTimer: Timer?
+    /// Polls macOS's "show hidden menu bar items" toggle while the matching
+    /// Settings switch is on.
+    private var overflowTimer: Timer?
     /// Debounce state for the layout decision: the AX read can return
     /// partial icon frames mid-refresh (a MenuBarAgent tree under
     /// construction), so a layout flip requires two consecutive identical
@@ -262,6 +266,36 @@ final class IslandWindowController: NSObject {
     func stopDodgeTimer() {
         dodgeTimer?.invalidate()
         dodgeTimer = nil
+    }
+
+    /// Settings changed the overflow-avoidance switch, or the display
+    /// arrangement changed: start/stop the 1 Hz AX poll accordingly. The
+    /// timer only exists while the switch is on, so the default costs nothing.
+    func refreshOverflowMonitoring() {
+        overflowTimer?.invalidate()
+        overflowTimer = nil
+        guard UserDefaults.standard.bool(forKey: "avoidOverflowIcons") else {
+            model.setMenuBarOverflowExpanded(false)
+            return
+        }
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkMenuBarOverflow() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        overflowTimer = timer
+        checkMenuBarOverflow()
+    }
+
+    private func checkMenuBarOverflow() {
+        guard AXExtras.trusted,
+              let screen = panel?.screen ?? Self.notchScreen,
+              let identifier = AXExtras.overflowIdentifier(on: screen) else {
+            // Still granting, or MenuBarAgent has no toggle: show the speeds
+            // rather than hide them on a stale guess.
+            model.setMenuBarOverflowExpanded(false)
+            return
+        }
+        model.setMenuBarOverflowExpanded(AXExtras.isExpanded(identifier: identifier))
     }
 
     /// Collapsed frame for the current state (island or pill), including the
@@ -438,6 +472,7 @@ final class IslandWindowController: NSObject {
         }
         updateGapRange()
         refreshDodge()
+        refreshOverflowMonitoring()
     }
 }
 

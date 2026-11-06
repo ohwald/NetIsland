@@ -58,6 +58,15 @@ final class IslandModel {
     /// LEFT of the cutout so the cloned icons stay visible and clickable
     /// with no dodge at all.
     private(set) var leftOnly = true
+    /// True while macOS's "show hidden menu bar items" toggle is expanded on
+    /// the island's screen. The collapsed speeds step aside, like the app
+    /// menu does, so the expanded status icons stay legible and clickable.
+    private(set) var menuBarOverflowExpanded = false
+
+    func setMenuBarOverflowExpanded(_ value: Bool) {
+        guard menuBarOverflowExpanded != value else { return }
+        menuBarOverflowExpanded = value
+    }
 
     func setDodgeRight(_ value: CGFloat) {
         guard dodgeRight != value else { return }

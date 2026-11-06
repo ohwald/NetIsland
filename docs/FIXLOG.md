@@ -175,3 +175,22 @@
 - Rule: AX and window-server frames are GLOBAL; `NSScreen.frame.width` is
   relative to its own origin. Never mix them — convert a global x into the
   screen's coordinate space (or use `maxX`) before computing a budget.
+
+## Declaring AX measurement impossible on 27.2
+- Symptom: the island never measured status icons, so it always fell back
+  to left-only and the dodge never engaged. A code comment claimed
+  MenuBarAgent's whole AX tree was unusable.
+- Cause: `AXExtras.iconFrames()` reads per-app `AXExtrasMenuBar`, which
+  returns empty on 27.2. The one probe of MenuBarAgent's own tree looked at
+  NESTED `AXMenuBar` frames (wrong coordinate space, ~320 pt offset) and
+  generalized that to every element. Its DIRECT `AXWindow` children carry
+  accurate global frames — live probes show the overflow button at x=-606
+  and the icon run moving from -684 to -1310 when expanded.
+- Fix: `AXExtras.overflowIdentifier(on:)` reads MenuBarAgent's AXWindows
+  direct children and matches the button by `AXIdentifier`; S-027 uses it
+  to hide the collapsed speeds when the overflow toggle expands.
+- Rule: when one AX path returns empty, probe a DIFFERENT LEVEL of the same
+  process's tree before declaring the OS unreadable. A bad coordinate space
+  in a nested element does not invalidate its siblings. And `CGWindowList`
+  cannot see composited status items — verify that assumption with a live
+  expand/collapse pair, not from a single reading.

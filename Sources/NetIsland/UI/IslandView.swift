@@ -19,7 +19,10 @@ struct IslandView: View {
         return ZStack(alignment: .top) {
             if model.expanded {
                 expandedContent
-            } else if model.isReady {
+            } else if model.isReady && !model.menuBarOverflowExpanded {
+                // macOS expanded its hidden status icons across this menu
+                // bar: step aside exactly like the app menu does, so the
+                // transparent speed ink never renders over the icons.
                 flanks
             }
         }

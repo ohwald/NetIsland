@@ -18,6 +18,7 @@
 | Address | An IP address shown in the Card: private or public, IPv4 or IPv6 | host, endpoint, location |
 | MAC Address | The link-layer address of the active Interface, shown in the Card; which of the system's several values is shown is an S-022 decision | physical, ether, hardware ID |
 | IPv6 Address | A global-unicast IPv6 Address in the Card; link-local and loopback are not shown | IP6, v6, link-local |
+| Menu bar overflow | macOS's "show hidden menu bar items" toggle; when expanded, hidden status icons spread left across the menu bar. Not the Card's Expand/Collapse | expand icons, reveal icons, show more |
 
 UI copy language: English (macOS convention); Region values rendered as returned by geo-IP (e.g. "Shanghai CN").
 The Island is the app's only surface. Quit lives in the Dock context menu (app runs as accessory + Dock icon).

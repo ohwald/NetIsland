@@ -272,6 +272,36 @@ enum SelfTest {
                 UserDefaults.standard.removeObject(forKey: "islandPlacement")
             }
 
+            // S-027: the overflow toggle is read from MenuBarAgent's
+            // AXWindows (per-app AXExtrasMenuBar is empty on 27.2). Verify
+            // the identifier parser and the Settings -> model chain, and
+            // report whether the app itself can read the AX tree.
+            check("collapsed overflow identifier reads as collapsed",
+                  !AXExtras.isExpanded(identifier: "menu-bar-overflow-indicator"))
+            check("expanded overflow identifier reads as expanded",
+                  AXExtras.isExpanded(identifier: "menu-bar-overflow-indicator-expanded"))
+            check("unrelated identifiers are not expanded",
+                  !AXExtras.isExpanded(identifier: "other-button"))
+            let savedAvoid = UserDefaults.standard.object(forKey: "avoidOverflowIcons")
+            UserDefaults.standard.set(true, forKey: "avoidOverflowIcons")
+            check("overflow switch is stored in the Settings domain",
+                  UserDefaults.standard.bool(forKey: "avoidOverflowIcons"))
+            model.setMenuBarOverflowExpanded(true)
+            check("overflow state reaches the model", model.menuBarOverflowExpanded)
+            model.setMenuBarOverflowExpanded(false)
+            check("overflow state clears", !model.menuBarOverflowExpanded)
+            if let savedAvoid {
+                UserDefaults.standard.set(savedAvoid, forKey: "avoidOverflowIcons")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "avoidOverflowIcons")
+            }
+            print("AX trusted (this process) = \(AXExtras.trusted)")
+            if AXExtras.trusted,
+               let screen = IslandWindowController.shared.panel?.screen
+                   ?? IslandWindowController.notchScreen {
+                print("AX overflow identifier = \(AXExtras.overflowIdentifier(on: screen) ?? "nil")")
+            }
+
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
         }
