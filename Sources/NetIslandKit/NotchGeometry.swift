@@ -90,11 +90,13 @@ public struct NotchGeometry {
     /// Chooses the two-sided layout only when the measured status-icon run
     /// provably fits right of the cutout; otherwise the safe left-only
     /// layout wins. Inputs come from the controller's AX / CGWindowList
-    /// scan. Arithmetic mirrors the controller's existing calculation
-    /// verbatim so this refactor cannot change behavior.
+    /// scan. `notchRight` is a GLOBAL x, so the budget is measured from the
+    /// screen's right edge (`maxX`) — using `frame.width` mixed global and
+    /// relative coordinates and over-counted the space on secondary
+    /// displays.
     public func layoutDecision(occupied: CGFloat, leadingGap: CGFloat,
                                notchRight: CGFloat) -> (dodge: CGFloat, leftOnly: Bool) {
-        let available = screenFrame.width - notchRight - metrics.flank
+        let available = screenFrame.maxX - notchRight - metrics.flank
         var leftOnly = true
         var dodge: CGFloat = 0
         if occupied > 0, leadingGap >= metrics.flank + 8 {

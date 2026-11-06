@@ -158,3 +158,20 @@
   guess — expose the choice. And an ad-hoc signed app's preference store is
   not reachable through external `defaults write`; verify settings via the
   in-app UI or a self-test, never the command line.
+
+## Dodge budget mixed global and screen coordinates
+- Symptom: on a secondary notched display, a wide status-icon run could
+  flip the island to the two-sided layout even though the run did not fit
+  right of the cutout — the ↑ flank then landed on cloned menu-bar items.
+- Cause: `available = screenFrame.width - notchRight - flank` subtracted a
+  GLOBAL x (`notchRight`, from `auxiliaryTopRightArea.minX`) from a RELATIVE
+  screen width. On this Mac's secondary display (-1496..0) that reads
+  1496-(-668)-84 = 2080 pt; the real space right of the cutout is
+  668-84 = 584 pt.
+- Fix: measure from the screen's right edge, `screenFrame.maxX - notchRight
+  - flank`. Primary displays are unchanged (there `maxX == width`). Added
+  two table tests: a 1000 pt run on the secondary display (red/green, 2
+  assertions failed before) and primary-display equivalence.
+- Rule: AX and window-server frames are GLOBAL; `NSScreen.frame.width` is
+  relative to its own origin. Never mix them — convert a global x into the
+  screen's coordinate space (or use `maxX`) before computing a budget.

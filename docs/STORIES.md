@@ -339,6 +339,20 @@ Acceptance:
 Status: done — Settings picker + `applyPlacementChange()` + shared placement decision for launch and screen changes; 38/38 self-test; [manual] visually confirm both picker states on this Mac
 Note (2026-11-06, user decision): auto-detection was built and reverted. On a multi-display Mac the built-in notched display becomes secondary, macOS clones the whole status-item row onto that menu bar, and the transparent flanks overlap it — `cloneClearance` (60 pt) is nowhere near enough and AX measurement is unreliable on 27.2, so no heuristic can reliably pick a display. The person chooses instead. A real fix likely has to wait for macOS 27.3 / the system Live Activity surface, which owns its own placement. External `defaults write` does not reach this ad-hoc signed app's preference store, so verify through the Settings UI, not the command line.
 
+## M7 Geometry correctness (architecture review follow-up, 2026-11-06)
+
+### S-026 Fix the dodge budget on a secondary notched display
+As the user, the two-sided layout engages only when the status-icon run actually fits right of the cutout, on any display arrangement.
+Screens: 01-island.png
+Depends: S-020
+Acceptance:
+- [unit] On a secondary notched display (global x -1496..0), a 1000 pt status-icon run does NOT flip the layout to two-sided; the safe left-only state wins.
+- [unit] On a primary display the budget is unchanged (744 pt for a 1496 pt screen), so hug / dodge decisions are identical there.
+- [unit] The no-icons / hug / dodge / too-wide branches and every frame still match the live CGWindowList golden values.
+- [self] The live island window still reads x=-1112..-828 on this two-display Mac.
+Status: done — [unit] 2 new NotchGeometryTests cases (red/green: 2 assertions failed before), 43/43 unit, 39/39 self-test, 5 snapshots, live window unchanged
+Note: found as an Observation while extracting NotchGeometry (docs/architecture-review-2026-11-06.md). `available = screenFrame.width - notchRight - flank` mixed a GLOBAL x with a RELATIVE width: 1496-(-668)-84 = 2080 pt instead of 584 pt on this Mac's secondary display. Fixed to `screenFrame.maxX - notchRight - flank`. See FIXLOG.
+
 ## Manual checks (audited 2026-11-06)
 
 Every acceptance line above maps to a passing test, self-test step or snapshot,

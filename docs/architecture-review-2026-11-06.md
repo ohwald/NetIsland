@@ -120,14 +120,14 @@ Plan: (1) add the type + table tests, (2) route the controller through it,
 Risk: medium — screen coordinates are global/negative on secondary displays,
 so the value type must keep the exact current arithmetic.
 
-Observation (deliberately NOT fixed — a refactor must not change behavior):
+Observation (FIXED 2026-11-06 in S-026, one loop after this check-in):
 `layoutDecision`'s `available = screenFrame.width - notchRight - flank`
-subtracts a GLOBAL x (`notchRight`) from a RELATIVE width. On the primary
-display that is `1496-668-84=744`; on this Mac's secondary notched display
-it becomes `1496-(-668)-84=2080`, so the two-sided layout can engage too
-easily — one contributor to the secondary-display overlap in FIXLOG. The
-table tests pin the current arithmetic verbatim. Fixing it is a separate
-behavior change, not part of this check-in.
+subtracted a GLOBAL x (`notchRight`) from a RELATIVE width — on this Mac's
+secondary notched display that read `1496-(-668)-84=2080` instead of 584,
+so the two-sided layout could engage too easily (one contributor to the
+secondary-display overlap in FIXLOG). It was deliberately left alone here
+because a refactor must not change behavior; the next loop fixed it with
+`screenFrame.maxX`, two table tests and a FIXLOG entry.
 
 ## IslandLayout out of the sampler model  [Worth exploring]
 

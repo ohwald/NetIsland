@@ -116,6 +116,34 @@ import NetIslandKit
         #expect(tooWide.leftOnly == true && tooWide.dodge == 0)
     }
 
+    @Test func dodgeBudgetUsesTheScreensRightEdgeNotItsWidth() {
+        // secondaryNotched() spans -1496..0; the cutout's right edge is
+        // -668, so the real space right of it is 668 - 84 (flank) = 584 pt.
+        // The old `screenFrame.width - notchRight` read
+        // 1496 - (-668) - 84 = 2080 pt, so a 1000 pt status-icon run
+        // wrongly flipped the layout to two-sided and put the ↑ flank on
+        // top of the cloned menu-bar items.
+        let decision = secondaryNotched().layoutDecision(
+            occupied: 1000, leadingGap: 20, notchRight: -668)
+        #expect(decision.leftOnly == true)
+        #expect(decision.dodge == 0)
+    }
+
+    @Test func dodgeBudgetIsUnchangedOnThePrimaryDisplay() {
+        // On a primary display maxX == width, so the fix must be a no-op
+        // there: 1496 - 668 - 84 = 744 pt.
+        let primary = NotchGeometry(
+            screenFrame: CGRect(x: 0, y: 0, width: 1496, height: 967),
+            leftArea: CGRect(x: 0, y: 939.5, width: 668, height: 27.5),
+            rightArea: CGRect(x: 668, y: 939.5, width: 668, height: 27.5),
+            topInset: 27.5,
+            metrics: metrics)
+        let decision = primary.layoutDecision(
+            occupied: 600, leadingGap: 20, notchRight: 668)
+        #expect(decision.leftOnly == false)
+        #expect(decision.dodge == 608)
+    }
+
     @Test func gapRangeMatchesPassThroughGap() {
         let gap = NotchGeometry.gapRange(width: 284, dodge: 40, flank: 84)
         #expect(gap.lowerBound == 160)
