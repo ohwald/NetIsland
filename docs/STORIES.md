@@ -258,16 +258,37 @@ Status: done — [snap] card-light/dark.png show the headline, three sections, P
 Note: zero new data sources — model.download/upload, history, totalsIn/totalsOut, networkSatisfied all exist (`peakSpeed` is derived from history; `networkSatisfied` became observable so the Card can show it). `Island.cardHeight` grew 340 → 448 to fit the new blocks; `expandedFrame` and the snapshot region both read that token. Cheapest path to "more meaningful data"; did this one first.
 
 ### S-022 Add locally readable interface/address data
-As the user, the card shows the active interface's MAC and my public IPv6 alongside the existing IP rows.
+As the user, the card shows the active Interface's MAC Address and any public IPv6 Address alongside the existing IP rows.
 Screens: 02-expanded.png
 Depends: S-008
 Acceptance:
 - [unit] MAC formatter groups six octets with colons, lowercase.
-- [self] MAC for the active interface matches `ifconfig` / `networksetup -getmacaddress`.
-- [self] Public IPv6, when present, is a valid literal and round-trips through click-to-copy.
+- [self] MAC Address for the active Interface matches the chosen source (see Note).
+- [self] A public IPv6 Address, when present, is a valid literal and round-trips through click-to-copy.
 - [snap] Long IPv6 truncates in the middle; copying still yields the full value.
-Status: todo
-Note: MAC is readable without permission (getifaddrs/IOKit). IPv6 needs a v6-capable endpoint — probe reachability on this Clash TUN first, it may be v4-only.
+- [snap] With no public IPv6 the row is omitted entirely — no dash, no placeholder.
+Status: todo — blocked on the MAC-source decision in the Note
+Note (live probe 2026-11-06): two surprises on this Mac.
+  1. There is NO global-unicast IPv6 right now: `Traffic.addresses()` gives
+     en0 `192.168.149.153` + `fe80::…` only; the only non-link-local v6 is
+     lo0's `::1`. The reference screenshot's `2409:8a1e:…` was from an
+     earlier network. The IPv6 row must degrade by omission and cannot be
+     snapshot-verified on this machine — it needs the named manual check.
+  2. Three different "MACs" exist: `getifaddrs` AF_LINK →
+     `02:00:00:00:00:00` (placeholder), `ifconfig en0` →
+     `92:94:ef:7a:1b:0d` (current/private Wi-Fi address), and
+     `networksetup -getmacaddress en0` → `f4:d4:88:5f:4a:7c` (hardware
+     address, which is exactly what the reference screenshot shows). Swift
+     cannot see `SCNetworkInterfaceCopyMACAddress`, so the realistic sources
+     are `ifconfig` (current) or `networksetup`/IOKit (hardware). Which one
+     is "the MAC Address" is a product decision, not a parser detail.
+UX:
+- Flow: unchanged from S-021 — Click Island / ⌥⌘N → Card expands → Addresses section → MAC Address row → IPv6 row → click a value copies it → click anywhere collapses.
+- Surface: two inline rows in the existing Addresses section of the Card; no new surface, no permission prompt.
+- States: no MAC Address for an Interface → row omitted; no global-unicast IPv6 → row omitted (never a dash); long IPv6 truncates in the middle with the full value in its tooltip; copy feedback stays `Copied`.
+- Words: English, matching GLOSSARY. Labels `MAC Address` and `IPv6`; values are the raw address, no code words. Reuse `Address`, `Interface`, `Public`, `Copied`; do not invent "Physical Address" or "Hardware Address" before the source decision is made.
+- Hover: both values use the existing copy button with `.help("Copy <value>")`; the full IPv6 lives in that button's tooltip.
+- Access: rows are combined elements with spoken labels ("MAC Address 92:94:ef:7a:1b:0d", "IPv6 2409:8a1e:…"); no color-only meaning; ≥10 pt; verify keyboard-only, VoiceOver and Accessibility Inspector after implementation.
 
 ### S-023 Decide whether v2 data belongs in the card
 As the user, I want latency/Jitter, SSID+RSSI, a connection-history heatmap, and a per-process ranking like the reference.
@@ -307,7 +328,7 @@ different environment, a real pointer, time, an OS update, or a user decision.
 - [ ] **S-011** Switch Wi-Fi networks — region refreshes within seconds, no Location Services prompt.
 - [ ] **S-014** External notchless display — pill at top-center, no fake notch bar on mirrored screens.
 - [ ] **S-019** Icon at 32/128/256/512 pt — run `tools/icon_review.sh` and eyeball every size.
-- [ ] **S-022** Public IPv6 — probe whether this network/TUN gives a v6 address at all.
+- [ ] **S-022** On a network that gives a global-unicast IPv6, confirm the IPv6 row appears, truncates in the middle, and copies the full literal — this Mac currently has none, so the row cannot be snapshot-verified here.
 
 ### B. Needs a real pointer, computer use, or a permission grant
 - [ ] **S-002** Hover wing / zone / gap — hover notch zone and left flank → black material; hover gap and arrows → stays off; gap clicks fall through without expanding.
