@@ -129,24 +129,35 @@ public enum Traffic {
         new >= old ? new - old : 0
     }
 
-    /// The interface to show. A tunnel that is actually moving wins — VPN
-    /// traffic is encapsulated, so the physical NIC underneath double-counts
-    /// it and can otherwise beat the tunnel in raw bytes. macOS keeps several
-    /// utun interfaces alive (system services), so the busiest moving tunnel
-    /// is the user's likely VPN, not the first one. Without moving tunnel
-    /// traffic, the busiest non-hidden interface wins. nil when the list is
-    /// empty.
+    /// The interface to show. VPN traffic is encapsulated, so the physical NIC
+    /// underneath double-counts it and can otherwise beat the tunnel in raw
+    /// bytes — a moving tunnel is preferred when it is the real channel.
+    /// But macOS keeps several utun interfaces alive (system services) and
+    /// their 1 KiB counter batches can exceed the traffic floor while the
+    /// physical NIC carries 10-40x more real traffic, so a tunnel must also
+    /// reach a fraction of the busiest interface's rate before it wins.
+    /// Without a qualifying tunnel, the busiest non-hidden interface wins.
+    /// nil when the list is empty.
     public static func active(in speeds: [InterfaceSpeed]) -> InterfaceSpeed? {
         let visible = speeds.filter { !InterfaceSpeed.hidden($0.name) }
-        let movingTunnels = visible.filter { $0.isVPN && $0.totalPerSecond > tunnelTrafficFloor }
-        if let tunnel = movingTunnels.max(by: { $0.totalPerSecond < $1.totalPerSecond }) {
-            return tunnel
+        guard let busiest = visible.max(by: { $0.totalPerSecond < $1.totalPerSecond }) else {
+            return nil
         }
-        return visible.max { $0.totalPerSecond < $1.totalPerSecond }
+        let movingTunnels = visible.filter { $0.isVPN && $0.totalPerSecond > tunnelTrafficFloor }
+        guard let tunnel = movingTunnels.max(by: { $0.totalPerSecond < $1.totalPerSecond }) else {
+            return busiest
+        }
+        return tunnel.totalPerSecond >= busiest.totalPerSecond * tunnelDominance
+            ? tunnel : busiest
     }
 
     /// Above this the tunnel counts as "carrying traffic" (1 KB/s).
     static let tunnelTrafficFloor: Double = 1024
+
+    /// A moving tunnel must reach this fraction of the busiest interface to
+    /// win over it: background utun heartbeats fall below, while a real VPN
+    /// session (encapsulated on both interfaces) sits well above.
+    static let tunnelDominance: Double = 0.5
 
     /// Below this combined speed the flanks dim their digits (idle).
     public static let idleFloor: Double = 1024

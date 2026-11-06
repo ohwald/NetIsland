@@ -116,3 +116,24 @@
 - Rule: compute a frame's origin and size in the same layout branch — never
   reuse an anchor across two modes. And never treat a framebuffer capture as
   proof of what the physical notch hides; measure the real window bounds.
+
+## A background utun heartbeat hijacked the speed readout
+- Symptom: the island showed `↓1.0 KB/s ↑0.0 KB/s` while two other menu-bar
+  widgets on the same Mac showed `79.5K/s` / `132 KB/s` — a ~100x gap.
+- Cause: `Traffic.active(in:)` returned the busiest moving tunnel
+  unconditionally as soon as any utun exceeded the 1024 B/s floor, without
+  comparing magnitudes. macOS keeps system utuns alive, and `NET_RT_IFLIST2`
+  byte counters update in 1 KiB batches, so heartbeats of 1024–8192 B/s
+  repeatedly crossed the floor while en0 carried 7–40x more real traffic. An
+  8-sample live probe showed 5 of 8 samples selecting utun6; three of those
+  had en0 far busier (292 KB/s vs 7 KB/s, 73 KB/s vs 7 KB/s, 58 KB/s vs 8 KB/s).
+- Fix: a moving tunnel wins only when it reaches 50% of the busiest interface's
+  rate (`tunnelDominance`); otherwise the busiest interface wins. Real VPN
+  sessions (tunnel ≈ physical) still prefer the tunnel, so encapsulated bytes
+  are not double-counted. Updated three TrafficTests expectations, added two
+  unit regression cases and two self-test checks. Red/green verified: 3
+  assertions failed before the change, 30/30 unit + 37/37 self-test after.
+- Rule: a "moving" threshold is not proof that an interface is the primary
+  channel — compare magnitudes before letting a special case win. Kernel byte
+  counters are 1 KiB-batched, so small readings are quantised, not precise;
+  never trust a low-rate tunnel reading as the whole machine's speed.

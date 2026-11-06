@@ -69,10 +69,20 @@ enum SelfTest {
             check("traffic clears the idle flag", !model.isIdle)
             model.apply(previous: busy, now: idleNow, elapsed: 1)
             check("idle traffic sets the idle flag", model.isIdle)
+            // S-024: a real VPN session puts both interfaces near the same
+            // magnitude — the tunnel still wins, avoiding double counting.
+            let vpn = [InterfaceCounters(name: "en0", bytesIn: 10_000_000, bytesOut: 0),
+                       InterfaceCounters(name: "utun5", bytesIn: 9_000_000, bytesOut: 0)]
+            model.apply(previous: idleNow, now: vpn, elapsed: 1)
+            check("real VPN session still prefers the tunnel", model.interfaceName == "utun5")
             let tunnel = [InterfaceCounters(name: "en0", bytesIn: 10_000_000, bytesOut: 0),
                           InterfaceCounters(name: "utun5", bytesIn: 2_000_000, bytesOut: 0)]
             model.apply(previous: idleNow, now: tunnel, elapsed: 1)
-            check("moving tunnel wins over busier physical", model.interfaceName == "utun5")
+            // A 1 MB/s tunnel heartbeat must not take the display from a
+            // 9 MB/s physical NIC (the old rule let it win). Keep this as
+            // the last apply so the totals assertion below still sees 12 MB.
+            check("background tunnel does not hijack a busier physical NIC",
+                  model.interfaceName == "en0")
 
             // S-011: the region cache is keyed by network signature; a hit
             // publishes with no network, a miss keeps the previous region.

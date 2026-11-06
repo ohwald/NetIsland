@@ -70,12 +70,12 @@ Depends: S-001
 Acceptance:
 - [unit] Traffic selection picks the interface with the largest delta in the window; utun/ppp/ipsec interfaces rank alongside physical ones.
 - [manual] With VPN on, island speed matches the VPN interface in Stats, not the underlying physical NIC.
-Status: doing — [unit] active-selection/tunnel cases + [self] "moving tunnel wins over busier physical"; [manual] VPN-on comparison with Stats (user step)
+Status: doing — [unit] TrafficTests selection cases + [self] "background tunnel does not hijack a busier physical NIC" / "real VPN session still prefers the tunnel"; [manual] VPN-on comparison with Stats (user step)
 Note (2026-11-06 live probe): the "a moving tunnel always wins" rule mis-selects on real traffic. `NET_RT_IFLIST2` counters update in 1 KiB batches and macOS keeps background utun interfaces alive with small heartbeats, so any tunnel just over the 1024 B/s floor wins unconditionally even when en0 is far busier. Eight 1 Hz samples on this Mac:
   `#1 en0=292864 vs utun6=7168 → ACTIVE=utun6`
   `#4 en0= 73728 vs utun6=7168 → ACTIVE=utun6`
   `#7 en0= 58368 vs utun6=8192 → ACTIVE=utun6`
-This is why the island can read `↓1.0 KB/s ↑0.0 KB/s` while other menu-bar widgets show `79.5K/s` / `132 KB/s` — those are the physical interface. See S-024. Not a counter-reading error (FIXLOG: matches netstat byte-for-byte), and not a unit error (1000- vs 1024-based units differ by 2.4%, not 100x).
+This is why the island can read `↓1.0 KB/s ↑0.0 KB/s` while other menu-bar widgets show `79.5K/s` / `132 KB/s` — those are the physical interface. Not a counter-reading error (FIXLOG: matches netstat byte-for-byte), and not a unit error (1000- vs 1024-based units differ by 2.4%, not 100x). Resolved 2026-11-06 by S-024.
 
 ## M2 Detail card: click to expand
 
@@ -287,8 +287,8 @@ Acceptance:
 - [unit] A 1 KiB heartbeat tunnel never displaces a physical NIC carrying 10x more traffic.
 - [unit] A real VPN session (tunnel ≈ physical) still prefers the tunnel, so encapsulated bytes are not double-counted.
 - [self] Live probe: over 8 consecutive 1 Hz samples the selected interface matches the busiest real channel; the displayed value stays within a few percent of Stats.
-Status: todo — blocked on a product decision: does S-005's "a moving tunnel always wins" semantic change?
-Note: three existing TrafficTests cases encode the current rule (`activeSelectionPicksMaxAndSkipsHidden`, `idleTunnelYieldsToBusierPhysical`, `busiestMovingTunnelWinsOverBackgroundTunnels`); fixing this means updating their expectations. Counter parsing and unit formatting are both correct — the fault is the selection rule in `Traffic.active(in:)`.
+Status: done — [unit] 3 updated + 2 new TrafficTests cases, [self] 2 checks, and a live 8-sample probe; [manual] sustained-download comparison with Stats remains
+Note: three existing TrafficTests cases encoded the old rule; their expectations were updated and two regression cases added (`backgroundTunnelsDoNotHijackBusyPhysical`, `kibHeartbeatDoesNotDisplaceBusyPhysical`), plus `realVpnSessionStillPrefersTheTunnel`. Counter parsing and unit formatting were both correct — the fault was the selection rule in `Traffic.active(in:)`, now gated by `tunnelDominance = 0.5`. Red/green verified: 3 assertions failed before the fix, 30/30 unit + 37/37 self-test after. See FIXLOG.
 
 ## Manual checks (audited 2026-11-06)
 
@@ -318,7 +318,7 @@ different environment, a real pointer, time, an OS update, or a user decision.
 - [ ] **S-016** Dimmed digits — legible in both light and dark menu bars on a quiet network.
 - [ ] **S-017** Second system accent — `APP_ACCENT=<id> tools/snap.sh`, compare contrast and curves.
 - [ ] **S-020** Live dodge — on a build with reliable icon measurement, the ↑ flank clears the status-icon run and the gap stays clickable.
-- [ ] **S-024** After the fix, run a sustained download and compare the island with Stats/iStat — values must agree within a few percent (the current 1.0 KB/s vs 132 KB/s gap must be gone).
+- [ ] **S-024** Run a sustained download and compare the island with Stats/iStat — values must agree within a few percent (the 1.0 KB/s vs 132 KB/s gap should be gone).
 
 ### C. Needs time
 - [ ] **S-018** 30 min collapsed idle on battery — Activity Monitor Energy impact ≤ Low, no animation wakeups.

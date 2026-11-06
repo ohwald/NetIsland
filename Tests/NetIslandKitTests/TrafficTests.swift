@@ -101,18 +101,40 @@ struct TrafficTests {
         #expect(Traffic.active(in: speeds)?.name == "en0")
     }
 
-    @Test func busiestMovingTunnelWinsOverBackgroundTunnels() {
-        // Several tunnels move at once (macOS keeps system utuns alive):
-        // the island follows the busiest one, not an arbitrary first.
+    @Test func backgroundTunnelsDoNotHijackBusyPhysical() {
+        // macOS keeps system utuns alive with 1 KiB heartbeats. A tunnel only
+        // a fraction as busy as the physical NIC must not take the display —
+        // S-024 regression (measured en0=292 KB/s vs utun6=7 KB/s).
         let speeds = [
             InterfaceSpeed(name: "utun3", bytesInPerSecond: 500, bytesOutPerSecond: 400),
             InterfaceSpeed(name: "utun5", bytesInPerSecond: 4_000, bytesOutPerSecond: 4_000),
             InterfaceSpeed(name: "utun9", bytesInPerSecond: 12_000, bytesOutPerSecond: 12_000),
             InterfaceSpeed(name: "en0", bytesInPerSecond: 90_000, bytesOutPerSecond: 9_000),
         ]
-        #expect(Traffic.active(in: speeds)?.name == "utun9")
+        #expect(Traffic.active(in: speeds)?.name == "en0")
         let withoutBusiest = speeds.filter { $0.name != "utun9" }
-        #expect(Traffic.active(in: withoutBusiest)?.name == "utun5")
+        #expect(Traffic.active(in: withoutBusiest)?.name == "en0")
+    }
+
+    @Test func kibHeartbeatDoesNotDisplaceBusyPhysical() {
+        // Exact shape of the live probe: one 1 KiB-batch tunnel heartbeat
+        // against a physical NIC carrying 40x more.
+        let speeds = [
+            InterfaceSpeed(name: "en0", bytesInPerSecond: 288_000, bytesOutPerSecond: 4_096),
+            InterfaceSpeed(name: "utun6", bytesInPerSecond: 7_168, bytesOutPerSecond: 0),
+        ]
+        #expect(Traffic.active(in: speeds)?.name == "en0")
+    }
+
+    @Test func realVpnSessionStillPrefersTheTunnel() {
+        // Encapsulated VPN traffic shows on both the tunnel and the physical
+        // NIC at a similar magnitude. Prefer the tunnel so the bytes are not
+        // double-counted.
+        let speeds = [
+            InterfaceSpeed(name: "en0", bytesInPerSecond: 320_000, bytesOutPerSecond: 20_000),
+            InterfaceSpeed(name: "utun6", bytesInPerSecond: 300_000, bytesOutPerSecond: 18_000),
+        ]
+        #expect(Traffic.active(in: speeds)?.name == "utun6")
     }
 
     @Test func hiddenInterfaceRules() {
