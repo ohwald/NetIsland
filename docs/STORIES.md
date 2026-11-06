@@ -371,7 +371,7 @@ different environment, a real pointer, time, an OS update, or a user decision.
 - [ ] **S-021** After implementation, run the Card flow keyboard-only and with VoiceOver, plus Accessibility Inspector — section headers are headings, headline and Curve have spoken labels, Connection does not rely on color.
 
 ### C. Needs a different display arrangement
-- [ ] **Snapshot harness** `tools/snap.sh` / `APP_SNAPSHOT` region captures fail on a multi-display Mac (negative global x). Window captures still work. Fix `Snapshot.swift`'s `primaryHeight` conversion before relying on island/card snapshots in that arrangement; the full 5-page set exists for the single-display arrangement.
+- [ ] **Snapshot harness** `APP_SNAPSHOT` region captures (`screencapture -R`) failed once on a two-display Mac with "could not create image from rect"; a later run on the same arrangement (island at global x `-1112..-828`) produced all 5 pages, negative x included. Intermittent, likely display-sleep / window-server state — not negative coordinates and not a deterministic limit, so retry rather than rewrite `Snapshot.swift`. Window captures (`-l`) always work. Full 5-page sets: `/tmp/ni-shots4/` and `/tmp/NetIsland-shots/`.
 
 ### D. Needs time
 - [ ] **S-018** 30 min collapsed idle on battery — Activity Monitor Energy impact ≤ Low, no animation wakeups.

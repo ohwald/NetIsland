@@ -33,14 +33,17 @@ this step. Supersedes the re-check notes in `architecture-review-2026-11-04.md`.
 - `SelfTest.swift` (305) and `Snapshot.swift` (175) are test hooks inside
   the app target. That is deliberate: a single-instance menu bar app cannot
   launch a second copy with `--selftest`, so the harness must be in-process.
-- Found during the M6 final verification: `Snapshot.swift`'s region captures
-  (`screencapture -R`) fail with "could not create image from rect" when a
-  second display is attached — it converts y with `NSScreen.screens[0].frame.maxY`
-  but the island may live on the secondary display with a negative global x.
-  Window captures (`-l`) still work. This is a harness limitation, not an app
-  rendering bug; the full 5-page set was captured on the single-display
-  arrangement (`/tmp/ni-shots4/`). Worth a fix if snapshots are ever needed
-  on a multi-display CI machine.
+- Found during the M6 final verification: one run of `tools/snap.sh` on a
+  two-display Mac lost its 3 region captures (`screencapture -R`, "could not
+  create image from rect") while the window captures (`-l`) still worked. A
+  later run on the SAME arrangement (main `0..1920`, notched secondary
+  `-1496..113`, island at global x `-1112..-828`) produced all 5 pages,
+  including all 3 region shots with a NEGATIVE x. So the earlier failure was
+  not caused by negative coordinates or by `NSScreen.screens[0].frame.maxY`:
+  it is intermittent, most likely display-sleep / window-server state, and
+  `Snapshot.swift` already declares an IOPM assertion to wake the display.
+  Not an app rendering bug. Full 5-page sets exist for both arrangements
+  (`/tmp/ni-shots4/`, `/tmp/NetIsland-shots/`).
 
 ## Cards
 
