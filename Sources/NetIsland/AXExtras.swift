@@ -62,10 +62,13 @@ enum AXExtras {
     /// in a wrong coordinate space. nil when Accessibility is not trusted or
     /// the toggle is absent.
     static func overflowIdentifier(on screen: NSScreen) -> String? {
-        guard trusted,
-              let agent = NSWorkspace.shared.runningApplications.first(where: {
-                  $0.bundleIdentifier == "com.apple.MenuBarAgent"
-              }) else { return nil }
+        // Try the read itself rather than gating on `trusted`: an ad-hoc
+        // re-sign can make AXIsProcessTrusted() report false even while the
+        // existing TCC grant still allows this read. A denied read returns
+        // nil here and the caller falls back to showing the speeds.
+        guard let agent = NSWorkspace.shared.runningApplications.first(where: {
+            $0.bundleIdentifier == "com.apple.MenuBarAgent"
+        }) else { return nil }
         let app = AXUIElementCreateApplication(agent.processIdentifier)
         guard let windows = value(app, "AXWindows") as? [AXUIElement] else { return nil }
         for window in windows where belongsToScreen(window, screen) {

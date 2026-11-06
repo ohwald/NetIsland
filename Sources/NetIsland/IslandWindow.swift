@@ -255,6 +255,9 @@ final class IslandWindowController: NSObject {
     /// Polls macOS's "show hidden menu bar items" toggle while the matching
     /// Settings switch is on.
     private var overflowTimer: Timer?
+    /// Ask for Accessibility at most once per launch when the AX read is
+    /// denied — a re-signed ad-hoc build loses its previous TCC grant.
+    private var askedForAccessibility = false
     /// Debounce state for the layout decision: the AX read can return
     /// partial icon frames mid-refresh (a MenuBarAgent tree under
     /// construction), so a layout flip requires two consecutive identical
@@ -287,12 +290,16 @@ final class IslandWindowController: NSObject {
     }
 
     private func checkMenuBarOverflow() {
-        guard AXExtras.trusted,
-              let screen = panel?.screen ?? Self.notchScreen,
-              let identifier = AXExtras.overflowIdentifier(on: screen) else {
-            // Still granting, or MenuBarAgent has no toggle: show the speeds
-            // rather than hide them on a stale guess.
+        let screen = panel?.screen ?? Self.notchScreen
+        let identifier = screen.flatMap { AXExtras.overflowIdentifier(on: $0) }
+        guard let identifier else {
+            // No grant yet (or MenuBarAgent has no toggle): show the speeds
+            // rather than hide them on a stale guess, and ask once.
             model.setMenuBarOverflowExpanded(false)
+            if !askedForAccessibility {
+                askedForAccessibility = true
+                AXExtras.requestAccessibility()
+            }
             return
         }
         model.setMenuBarOverflowExpanded(AXExtras.isExpanded(identifier: identifier))

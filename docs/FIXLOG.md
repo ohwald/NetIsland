@@ -194,3 +194,23 @@
   in a nested element does not invalidate its siblings. And `CGWindowList`
   cannot see composited status items — verify that assumption with a live
   expand/collapse pair, not from a single reading.
+
+## Re-signing an ad-hoc build silently drops its Accessibility grant
+- Symptom: after the person granted Accessibility, S-027 still did nothing.
+  In-app state read `avoid=true`, `screenMinX=-1496`, but the MenuBarAgent
+  AX read returned nil and `AXIsProcessTrusted()` was false — while the
+  SAME binary run directly from the terminal reported `trusted=true` and
+  read the identifier. Settings > Display also showed "Open System
+  Settings…".
+- Cause: every `./build.sh` / manual install runs `codesign --force --sign -`,
+  which changes the ad-hoc signature's cdhash. TCC records the grant against
+  the previous signature, so the freshly signed app launched via `open` is a
+  different client and is denied. `AXIsProcessTrusted()` is also not a
+  reliable gate: the actual AX read can succeed or fail independently of it.
+- Fix: `AXExtras.overflowIdentifier(on:)` tries the read directly instead of
+  gating on `trusted`; `checkMenuBarOverflow()` asks for the grant once per
+  launch (via `AXIsProcessTrustedWithOptions`) when the read is denied, so
+  the next 1 Hz poll takes effect without a relaunch.
+- Rule: with ad-hoc signing, do not re-sign after the person grants a TCC
+  permission — or expect to re-grant. Gate on the actual AX read, never on
+  `AXIsProcessTrusted()`, and give the person an in-app path to re-grant.

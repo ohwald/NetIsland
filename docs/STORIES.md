@@ -370,6 +370,7 @@ UX:
 - States: off (default) = unchanged; on + collapsed = speeds shown; on + expanded = speeds hidden; no grant = speeds shown (never hidden on a stale guess)
 - Words: English UI copy per GLOSSARY; "Accessibility" reuses the existing DodgeSettings label
 Note: this reverses the earlier conclusion that 27.2 cannot detect the expansion. `AXExtras.iconFrames()` reads per-app `AXExtrasMenuBar` (empty on 27.2); the working path is MenuBarAgent's `AXWindows`, whose DIRECT children carry accurate global frames. The old `AXExtras.swift` comment had treated the nested `AXMenuBar`'s wrong-coordinate frames as the whole tree being unusable. `CGWindowList` shows no change on expansion, so AX is required. A 1 Hz poll runs only while the switch is on.
+Grant note: re-signing the ad-hoc app drops its Accessibility grant (FIXLOG). `overflowIdentifier(on:)` tries the read directly instead of gating on `AXIsProcessTrusted()`, and `checkMenuBarOverflow()` asks once per launch when the read is denied, so the next poll takes effect without a relaunch.
 
 ## Manual checks (audited 2026-11-06)
 
