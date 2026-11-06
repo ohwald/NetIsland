@@ -306,11 +306,13 @@ final class IslandWindowController: NSObject {
         // island on the secondary display. A third-party manager that
         // replaces the toggle is caught by the icon-position check instead.
         let toggleExpanded = AXExtras.anyExpanded(in: ids)
-        let screen = panel?.screen ?? Self.notchScreen
-        let iconsIntrude = screen.flatMap { s in
-            panel.map { p in AXExtras.iconsReachLeft(of: p.frame.minX, on: s) }
-        } ?? false
-        model.setMenuBarOverflowExpanded(toggleExpanded || iconsIntrude == true)
+        var iconsIntrude: Bool?
+        if let screen = panel?.screen ?? Self.notchScreen, let panel {
+            iconsIntrude = AXExtras.iconsReachLeft(of: panel.frame.minX, on: screen)
+        }
+        model.setMenuBarOverflowExpanded(AXExtras.shouldHideSpeeds(
+            toggleExpanded: toggleExpanded, iconsIntrude: iconsIntrude,
+            isPill: model.pill))
     }
 
     /// Collapsed frame for the current state (island or pill), including the

@@ -306,6 +306,25 @@ enum SelfTest {
                                             "menu-bar-overflow-indicator-expanded"]))
             check("any-display overflow detection ignores unrelated identifiers",
                   !AXExtras.anyExpanded(in: ["third-party-toggle", "other-button"]))
+            // S-029: the geometric fallback must never hide the pill's speeds
+            // (the whole icon run sits to its left). Collapsed/expanded toggles
+            // still win on the notch island; an unreadable AX tree is not a
+            // reason to hide anything.
+            check("pill never hides speeds on a geometric hint",
+                  !AXExtras.shouldHideSpeeds(toggleExpanded: false,
+                                             iconsIntrude: true, isPill: true))
+            check("pill still hides when a toggle is expanded",
+                  AXExtras.shouldHideSpeeds(toggleExpanded: true,
+                                            iconsIntrude: nil, isPill: true))
+            check("notch island hides when icons reach it",
+                  AXExtras.shouldHideSpeeds(toggleExpanded: false,
+                                            iconsIntrude: true, isPill: false))
+            check("notch island shows speeds when collapsed and clear",
+                  !AXExtras.shouldHideSpeeds(toggleExpanded: false,
+                                             iconsIntrude: false, isPill: false))
+            check("unreadable icon geometry alone never hides speeds",
+                  !AXExtras.shouldHideSpeeds(toggleExpanded: false,
+                                             iconsIntrude: nil, isPill: false))
             // S-028: the Card is the only surface, so Settings must be
             // reachable without a main window's menu bar.
             check("Settings opener is wired for the Card footer",

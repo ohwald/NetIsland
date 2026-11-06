@@ -82,6 +82,15 @@ enum AXExtras {
         identifiers.contains { isExpanded(identifier: $0) }
     }
 
+    /// Pure decision: hide the collapsed speeds when any toggle is expanded,
+    /// or when icons have physically reached the island. The geometric check
+    /// never applies to the pill — it sits mid-screen with the whole icon run
+    /// to its left, so it would hide the speeds permanently.
+    static func shouldHideSpeeds(toggleExpanded: Bool, iconsIntrude: Bool?,
+                                 isPill: Bool) -> Bool {
+        toggleExpanded || (!isPill && iconsIntrude == true)
+    }
+
     /// Whether any status icon on `screen` has spread left of `threshold`
     /// (the island's left edge). This does not depend on a particular
     /// toggle's identifier, so third-party menu-bar managers that replace
