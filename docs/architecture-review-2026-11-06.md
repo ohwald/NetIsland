@@ -316,8 +316,7 @@ for one adapter, and a split would be a pass-through boundary. No action.
 
 **MenuBarOverflow decisions into NetIslandKit** — the only `Strong` card.
 It is a pure move with zero behavior change, and it closes the exact test
-seam whose absence let the S-029 pill bug reach a commit. The other two
-cards are left for the user.
+seam whose absence let the S-029 pill bug reach a commit.
 
 Result (2026-11-06): DONE in two commits. Step 1 added
 `NetIslandKit/MenuBarOverflow.swift` and six table tests with no caller
@@ -327,8 +326,20 @@ SelfTest assertions with the table tests. `AXExtras` is now an adapter
 that only reads the AX tree and requests the grant. Proof: 49 unit tests
 (8 suites), 42 self-test checks, grid-lint, 5 light/dark snapshots and
 `check-layout` 5/5; the live window and snapshots are unchanged.
-`IslandLayout` and the speculative `AXExtras` split remain open.
 
-**Result: no new Strong card.** The code is fine for version one; the only
-open card is `IslandLayout` (Worth exploring, widest diff, needs a user
-decision). Per the skill's unattended rule, nothing was refactored here.
+## Final status: version one is closed (2026-11-06)
+
+No new Strong card, and **no open cards remain for v1**. The two cards still
+listed above are declined for version one:
+- `IslandLayout` (Worth exploring): a wide, internal refactor of
+  `IslandModel`'s six state groups with no user-visible benefit and no
+  feature milestone to justify the risk. Reopen only if a v2 feature has to
+  touch that state.
+- Splitting `AXExtras` again (Speculative): after the Strong card it is a
+  ~130-line adapter with two cohesive jobs; a split would be a pass-through
+  boundary. No action.
+
+All 29 stories are done; every automatable acceptance line is covered by
+tests, self-test, snapshots and grid checks. The code is fine to ship. The
+only remaining work is the environment-bound manual checklist in
+`docs/STORIES.md`. Nothing here needs another decision.

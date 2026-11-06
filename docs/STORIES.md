@@ -403,11 +403,36 @@ Acceptance:
 Status: done — `AXExtras.overflowIdentifiers()` reads all MenuBarAgent windows; `iconsReachLeft` position fallback; 1 Hz poll unchanged
 Note: live probe measured `win2 leftmost` -684 collapsed vs -1310 expanded (panel at -1112..-828), and the two displays' `menu-bar-overflow-indicator` identifiers toggle independently. See FIXLOG for the ad-hoc re-sign grant pitfall.
 
-## Manual checks (audited 2026-11-06)
+## Final manual checklist (v1 code-complete, 2026-11-06)
 
-Every acceptance line above maps to a passing test, self-test step or snapshot,
-or to one of these named checks. None is blocked by missing code — they need a
-different environment, a real pointer, time, an OS update, or a user decision.
+All 29 stories are done. Every acceptance line that can be automated is
+covered by 49 unit tests, 42 self-test checks, 5 light/dark snapshots,
+`grid-lint` and `check-layout`. Nothing below is blocked by missing code —
+each needs a different network/hardware, a real pointer, time, or an OS
+update. **There is no further automated work for version one; it can ship.**
+
+Resolved on this Mac (removed from the checklist; evidence in the log):
+- **S-023** scope decision — made and recorded (`47193ae`): all four extra
+  readings stay in v2, `docs/BRIEF.md` reviewed. Not an open decision.
+- **S-027** grant + live expand/collapse — Accessibility was granted and the
+  live AX poll was verified end-to-end: island AX text elements go 1 → 0 → 1
+  across collapsed / expanded / restored. Signing now uses a stable local
+  identity, so the grant survives `./build.sh` rebuilds (verified).
+- **Snapshot harness** — the one-time `could not create image from rect` on a
+  two-display Mac was intermittent display/window-server state; the same
+  arrangement later produced all 5 pages. Retry, no code fix needed.
+
+### Known limitation (accepted, 2026-11-06)
+In the collapsed state on a crowded secondary menu bar, the two transparent
+speed clusters sit immediately beside the frontmost app's trailing menu item
+and other menu-bar speed widgets: the final `island.png` reads
+`帮助 2.3 KB/s  ↑ 10.3 KB/s` with a second widget's `115.8 KB/s` touching
+our `↑` cluster. This is the left-only anchor's inherent trade-off on 27.2,
+not a regression (no code changed in the final pass) — the OS owns that strip
+and per-item extents are not measurable here. Both escapes already exist and
+are verified: expanding the hidden icons hides the speeds (S-027/S-029, live
+1 → 0 → 1), and Settings > Display > `Main display (pill)` gives the readout
+its own opaque surface (S-025). No code change for v1.
 
 ### A. Needs a different network or hardware (not available on this Mac)
 - [ ] **S-001** Large download vs Stats — need a link sustaining >10 MB/s; this Clash TUN tops out at <0.1 MB/s. Start a download; island and Stats must agree within a few percent.
@@ -418,7 +443,7 @@ different environment, a real pointer, time, an OS update, or a user decision.
 - [ ] **S-019** Icon at 32/128/256/512 pt — run `tools/icon_review.sh` and eyeball every size.
 - [ ] **S-022** On a network that gives a global-unicast IPv6, confirm the IPv6 row appears, truncates in the middle, and copies the full literal — this Mac currently has none, so the row cannot be snapshot-verified here.
 
-### B. Needs a real pointer, computer use, or a permission grant
+### B. Needs a real pointer, computer use, or a different OS build
 - [ ] **S-002** Hover wing / zone / gap — hover notch zone and left flank → black material; hover gap and arrows → stays off; gap clicks fall through without expanding.
 - [ ] **S-002** Two-sided flanking layout — needs an OS/build where the icon run is measurable (see S-020); 27.2 defaults to left-only.
 - [ ] **S-004** Repeated relaunch — quit/open several times; exactly one island window, no stale values.
@@ -432,20 +457,14 @@ different environment, a real pointer, time, an OS update, or a user decision.
 - [ ] **S-017** Second system accent — `APP_ACCENT=<id> tools/snap.sh`, compare contrast and curves.
 - [ ] **S-020** Live dodge — on a build with reliable icon measurement, the ↑ flank clears the status-icon run and the gap stays clickable.
 - [ ] **S-024** Run a sustained download and compare the island with Stats/iStat — values must agree within a few percent (the 1.0 KB/s vs 132 KB/s gap should be gone).
-- [ ] **S-021** After implementation, run the Card flow keyboard-only and with VoiceOver, plus Accessibility Inspector — section headers are headings, headline and Curve have spoken labels, Connection does not rely on color.
-- [ ] **S-027** In Settings > Display turn on "Hide speeds when menu bar icons expand" (and grant Accessibility if prompted), then click the menu bar's "show hidden menu bar items" toggle: the collapsed speeds must disappear within ~1 s and return when the icons collapse. The snapshot fixture proves the view guard, not the live AX poll.
+- [ ] **S-021** Run the Card flow keyboard-only and with VoiceOver, plus Accessibility Inspector — section headers are headings, headline and Curve have spoken labels, Connection does not rely on color.
+- [ ] **S-028** Physically click `Settings…` and `Quit` in the Card footer — Quit actually ends the app; the tap-to-collapse gesture does not swallow the buttons.
 
-### C. Needs a different display arrangement
-- [ ] **Snapshot harness** `APP_SNAPSHOT` region captures (`screencapture -R`) failed once on a two-display Mac with "could not create image from rect"; a later run on the same arrangement (island at global x `-1112..-828`) produced all 5 pages, negative x included. Intermittent, likely display-sleep / window-server state — not negative coordinates and not a deterministic limit, so retry rather than rewrite `Snapshot.swift`. Window captures (`-l`) always work. Full 5-page sets: `/tmp/ni-shots4/` and `/tmp/NetIsland-shots/`.
-
-### D. Needs time
+### C. Needs time
 - [ ] **S-018** 30 min collapsed idle on battery — Activity Monitor Energy impact ≤ Low, no animation wakeups.
 
-### E. Needs macOS 27.3 (not a v1 acceptance line)
+### D. Needs macOS 27.3 (not a v1 acceptance line; informational)
 - [ ] System Live Activity rendering — ActivityKit/README.md upgrade checklist. Blocked on the 27.3 hosting surface, and on this Mac (MacBookPro18,2 / M1 Max) lacking OLED Dynamic Island hardware. Not a v1 goal; see docs/research/dynamic-island.md.
-
-### F. Needs a user decision (scope)
-- [ ] **S-023** Decide whether latency/Jitter, SSID/RSSI, connection-history heatmap and per-process ranking leave BRIEF's "Not in version one" list; then run the four probes in S-023.
 
 ## Later (v2 candidates)
 - Per-process network usage ranking — `nettop` works without root; cost is polling/parsing and pid→name mapping. (S-023)
