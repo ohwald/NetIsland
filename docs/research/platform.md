@@ -74,3 +74,32 @@ Installed monitor/menu-bar/notch apps on this Mac: `eu.exelban.Stats`, `me.wayda
 - ~~[U] Sandboxed app + `NET_RT_IFLIST2`~~ **Resolved 2026-11-04, probe PASS**: an app signed with `com.apple.security.app-sandbox` runs the full self-test 10/10 and reads counters. On this build (macOS 27.0.1) the app's counters match `netstat -I en0 -b` byte-for-byte at 203 GB received — no 4 GiB truncation, no visible 1 KiB batching for this app's reads. Re-check batching on release signing before App Store submission.
 - [U] Window level that survives fullscreen spaces — partially resolved: `.statusBar` renders above menu bar and Dock (island visible in menu-bar strip captures); fullscreen-space behavior is S-013's probe.
 - [U] geo-IP service reachability from this network (Clash Verge installed → proxy may affect results).
+
+## Compatibility matrix (2026-11-05)
+
+Deployment target: **macOS 26.0** (`Package.swift` platforms +
+`LSMinimumSystemVersion 26.0`) — older systems refuse to install by
+design. The app compiles under both Xcode 27.2 and the 27.3 beta; the
+ActivityKit overlay (ActivityKit/) only compiles when the SDK supports
+Mac Live Activities, gated by the build.sh probe +
+`#available(macOS 27.3, *)`.
+
+| System / config | Behavior | Basis |
+| --- | --- | --- |
+| macOS 26 (Tahoe) | installs (min target); per-app AX icon reads work → two-sided + dodge expected | [K] pre-27 AX era; [U] not tested |
+| macOS 27.0 / 27.1 | two-sided + dodge (per-app AX measurement works) | [V] measured dodge 132/348 pt on 27.0.1 this session |
+| macOS 27.2 (this machine, probed) | per-app AX returns 0 (the icons moved into the MenuBarAgent composite; its own AX frames are in a wrong coordinate space, ~320 pt offset from visible) → **left-only layout always**; the icons right of the cutout stay visible and clickable | [V] probed: per-app AX 0, MenuBarAgent frames offset |
+| macOS 27.3 (beta) | + system Live Activity rendering in the menu bar / Dynamic Island: the already-requested activity starts rendering on OS update, zero code changes (Settings → System island) | [V] API in the 27.3 SDK + request verified live on 27.2; [U] rendering not tested (device runs 27.2) |
+| Notch 14″ / 16″ / OLED 14″ | notch geometry runtime-read (185×32 measured on this OLED 14″-class; 220×38 documented 16″) | [V] docs + live probe |
+| Notchless (mini/Studio/Air/old MBP) | `safeAreaInsets.top == 0` → floating pill fallback | [V] code path S-014; [U] live |
+| Clamshell (lid closed) | builtin asleep → no notch screen → pill on the external | [K]; [U] live |
+| External as primary, builtin secondary | island follows the builtin notch screen; left-only if the icon run is unmeasurable there | [V] live (two-display window 2026-11-05) |
+| Scaled resolutions | notch/flank geometry is point-based, runtime-read | [K] |
+| AX permission revoked / ungranted | measurement returns empty → left-only (safe default; the icons keep clicks) | [V] behavior observed 2026-11-05 |
+| Screen Recording permission | not required (no in-app pixel measurement) | [K] |
+
+Known cross-version wrinkle: **macOS 27.2 broke the per-app AX icon read**
+(the 27.0/27.1 measurement path) — the island degrades to left-only there
+by design, and the decision re-evaluates every 5 s, so if Apple restores
+per-app AX exposure the two-sided layout returns automatically.
+
