@@ -19,6 +19,7 @@
 | MAC Address | The link-layer address of the active Interface, shown in the Card; which of the system's several values is shown is an S-022 decision | physical, ether, hardware ID |
 | IPv6 Address | A global-unicast IPv6 Address in the Card; link-local and loopback are not shown | IP6, v6, link-local |
 | Menu bar overflow | macOS's "show hidden menu bar items" toggle; when expanded, hidden status icons spread left across the menu bar. Not the Card's Expand/Collapse | expand icons, reveal icons, show more |
+| Dodge | Measured sidestep: the island panel widens so its right flank lands in free menu-bar space beside the status-item run, icons staying visible and clickable. AX (macOS 27) or layer-25 window scan measures; capped at two flanks | avoid, hide, jump |
 | Settings | The app's Settings window, opened from the Card footer | preferences, options, config |
 | Quit | Ends the app; available from the Card footer | exit, terminate, close app |
 

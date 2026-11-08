@@ -262,8 +262,10 @@ final class IslandWindowController: NSObject {
     /// partial icon frames mid-refresh (a MenuBarAgent tree under
     /// construction), so a layout flip requires two consecutive identical
     /// measurements.
-    private var pendingLayout: (dodge: CGFloat, leftOnly: Bool)?
-    private var pendingLayoutCount = 0
+    /// The dodge decision module: holds the two-confirmation debounce
+    /// state between ticks; this controller only feeds it plain values
+    /// and applies the plan.
+    private var dodgeConductor = MenuDodge()
 
     /// Self-test: stops the dodge cadence so frame checks are deterministic.
     func stopDodgeTimer() {
@@ -349,80 +351,31 @@ final class IslandWindowController: NSObject {
     /// the right flank sits in free space — the icons behind the dodge gap
     /// stay visible and clickable. Measurement is AX-first (macOS 27
     /// composites icons inside the menu-bar window, invisible to
-    /// CGWindowList); the layer-25 window scan covers older builds. Capped at
-    /// 240 pt; skipped while the card is open.
+    /// CGWindowList); the layer-25 window scan covers older builds. Capped
+    /// at two flanks; skipped while the card is open.
+    ///
+    /// The flip, the AX × legacy merge, the layout decision and the
+    /// two-confirmation debounce live in Kit's `MenuDodge.tick` — this
+    /// function is the adapter: plain values in from NSScreen, AXExtras and
+    /// WindowList, the returned plan applied out. The guard runs first so
+    /// an ineligible tick costs no AX read, matching the old early return
+    /// (which also left the debounce state untouched).
     func refreshDodge() {
         guard let panel, !model.expanded, !model.pill,
               let screen = (panel.screen ?? Self.notchScreen ?? NSScreen.main),
-              let left = screen.auxiliaryTopLeftArea,
-              let right = screen.auxiliaryTopRightArea,
+              screen.auxiliaryTopLeftArea != nil,
+              screen.auxiliaryTopRightArea != nil,
               UserDefaults.standard.object(forKey: "dodgeIcons") == nil
                   || UserDefaults.standard.bool(forKey: "dodgeIcons") else { return }
-        let notchRight = right.minX
-
-        // AX and CGWindowList frames are TOP-LEFT-origin; NSScreen frames
-        // are BOTTOM-left-origin. Convert before any geometry — the naive
-        // numeric intersect only works while the notch screen is the
-        // topmost display (it breaks the moment an external monitor
-        // becomes primary and the notch screen goes secondary).
-        let primaryHeight = NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY
-        func flipped(_ f: CGRect) -> CGRect {
-            CGRect(x: f.minX, y: primaryHeight - f.maxY, width: f.width, height: f.height)
-        }
-        // AX frames (macOS 27 composites icons inside the menu-bar window):
-        // count only icons ON THIS SCREEN, right of the notch. Track both
-        // the run's extent and its leading gap (first icon's distance from
-        // the cutout).
-        var occupied: CGFloat = 0
-        var leadingGap = CGFloat.greatestFiniteMagnitude
-        for (axFrame, _) in AXExtras.iconFrames() {
-            let frame = flipped(axFrame)
-            guard frame.minX > notchRight, screen.frame.intersects(frame) else { continue }
-            occupied = max(occupied, frame.maxX - notchRight)
-            leadingGap = min(leadingGap, frame.minX - notchRight)
-        }
-        // Older builds expose status items as separate layer-25 windows.
-        let legacy = MenuDodge.extents(notchLeft: left.maxX, notchRight: notchRight,
-                                       screenFrame: screen.frame,
-                                       bandHeight: screen.safeAreaInsets.top,
-                                       windows: WindowList.onScreen().map {
-                                           (frame: flipped($0.frame), layer: $0.layer, number: $0.number)
-                                       },
-                                       excluding: panel.windowNumber).right
-        occupied = max(occupied, legacy)
-
-        // Layout decision (final): the safe state is LEFT-ONLY — both
-        // clusters left of the cutout, the icons right of it untouched and
-        // clickable. The two-sided layout engages only when the run is
-        // MEASURED and provably fits:
-        // - the run starts far from the cutout (leading gap ≥ flank): hug,
-        //   dodge 0 — the flank lands in the gap, nothing covered;
-        // - the whole run fits right of the cutout (run + flank + margin ≤
-        //   available): dodge past the run.
-        // Anything else (no measurable icons — macOS 27.2 composites them
-        // into MenuBarAgent and per-app AX reads return nothing — or a run
-        // wider than the available space) stays LEFT-ONLY. Entering
-        // left-only is immediate (safe); leaving it requires two
-        // consecutive fitting measurements (the AX read occasionally
-        // returns partial frames that must not un-protect the icons).
-        let decision = Self.geometry(on: screen).layoutDecision(
-            occupied: occupied, leadingGap: leadingGap, notchRight: notchRight)
-        if decision.leftOnly {
-            // Safe state: engage immediately.
-            applyLayout(decision, panel: panel, on: screen)
-            pendingLayout = nil
-            pendingLayoutCount = 0
-        } else if let pending = pendingLayout, !pending.leftOnly,
-                  pending.dodge == decision.dodge {
-            pendingLayoutCount += 1
-            if pendingLayoutCount >= 2 {
-                applyLayout(decision, panel: panel, on: screen)
-                pendingLayout = nil
-                pendingLayoutCount = 0
-            }
-        } else {
-            pendingLayout = decision
-            pendingLayoutCount = 1
+        let plan = dodgeConductor.tick(MenuDodge.Context(
+            eligible: true,
+            geometry: Self.geometry(on: screen),
+            primaryHeight: NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY,
+            ownWindow: panel.windowNumber,
+            axIcons: AXExtras.iconFrames().map(\.frame),
+            legacyWindows: WindowList.onScreen()))
+        if case .apply(let dodge, let leftOnly) = plan {
+            applyLayout((dodge: dodge, leftOnly: leftOnly), panel: panel, on: screen)
         }
         updateGapRange()
     }
