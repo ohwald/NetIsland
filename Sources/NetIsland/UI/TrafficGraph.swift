@@ -32,10 +32,10 @@ struct TrafficGraph: View {
                         ZStack {
                             curve(\.down, height: geo.size.height,
                                   slotWidth: geo.size.width / 59, phase: fraction)
-                                .stroke(Palette.accent, lineWidth: Line.hairline)
+                                .stroke(downInk, lineWidth: Line.hairline)
                             curve(\.up, height: geo.size.height,
                                   slotWidth: geo.size.width / 59, phase: fraction)
-                                .stroke(Palette.accent.opacity(0.45), lineWidth: Line.hairline)
+                                .stroke(upInk, lineWidth: Line.hairline)
                         }
                     }
                 }
@@ -49,6 +49,16 @@ struct TrafficGraph: View {
     private var spokenSummary: String {
         let peak = SpeedFormat.format(model.peakSpeed)
         return "Speed over the last 60 seconds. Peak \(peak.value) \(peak.unit)."
+    }
+
+    /// Direction themes color each curve its own hue; Ink keeps the accent
+    /// + opacity distinction (both curves one hue there, so the legend
+    /// arrows carry the direction).
+    private var downInk: Color {
+        Palette.separatesDirections ? Palette.downOnIsland : Palette.accent
+    }
+    private var upInk: Color {
+        Palette.separatesDirections ? Palette.upOnIsland : Palette.accent.opacity(0.45)
     }
 
     /// Polyline over the samples, scaled to the window's peak (floored at
@@ -70,15 +80,15 @@ struct TrafficGraph: View {
     }
 }
 
-/// Legend: which curve is which direction. Meaning never rests on opacity
-/// alone — arrows carry the direction.
+/// Legend: which curve is which direction. Meaning never rests on color or
+/// opacity alone — arrows always carry the direction.
 struct GraphLegend: View {
     let peak: String
 
     var body: some View {
         HStack(spacing: Space.sm) {
-            legend("↓", opacity: 1)
-            legend("↑", opacity: 0.45)
+            legend("↓", Palette.separatesDirections ? Palette.downOnIsland : Palette.accent)
+            legend("↑", Palette.separatesDirections ? Palette.upOnIsland : Palette.accent.opacity(0.45))
             Spacer()
             Text("Peak \(peak)").font(.caption).foregroundStyle(Surface.islandSecondary)
             Text("60 s").font(.caption).foregroundStyle(Surface.islandSecondary)
@@ -86,10 +96,10 @@ struct GraphLegend: View {
         .font(.system(size: 11, weight: .medium))
     }
 
-    private func legend(_ arrow: String, opacity: Double) -> some View {
+    private func legend(_ arrow: String, _ ink: Color) -> some View {
         HStack(spacing: 2) {
             Capsule()
-                .fill(Palette.accent.opacity(opacity))
+                .fill(ink)
                 .frame(width: 12, height: 2)
             Text(arrow).foregroundStyle(Surface.islandSecondary)
         }

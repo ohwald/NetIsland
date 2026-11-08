@@ -1,4 +1,5 @@
 import AppKit
+import NetIslandKit
 import Observation
 import SwiftUI
 
@@ -45,8 +46,52 @@ struct Theme: Identifiable, Hashable {
     ]
 }
 
-/// The chosen accent, saved in UserDefaults. Views that read `theme` redraw
-/// when it changes.
+/// Direction color pairs for download/upload, per speed theme. Arrows,
+/// direction glyphs and curves take the hue; digits keep native ink. Each
+/// direction carries a LIGHT variant (darkened for the light menu bar) and
+/// a DARK variant (readable on the fixed black surfaces — card, pill, hover
+/// wing). Hue pairs sit ≥ 150° apart so ↓ and ↑ never read as sisters.
+///   APP_SPEEDTHEME=pulse NetIsland     run with another speed theme
+struct SpeedTheme: Identifiable, Hashable {
+    struct Direction: Hashable {
+        let light: UInt32
+        let dark: UInt32
+        /// Adaptive: for native menu-bar ink.
+        var adaptive: Color { Color(light: light, dark: dark) }
+        /// Fixed dark variant: for the always-black island surfaces.
+        var onIsland: Color { Color(hex: dark) }
+    }
+
+    let id: String
+    let name: String
+    let down: Direction
+    let up: Direction
+    /// False for Ink: both directions share one hue, so the curves keep the
+    /// accent + opacity distinction and the legend arrows carry direction.
+    let separatesDirections: Bool
+
+    static let all: [SpeedTheme] = [
+        SpeedTheme(id: "ink", name: "Ink",
+                   down: .init(light: 0x5E5E63, dark: 0xA8A8AD),
+                   up: .init(light: 0x5E5E63, dark: 0xA8A8AD),
+                   separatesDirections: false),
+        SpeedTheme(id: "pulse", name: "Pulse",
+                   down: .init(light: 0x0071E3, dark: 0x0A84FF),
+                   up: .init(light: 0xC25E00, dark: 0xFF9F0A),
+                   separatesDirections: true),
+        SpeedTheme(id: "neon", name: "Neon",
+                   down: .init(light: 0x0090B8, dark: 0x64D2FF),
+                   up: .init(light: 0xD70015, dark: 0xFF375F),
+                   separatesDirections: true),
+        SpeedTheme(id: "aurora", name: "Aurora",
+                   down: .init(light: 0x218739, dark: 0x30D158),
+                   up: .init(light: 0x7D3AAF, dark: 0xBF5AF2),
+                   separatesDirections: true),
+    ]
+}
+
+/// The chosen accent and speed theme, saved in UserDefaults. Views that
+/// read `theme` or `speedTheme` redraw when either changes.
 @Observable
 final class ThemeStore {
     static let shared = ThemeStore()
@@ -54,6 +99,9 @@ final class ThemeStore {
     /// The accent the app ships with. Keep "system", so the app follows the
     /// accent people chose for their Mac.
     static let defaultID = "system"
+
+    /// The speed theme the app ships with: the monochrome look, unchanged.
+    static let defaultSpeedID = "ink"
 
     /// The app's brand color, or nil. Like Apple's own apps, the brand shows
     /// only while the Mac's accent is Multicolor (System Settings >
@@ -63,6 +111,10 @@ final class ThemeStore {
 
     var themeID: String {
         didSet { UserDefaults.standard.set(themeID, forKey: "appearance.accent") }
+    }
+
+    var speedThemeID: String {
+        didSet { UserDefaults.standard.set(speedThemeID, forKey: "appearance.speedTheme") }
     }
 
     /// True while the Mac's accent is Multicolor.
@@ -76,9 +128,15 @@ final class ThemeStore {
         return chosen
     }
 
+    var speedTheme: SpeedTheme {
+        SpeedTheme.all.first { $0.id == speedThemeID } ?? SpeedTheme.all[0]
+    }
+
     private init() {
         themeID = ProcessInfo.processInfo.environment["APP_ACCENT"]
             ?? UserDefaults.standard.string(forKey: "appearance.accent") ?? Self.defaultID
+        speedThemeID = ProcessInfo.processInfo.environment["APP_SPEEDTHEME"]
+            ?? UserDefaults.standard.string(forKey: "appearance.speedTheme") ?? Self.defaultSpeedID
         NotificationCenter.default.addObserver(forName: NSColor.systemColorsDidChangeNotification,
                                                object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.macIsMulticolor = ThemeStore.readMulticolor() }
@@ -91,11 +149,24 @@ final class ThemeStore {
     }
 }
 
-/// Accent tokens for views. Never hard-code an accent hex in a view.
+/// Accent and direction tokens for views. Never hard-code an accent or
+/// direction hex in a view.
 enum Palette {
     static var accent: Color { ThemeStore.shared.theme.accent }
     static var accentText: Color { ThemeStore.shared.theme.accentText }
     static var onAccent: Color { ThemeStore.shared.theme.onAccent }
+
+    static var speed: SpeedTheme { ThemeStore.shared.speedTheme }
+    /// Download hue, adaptive — for native menu-bar ink.
+    static var down: Color { speed.down.adaptive }
+    /// Download hue on the fixed black surfaces (card, pill, hover wing).
+    static var downOnIsland: Color { speed.down.onIsland }
+    /// Upload hue, adaptive — for native menu-bar ink.
+    static var up: Color { speed.up.adaptive }
+    /// Upload hue on the fixed black surfaces.
+    static var upOnIsland: Color { speed.up.onIsland }
+    /// False for Ink: the curves keep the accent + opacity distinction.
+    static var separatesDirections: Bool { speed.separatesDirections }
 }
 
 extension View {

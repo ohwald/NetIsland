@@ -88,7 +88,7 @@ struct IslandView: View {
                                 }
                             }
                         // ↓ hugs the notch's left edge, own unit always.
-                        flank("↓", down, leading: false,
+                        flank("↓", down, direction: Palette.speed.down, leading: false,
                               materialized: model.pill
                                   || (model.hovered && !model.leftOnly))
                             .frame(width: Island.flankWidth)
@@ -99,7 +99,8 @@ struct IslandView: View {
                             // the originals): keep ↑ left of the cutout
                             // too. Trailing-aligned — the box's slack
                             // separates it from the ↓ cluster.
-                            flank("↑", up, leading: false, materialized: model.pill)
+                            flank("↑", up, direction: Palette.speed.up,
+                                  leading: false, materialized: model.pill)
                                 .frame(width: Island.flankWidth)
                         } else {
                             // The notch itself stays clear — the hardware
@@ -122,7 +123,8 @@ struct IslandView: View {
                         // icons; own unit always. Native ink always — the
                         // wing never covers this side. Click expands; the
                         // dodge cleared any icons from underneath.
-                        flank("↑", up, leading: true, materialized: model.pill)
+                        flank("↑", up, direction: Palette.speed.up,
+                              leading: true, materialized: model.pill)
                             .frame(width: Island.flankWidth)
                             .contentShape(.rect)
                             .onTapGesture { model.setExpanded(true) }
@@ -172,14 +174,19 @@ struct IslandView: View {
     /// missing unit (user feedback 2026-11-05). Materialized clusters (pill
     /// capsule, or the ↓ cluster under the hover wing) use the fixed island
     /// inks — the documented black-surface exception; otherwise native
-    /// menu-bar ink (adaptive).
+    /// menu-bar ink (adaptive). The arrow takes the speed theme's direction
+    /// hue (adaptive natively, the dark variant on black); digits stay
+    /// native ink.
     private func flank(_ arrow: String, _ formatted: (value: String, unit: String),
+                       direction: SpeedTheme.Direction,
                        leading: Bool, materialized: Bool) -> some View {
         let dimmed = model.isIdle && !materialized
         let ink: Color = materialized ? (dimmed ? Surface.islandSecondary : Surface.islandText) : .primary
         let muted: Color = materialized ? Surface.islandSecondary : .secondary
+        let arrowInk: Color = dimmed ? muted
+            : (materialized ? direction.onIsland : direction.adaptive)
         return HStack(spacing: 2) {
-            Text(arrow).foregroundStyle(muted)
+            Text(arrow).foregroundStyle(arrowInk)
             Text(formatted.value)
                 .foregroundStyle(dimmed ? muted : ink)
                 .contentTransition(animating ? .numericText() : .identity)

@@ -59,20 +59,21 @@ struct CardView: View {
         let down = SpeedFormat.format(model.download)
         let up = SpeedFormat.format(model.upload)
         return HStack(spacing: Space.xxl) {
-            headlineValue("Download", arrow: "↓", down)
-            headlineValue("Upload", arrow: "↑", up)
+            headlineValue("Download", arrow: "↓", down, direction: Palette.speed.down)
+            headlineValue("Upload", arrow: "↑", up, direction: Palette.speed.up)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit).")
     }
 
     private func headlineValue(_ label: String, arrow: String,
-                               _ formatted: (value: String, unit: String)) -> some View {
+                               _ formatted: (value: String, unit: String),
+                               direction: SpeedTheme.Direction) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                 Text(arrow)
                     .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(Surface.islandSecondary)
+                    .foregroundStyle(direction.onIsland)
                 Text(formatted.value)
                     .font(.system(size: 28, weight: .semibold).monospacedDigit())
                 Text(formatted.unit)
@@ -194,7 +195,7 @@ struct CardView: View {
                     .foregroundStyle(Surface.islandSecondary)
                     .frame(maxWidth: 108, alignment: .trailing)
             }
-            Text(speedLabel(down: down, up: up, shared: shared))
+            speedLabel(down: down, up: up, shared: shared)
                 .font(.system(size: 11, weight: .medium).monospacedDigit())
                 .foregroundStyle(valueInk)
                 .frame(minWidth: 124, alignment: .trailing)
@@ -284,10 +285,18 @@ struct CardView: View {
         .accessibilityLabel(copied ? "Copied" : "Copy \(value)")
     }
 
+    /// Direction glyphs take the speed theme's hue; the values keep the row's
+    /// ink (dimmed when idle). Arrows carry the direction — meaning never
+    /// rests on color alone (the label reads "↓184.2 ↑12.4").
     private func speedLabel(down: (value: String, unit: String),
                             up: (value: String, unit: String),
-                            shared: String?) -> String {
-        if let shared { return "↓\(down.value) ↑\(up.value) \(shared)" }
-        return "↓\(down.value)\(down.unit) ↑\(up.value)\(up.unit)"
+                            shared: String?) -> some View {
+        HStack(spacing: 2) {
+            Text("↓").foregroundStyle(Palette.speed.down.onIsland)
+            Text(shared != nil ? down.value : "\(down.value) \(down.unit)")
+            Text("↑").foregroundStyle(Palette.speed.up.onIsland)
+                .padding(.leading, Space.xs)
+            Text(shared != nil ? "\(up.value) \(shared!)" : "\(up.value) \(up.unit)")
+        }
     }
 }
