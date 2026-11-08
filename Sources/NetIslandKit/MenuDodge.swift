@@ -1,11 +1,144 @@
 import CoreGraphics
 import Foundation
 
-/// Measures how far the status-item run occupies the menu bar beside the
-/// notch, so the flanks can dodge into free space instead of covering icons.
-/// Windows come from `CGWindowListCopyWindowInfo(.optionOnScreenOnly)` —
-/// permission-free (bounds and layer only; titles are TCC-gated).
-public enum MenuDodge {
+/// The dodge decision module: turns raw menu-bar measurements into a plan
+/// for the island panel. Two halves behind one type —
+///
+/// - measurement (`extents`): how far the status-item run occupies the menu
+///   bar beside the notch, from layer-25 windows;
+/// - cadence (`tick`): the full per-tick pipeline — coordinate flip, AX ×
+///   legacy merge, layout decision and the two-confirmation debounce — that
+///   used to live inline in the controller, where the S-030 drift was
+///   untestable.
+///
+/// The module holds the debounce state; the caller feeds ticks (its timer,
+/// its AX adapter) and applies the returned plan. Ineligible ticks freeze
+/// that state exactly like the controller's guard always did.
+public struct MenuDodge {
+    /// Everything one tick needs, all plain values. The notch edges, band
+    /// height and screen frame come from `geometry` (so they cannot disagree
+    /// with it); `axIcons` and `legacyWindows` are raw TOP-LEFT-origin
+    /// frames exactly as AX and CGWindowBounds report them — the flip
+    /// happens inside.
+    public struct Context {
+        /// False when the controller's guard fails (card open, pill mode,
+        /// dodge setting off): the tick returns `.hold` without touching
+        /// the debounce state, and the caller can skip the AX read.
+        public var eligible: Bool
+        public var geometry: NotchGeometry
+        /// Global top of the PRIMARY display in bottom-left coords
+        /// (`NSScreen.screens.first?.frame.maxY`), the flip reference.
+        public var primaryHeight: CGFloat
+        /// The island panel's own window number, excluded from the scan.
+        public var ownWindow: Int?
+        /// AX frames of visible status icons (top-left origin).
+        public var axIcons: [CGRect]
+        /// On-screen windows from `WindowList` (top-left origin).
+        public var legacyWindows: [WindowList.Entry]
+
+        public init(eligible: Bool, geometry: NotchGeometry, primaryHeight: CGFloat,
+                    ownWindow: Int?, axIcons: [CGRect], legacyWindows: [WindowList.Entry]) {
+            self.eligible = eligible
+            self.geometry = geometry
+            self.primaryHeight = primaryHeight
+            self.ownWindow = ownWindow
+            self.axIcons = axIcons
+            self.legacyWindows = legacyWindows
+        }
+    }
+
+    /// What the caller should do after a tick. `.apply` hands over the
+    /// engaged layout decision; `.hold` means keep the current frame.
+    public enum Plan: Equatable {
+        case apply(dodge: CGFloat, leftOnly: Bool)
+        case hold
+    }
+
+    /// The debounce state machine: entering left-only is immediate (safe);
+    /// leaving it — or entering a two-sided layout — requires two
+    /// consecutive identical measurements (the AX read occasionally returns
+    /// partial frames that must not un-protect the icons).
+    private var pendingLayout: (dodge: CGFloat, leftOnly: Bool)?
+    private var pendingLayoutCount = 0
+
+    public init() {}
+
+    /// One cadence step. Bit-for-bit port of the controller's
+    /// `refreshDodge` body: the coordinate flip (FIXLOG: the naive numeric
+    /// intersect only worked while the notch screen was topmost — an
+    /// external primary broke it), the AX × legacy merge, the layout
+    /// decision and the debounce.
+    public mutating func tick(_ context: Context) -> Plan {
+        guard context.eligible,
+              let left = context.geometry.leftArea,
+              let right = context.geometry.rightArea else { return .hold }
+        let notchRight = right.minX
+
+        // AX and CGWindowList frames are TOP-LEFT-origin; NSScreen frames
+        // are BOTTOM-left-origin. Convert before any geometry.
+        let primaryHeight = context.primaryHeight
+        func flipped(_ f: CGRect) -> CGRect {
+            CGRect(x: f.minX, y: primaryHeight - f.maxY, width: f.width, height: f.height)
+        }
+        // AX frames (macOS 27 composites icons inside the menu-bar window):
+        // count only icons ON THIS SCREEN, right of the notch. Track both
+        // the run's extent and its leading gap (first icon's distance from
+        // the cutout).
+        var occupied: CGFloat = 0
+        var leadingGap = CGFloat.greatestFiniteMagnitude
+        for axFrame in context.axIcons {
+            let frame = flipped(axFrame)
+            guard frame.minX > notchRight,
+                  context.geometry.screenFrame.intersects(frame) else { continue }
+            occupied = max(occupied, frame.maxX - notchRight)
+            leadingGap = min(leadingGap, frame.minX - notchRight)
+        }
+        // Older builds expose status items as separate layer-25 windows.
+        let legacy = MenuDodge.extents(notchLeft: left.maxX, notchRight: notchRight,
+                                       screenFrame: context.geometry.screenFrame,
+                                       bandHeight: context.geometry.topInset,
+                                       windows: context.legacyWindows.map {
+                                           (frame: flipped($0.frame), layer: $0.layer, number: $0.number)
+                                       },
+                                       excluding: context.ownWindow).right
+        occupied = max(occupied, legacy)
+
+        // Layout decision (final): the safe state is LEFT-ONLY — both
+        // clusters left of the cutout, the icons right of it untouched and
+        // clickable. The two-sided layout engages only when the run is
+        // MEASURED and provably fits:
+        // - the run starts far from the cutout (leading gap ≥ flank): hug,
+        //   dodge 0 — the flank lands in the gap, nothing covered;
+        // - the whole run fits right of the cutout (run + flank + margin ≤
+        //   available): dodge past the run.
+        // Anything else (no measurable icons — macOS 27.2 composites them
+        // into MenuBarAgent and per-app AX reads return nothing — or a run
+        // wider than the available space) stays LEFT-ONLY. Entering
+        // left-only is immediate (safe); leaving it requires two
+        // consecutive fitting measurements.
+        let decision = context.geometry.layoutDecision(
+            occupied: occupied, leadingGap: leadingGap, notchRight: notchRight)
+        if decision.leftOnly {
+            // Safe state: engage immediately.
+            pendingLayout = nil
+            pendingLayoutCount = 0
+            return .apply(dodge: decision.dodge, leftOnly: true)
+        } else if let pending = pendingLayout, !pending.leftOnly,
+                  pending.dodge == decision.dodge {
+            pendingLayoutCount += 1
+            if pendingLayoutCount >= 2 {
+                pendingLayout = nil
+                pendingLayoutCount = 0
+                return .apply(dodge: decision.dodge, leftOnly: false)
+            }
+            return .hold
+        } else {
+            pendingLayout = decision
+            pendingLayoutCount = 1
+            return .hold
+        }
+    }
+
     /// Occupied extent measured outward from each notch edge (points).
     /// Only status-window-layer (25) icon-sized windows that INTERSECT the
     /// notch screen's frame count — icons on OTHER displays are irrelevant.
