@@ -246,6 +246,11 @@ final class IslandWindowController: NSObject {
             context.allowsImplicitAnimation = true
             panel.setFrame(target, display: true)
         }
+        // Craft ①: the card floats above desktop content, so it carries the
+        // system shadow (bigger surfaces read as thicker materials). The
+        // collapsed island keeps no shadow — it must read as one surface
+        // with the hardware notch.
+        panel.hasShadow = expanded
         if !expanded { updateGapRange() }
     }
 

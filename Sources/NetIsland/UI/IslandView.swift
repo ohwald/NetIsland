@@ -219,6 +219,14 @@ struct IslandView: View {
             .fill(Surface.island)
             .frame(height: Island.cardHeight)
             .frame(maxWidth: .infinity)
+            // Light catching the material: a 1 pt highlight where the black
+            // surface meets the menu bar, so the card reads as a material
+            // that arrived, not a flat box glued to the top of the screen.
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(Surface.islandTopGlow)
+                    .frame(height: 1)
+            }
             .contentShape(.rect)
             .onTapGesture { model.setExpanded(false) }
             .accessibilityHidden(true) // decorative material; the card speaks

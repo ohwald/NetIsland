@@ -9,7 +9,7 @@ struct CardView: View {
     let model: IslandModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.lg) {
+        VStack(alignment: .leading, spacing: Space.xl) {
             headline
             speedSection
             interfacesSection
@@ -82,6 +82,8 @@ struct CardView: View {
                     .foregroundStyle(direction.onIsland)
                 Text(formatted.value)
                     .font(.system(size: 28, weight: hot ? .bold : .semibold).monospacedDigit())
+                    // Craft ③: optical sizing — large digits tighten (§15).
+                    .kerning(-0.6)
                     .foregroundStyle(hot ? direction.onIsland : Surface.islandText)
                 Text(formatted.unit)
                     .font(.system(size: 12, weight: .medium))
@@ -104,7 +106,7 @@ struct CardView: View {
 
     private var speedSection: some View {
         let peak = SpeedFormat.format(model.peakSpeed)
-        return VStack(alignment: .leading, spacing: Space.xs) {
+        return VStack(alignment: .leading, spacing: Space.sm) {
             sectionHeader("Speed")
             GraphLegend(peak: "\(peak.value) \(peak.unit)")
             TrafficGraph(model: model)
@@ -114,7 +116,7 @@ struct CardView: View {
     }
 
     private var interfacesSection: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
+        VStack(alignment: .leading, spacing: Space.sm) {
             sectionHeader("Interfaces")
             interfaceRows
             connectionRow
@@ -124,7 +126,7 @@ struct CardView: View {
     }
 
     private var addressesSection: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
+        VStack(alignment: .leading, spacing: Space.sm) {
             sectionHeader("Addresses")
             publicRow
             regionRow
@@ -171,7 +173,7 @@ struct CardView: View {
 
     /// One row per moving interface, busiest first.
     private var interfaceRows: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
+        VStack(alignment: .leading, spacing: Space.sm) {
             ForEach(model.interfaces, id: \.name) { speed in
                 row(speed)
             }
