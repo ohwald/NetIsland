@@ -9,8 +9,9 @@ live in UserDefaults, with no database and no server.
   `IslandWindow.swift` the borderless island panel; `IslandModel.swift` the
   1 Hz sampler; `UI/IslandShape.swift` + `UI/IslandView.swift` the notch look.
 - `Sources/NetIslandKit/` rules and data logic with no SwiftUI (`Traffic.swift`
-  sysctl sampling, `SpeedFormat.swift`, `Fullscreen.swift`, `GeoIP.swift`,
-  `NotchGeometry.swift`). Tests in `Tests/NetIslandKitTests/`.
+  sysctl sampling, `SpeedFormat.swift`, `Fullscreen.swift`, `WindowList.swift`
+  shared window-list parse, `GeoIP.swift`, `NotchGeometry.swift`). Tests in
+  `Tests/NetIslandKitTests/`.
 - `Package.swift` a Swift package. There is no Xcode project.
 - `build.sh` builds, signs, and installs `~/Applications/NetIsland.app`.
 - `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.

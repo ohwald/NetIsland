@@ -385,7 +385,7 @@ final class IslandWindowController: NSObject {
         let legacy = MenuDodge.extents(notchLeft: left.maxX, notchRight: notchRight,
                                        screenFrame: screen.frame,
                                        bandHeight: screen.safeAreaInsets.top,
-                                       windows: menuBarWindows().map {
+                                       windows: WindowList.onScreen().map {
                                            (frame: flipped($0.frame), layer: $0.layer, number: $0.number)
                                        },
                                        excluding: panel.windowNumber).right
@@ -437,20 +437,6 @@ final class IslandWindowController: NSObject {
         // borderless nonactivating panel mid-setup.
         panel.setFrame(target, display: true)
         updateGapRange()
-    }
-
-    /// On-screen windows as (frame, layer, windowNumber) in top-left coords.
-    private func menuBarWindows() -> [(frame: CGRect, layer: Int, number: Int)] {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
-            as? [[String: Any]] else { return [] }
-        return list.compactMap { entry in
-            guard let layer = entry[kCGWindowLayer as String] as? Int,
-                  let bounds = entry[kCGWindowBounds as String] as? [String: CGFloat],
-                  let number = entry[kCGWindowNumber as String] as? Int else { return nil }
-            return (CGRect(x: bounds["X"] ?? 0, y: bounds["Y"] ?? 0,
-                           width: bounds["Width"] ?? 0, height: bounds["Height"] ?? 0),
-                    layer, number)
-        }
     }
 
     /// Fullscreen app on the notch screen: the island steps aside entirely —
