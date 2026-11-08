@@ -88,7 +88,8 @@ struct IslandView: View {
                                 }
                             }
                         // ↓ hugs the notch's left edge, own unit always.
-                        flank("↓", down, direction: Palette.speed.down, leading: false,
+                        flank("↓", down, direction: Palette.speed.down,
+                              bps: model.download, leading: false,
                               materialized: model.pill
                                   || (model.hovered && !model.leftOnly))
                             .frame(width: Island.flankWidth)
@@ -99,7 +100,7 @@ struct IslandView: View {
                             // the originals): keep ↑ left of the cutout
                             // too. Trailing-aligned — the box's slack
                             // separates it from the ↓ cluster.
-                            flank("↑", up, direction: Palette.speed.up,
+                            flank("↑", up, direction: Palette.speed.up, bps: model.upload,
                                   leading: false, materialized: model.pill)
                                 .frame(width: Island.flankWidth)
                         } else {
@@ -123,7 +124,7 @@ struct IslandView: View {
                         // icons; own unit always. Native ink always — the
                         // wing never covers this side. Click expands; the
                         // dodge cleared any icons from underneath.
-                        flank("↑", up, direction: Palette.speed.up,
+                        flank("↑", up, direction: Palette.speed.up, bps: model.upload,
                               leading: true, materialized: model.pill)
                             .frame(width: Island.flankWidth)
                             .contentShape(.rect)
@@ -175,27 +176,38 @@ struct IslandView: View {
     /// capsule, or the ↓ cluster under the hover wing) use the fixed island
     /// inks — the documented black-surface exception; otherwise native
     /// menu-bar ink (adaptive). The arrow takes the speed theme's direction
-    /// hue (adaptive natively, the dark variant on black); digits stay
-    /// native ink.
+    /// hue (adaptive natively, the dark variant on black); digits keep
+    /// native ink except at the hot tier, where they go bold and take the
+    /// hue too. Tiers are per direction: a hot download never dims an idle
+    /// upload.
     private func flank(_ arrow: String, _ formatted: (value: String, unit: String),
-                       direction: SpeedTheme.Direction,
+                       direction: SpeedTheme.Direction, bps: Double,
                        leading: Bool, materialized: Bool) -> some View {
-        let dimmed = model.isIdle && !materialized
-        let ink: Color = materialized ? (dimmed ? Surface.islandSecondary : Surface.islandText) : .primary
-        let muted: Color = materialized ? Surface.islandSecondary : .secondary
-        let arrowInk: Color = dimmed ? muted
-            : (materialized ? direction.onIsland : direction.adaptive)
+        let tier = SpeedTier.of(bps)
+        let dimmed = tier == .idle && !materialized
+        let hot = tier == .hot
+        let hue: Color = materialized ? direction.onIsland : direction.adaptive
+        let ink: Color = dimmed ? mutedInk(materialized: materialized)
+            : (hot ? hue : (materialized ? Surface.islandText : .primary))
+        let arrowInk: Color = dimmed ? mutedInk(materialized: materialized) : hue
         return HStack(spacing: 2) {
             Text(arrow).foregroundStyle(arrowInk)
             Text(formatted.value)
-                .foregroundStyle(dimmed ? muted : ink)
+                .fontWeight(hot ? .bold : .semibold)
+                .foregroundStyle(ink)
                 .contentTransition(animating ? .numericText() : .identity)
                 .animation(animating ? Motion.numberRoll : nil, value: formatted.value)
-            Text(formatted.unit).foregroundStyle(muted)
+            Text(formatted.unit).foregroundStyle(mutedInk(materialized: materialized))
         }
         .font(.system(size: 11, weight: .semibold).monospacedDigit())
         .frame(maxWidth: .infinity, maxHeight: .infinity,
                alignment: leading ? .leading : .trailing)
+    }
+
+    /// The muted ink: secondary while materialized, secondary adaptive on
+    /// the menu bar.
+    private func mutedInk(materialized: Bool) -> Color {
+        materialized ? Surface.islandSecondary : .secondary
     }
 
     // MARK: Expanded — the detail card

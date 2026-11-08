@@ -59,23 +59,30 @@ struct CardView: View {
         let down = SpeedFormat.format(model.download)
         let up = SpeedFormat.format(model.upload)
         return HStack(spacing: Space.xxl) {
-            headlineValue("Download", arrow: "↓", down, direction: Palette.speed.down)
-            headlineValue("Upload", arrow: "↑", up, direction: Palette.speed.up)
+            headlineValue("Download", arrow: "↓", down,
+                          direction: Palette.speed.down, bps: model.download)
+            headlineValue("Upload", arrow: "↑", up,
+                          direction: Palette.speed.up, bps: model.upload)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit).")
     }
 
+    /// The glance numbers. At the hot tier (≥ 1 MB/s) the digits go bold and
+    /// take the direction hue — the card speaks the same loudness language
+    /// as the menu bar flanks.
     private func headlineValue(_ label: String, arrow: String,
                                _ formatted: (value: String, unit: String),
-                               direction: SpeedTheme.Direction) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+                               direction: SpeedTheme.Direction, bps: Double) -> some View {
+        let hot = SpeedTier.of(bps) == .hot
+        return VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                 Text(arrow)
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(direction.onIsland)
                 Text(formatted.value)
-                    .font(.system(size: 28, weight: .semibold).monospacedDigit())
+                    .font(.system(size: 28, weight: hot ? .bold : .semibold).monospacedDigit())
+                    .foregroundStyle(hot ? direction.onIsland : Surface.islandText)
                 Text(formatted.unit)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Surface.islandSecondary)

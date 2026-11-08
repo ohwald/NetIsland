@@ -69,6 +69,13 @@ enum SelfTest {
             check("traffic clears the idle flag", !model.isIdle)
             model.apply(previous: busy, now: idleNow, elapsed: 1)
             check("idle traffic sets the idle flag", model.isIdle)
+            // Speed tiers ramp the flanks and headline: idle dims, active
+            // keeps native ink, hot (≥ 1 MB/s) goes bold with the hue.
+            check("speed tiers ramp at the idle floor and 1 MB/s",
+                  SpeedTier.of(0) == .idle
+                      && SpeedTier.of(Traffic.idleFloor) == .active
+                      && SpeedTier.of(999_999) == .active
+                      && SpeedTier.of(SpeedTier.hotFloor) == .hot)
             // S-024: a real VPN session puts both interfaces near the same
             // magnitude — the tunnel still wins, avoiding double counting.
             let vpn = [InterfaceCounters(name: "en0", bytesIn: 10_000_000, bytesOut: 0),

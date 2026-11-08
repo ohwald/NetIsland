@@ -90,6 +90,22 @@ struct SpeedTheme: Identifiable, Hashable {
     ]
 }
 
+/// How loud one direction reads right now: idle dims, active keeps the
+/// native ink, hot turns bold and takes the direction hue. The menu bar
+/// stays silent — loudness is weight and hue, never animation.
+enum SpeedTier: Equatable {
+    case idle, active, hot
+
+    /// 1 MB/s: above this, a direction is "running hot".
+    static let hotFloor = 1_048_576.0
+
+    static func of(_ bytesPerSecond: Double) -> SpeedTier {
+        if bytesPerSecond < Traffic.idleFloor { return .idle }
+        if bytesPerSecond >= hotFloor { return .hot }
+        return .active
+    }
+}
+
 /// The chosen accent and speed theme, saved in UserDefaults. Views that
 /// read `theme` or `speedTheme` redraw when either changes.
 @Observable
