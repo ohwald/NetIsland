@@ -345,3 +345,25 @@
 - Rule: a hit-test carve-out computed for one window state must be
   explicitly cleared when the surface changes state — state-scoped geometry
   needs state-scoped teardown.
+
+## The away-grace never fired: tracking-area events that never came
+- Symptom: the card's pointer-away self-collapse passed the self-test
+  (which fires the trigger directly) but never fired live — the user moved
+  the pointer off the card and nothing happened.
+- Cause: the away trigger was built on NSTrackingArea enter/exit with the
+  window CONTROLLER (a plain NSObject) as the owner of an area on the
+  container view — with the SwiftUI hosting view under the pointer, the
+  exit events simply never arrived. The self-test could not catch it: it
+  drives `scheduleCardDismissal` directly, bypassing the event path.
+- Fix: poll the cursor instead (2 Hz Timer on the .common run loop, same
+  cadence family as the 1 Hz traffic and 5 s dodge polls): each tick
+  refreshes the last-inside anchor or collapses once away ≥ grace. Debug
+  output goes to stderr behind APP_DEBUG_DISMISSAL=1, and the live path is
+  now verified end-to-end with synthetic CGEvents (pointer inside keeps the
+  card open 3.5 s; away collapses at ~2.5-3 s; hotkey-expand with the
+  pointer elsewhere self-collapses).
+- Rule: an event-driven trigger that automation drives directly is
+  unverified by that automation — the self-test must either synthesize the
+  real event path or the code should use a mechanism simple enough to trust
+  (a poll). Prefer the poll when delivery depends on view hierarchy
+  details a test cannot see.

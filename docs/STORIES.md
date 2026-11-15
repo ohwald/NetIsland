@@ -568,7 +568,11 @@ stayed armed on the CARD (clicks in its x-range fell through, which is why
 collapsing meant hunting for the notch strip); cleared on expand, FIXLOG.
 Note: own-app clicks never reach the global monitor by design — the card's
 own tap collapses, and the Settings window's controls keep working while
-the card is up.
+the card is up. The away check polls the cursor at 2 Hz — NSTrackingArea
+exit events never arrived through the container/hosting view pair (the
+self-test drove the trigger directly and could not see that); verified
+live with synthetic CGEvents: inside keeps it open, ~2.5-3 s away
+collapses, hotkey-expand away self-collapses (FIXLOG).
 
 ## Final manual checklist (v1 code-complete, 2026-11-06)
 

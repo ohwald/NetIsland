@@ -266,17 +266,29 @@ final class IslandWindowController: NSObject {
     // MARK: Card dismissal (2026-11-15 user request)
 
     /// Global clicks outside the panel collapse the expanded card at once;
-    /// the pointer staying away does so after `dismissalGrace` (re-entry
-    /// cancels). Both paths are armed only while expanded, and never during
-    /// automation runs — snapshot/self-test pointer state is whatever the
-    /// machine happens to be doing. The self-test drives
-    /// `scheduleCardDismissal` directly instead.
+    /// the pointer staying away does so after `dismissalGrace`. Both paths
+    /// are armed only while expanded, and never during automation runs —
+    /// snapshot/self-test pointer state is whatever the machine happens to
+    /// be doing. The self-test drives `scheduleCardDismissal` directly
+    /// instead.
+    ///
+    /// The away check POLLS the cursor at 2 Hz instead of NSTrackingArea
+    /// enter/exit: the tracking area on the container (plain-object owner,
+    /// hosting subview under the pointer) never delivered mouseExited on the
+    /// live panel — the poll is deterministic and matches the app's other
+    /// cadences (1 Hz traffic, 5 s dodge). Debug with APP_DEBUG_DISMISSAL=1.
     private var dismissalMonitor: Any?
-    private var dismissalTracking: NSTrackingArea?
+    private var dismissalPoll: Timer?
+    private var lastPointerInside = Date()
     private var dismissalWork: DispatchWorkItem?
     /// Injectable so the self-test can watch the trigger fire without
     /// waiting the real 2.5 s.
     var dismissalGrace: TimeInterval = CardDismissal.grace
+
+    private func debugDismissal(_ line: String) {
+        guard ProcessInfo.processInfo.environment["APP_DEBUG_DISMISSAL"] == "1" else { return }
+        FileHandle.standardError.write(Data("dismissal: \(line)\n".utf8))
+    }
 
     private func armCardDismissal() {
         disarmCardDismissal()
@@ -288,21 +300,32 @@ final class IslandWindowController: NSObject {
         ) { [weak self] _ in
             Task { @MainActor in
                 guard let self, self.model.expanded else { return }
+                self.debugDismissal("outside click → collapse")
                 self.model.setExpanded(false)
             }
         }
-        if let container = panel?.contentView {
-            let area = NSTrackingArea(rect: .zero,
-                                      options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-                                      owner: self, userInfo: nil)
-            container.addTrackingArea(area)
-            dismissalTracking = area
-        }
         // A hotkey-expanded card with the pointer elsewhere is already
-        // "away": arm the grace timer the way an exit would.
-        if !pointerIsOverPanel {
-            scheduleCardDismissal()
+        // "away": the lastInside anchor starts at arm time, so the grace
+        // runs from here exactly like it would from an exit.
+        lastPointerInside = Date()
+        let poll = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.model.expanded else { return }
+                if self.pointerIsOverPanel {
+                    self.lastPointerInside = Date()
+                    return
+                }
+                let away = Date().timeIntervalSince(self.lastPointerInside)
+                self.debugDismissal(String(format: "pointer away %.1f s", away))
+                guard away >= self.dismissalGrace else { return }
+                self.debugDismissal("away grace elapsed → collapse")
+                self.model.setExpanded(false)
+            }
         }
+        RunLoop.main.add(poll, forMode: .common)
+        dismissalPoll = poll
+        debugDismissal(String(format: "armed, grace %.1f s, pointer %@",
+                              dismissalGrace, pointerIsOverPanel ? "inside" : "outside"))
     }
 
     private func disarmCardDismissal() {
@@ -310,10 +333,8 @@ final class IslandWindowController: NSObject {
             NSEvent.removeMonitor(monitor)
             dismissalMonitor = nil
         }
-        if let area = dismissalTracking {
-            panel?.contentView?.removeTrackingArea(area)
-            dismissalTracking = nil
-        }
+        dismissalPoll?.invalidate()
+        dismissalPoll = nil
         cancelCardDismissal()
     }
 
@@ -324,15 +345,15 @@ final class IslandWindowController: NSObject {
         return panel.frame.contains(NSEvent.mouseLocation)
     }
 
-    /// Internal so the self-test can fire the trigger without the
-    /// automation gate. Re-entry cancels (mouseEntered); firing is a no-op
-    /// if the card already went down another path.
+    /// Self-test seam: fire the away trigger without the automation gate or
+    /// the real cursor. The live path is the poll above.
     func scheduleCardDismissal() {
         cancelCardDismissal()
         guard model.expanded else { return }
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, self.model.expanded else { return }
+                self.debugDismissal("away-grace trigger fired → collapse")
                 self.model.setExpanded(false)
             }
         }
@@ -343,15 +364,6 @@ final class IslandWindowController: NSObject {
     func cancelCardDismissal() {
         dismissalWork?.cancel()
         dismissalWork = nil
-    }
-
-    func mouseEntered(with event: NSEvent) {
-        cancelCardDismissal()
-    }
-
-    func mouseExited(with event: NSEvent) {
-        guard !Snapshot.isActive, !SelfTest.requested else { return }
-        scheduleCardDismissal()
     }
 
     /// The island frame cached when the card opened.
