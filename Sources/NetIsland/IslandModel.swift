@@ -24,6 +24,13 @@ final class IslandModel {
     private(set) var interfaceName = ""
     /// All non-hidden interfaces, busiest first (the card's detail rows).
     private(set) var interfaces: [InterfaceSpeed] = []
+    /// What the flanks (and the card headline) aggregate — persisted, the
+    /// default is total (S-036). Any interface mix is measured per-interface
+    /// by Traffic; the source only chooses the aggregation.
+    private(set) var flankSource: FlankSource = .total
+    /// Split source: the two interfaces the flanks break out (top by current
+    /// speed, displayed name-ordered so rows never swap positions).
+    private(set) var flankRows: [InterfaceSpeed] = []
     /// Cumulative bytes since boot across non-hidden interfaces.
     private(set) var totalsIn: Double = 0
     private(set) var totalsOut: Double = 0
@@ -81,6 +88,24 @@ final class IslandModel {
         flanksSuppressed = value
     }
 
+    init() {
+        // Persisted choice; a snapshot run can force a mode via the env.
+        if let forced = ProcessInfo.processInfo.environment["APP_FLANK_MODE"],
+           let forced = FlankSource(rawValue: forced) {
+            flankSource = forced
+        } else {
+            flankSource = FlankSource(
+                rawValue: UserDefaults.standard.string(forKey: "flankSource") ?? "") ?? .total
+        }
+    }
+
+    func setFlankSource(_ value: FlankSource) {
+        guard flankSource != value else { return }
+        flankSource = value
+        UserDefaults.standard.set(value.rawValue, forKey: "flankSource")
+        // The next 1 Hz sample applies the new aggregation.
+    }
+
     func setDodgeRight(_ value: CGFloat) {
         guard dodgeRight != value else { return }
         dodgeRight = value
@@ -107,16 +132,17 @@ final class IslandModel {
     /// the panel frame with the reserved region slot.
     var onRegionChange: (() -> Void)?
 
-    /// Badge text for a detail row: VPN (tunnel prefixes), Wi-Fi (CoreWLAN's
-    /// active interface name), or Ethernet.
+    /// Badge text for a detail row: VPN (tunnel prefixes), Wi-Fi (any
+    /// CoreWLAN interface — macOS can carry several, e.g. a USB wireless
+    /// adapter), or Ethernet.
     func typeLabel(for speed: InterfaceSpeed) -> String {
         if speed.isVPN { return "VPN" }
-        if speed.name == wifiInterfaceName { return "Wi-Fi" }
+        if wifiInterfaceNames.contains(speed.name) { return "Wi-Fi" }
         return "Ethernet"
     }
 
-    @ObservationIgnored private var wifiInterfaceName: String? {
-        CWWiFiClient.shared().interface()?.interfaceName
+    @ObservationIgnored private var wifiInterfaceNames: Set<String> {
+        Set(CWWiFiClient.shared().interfaces()?.compactMap(\.interfaceName) ?? [])
     }
 
     /// First IP to show for an interface, IPv4 preferred; nil when unknown.
@@ -402,6 +428,16 @@ final class IslandModel {
         totalsIn = Double(now.filter { !InterfaceSpeed.hidden($0.name) }.reduce(0) { $0 + $1.bytesIn })
         totalsOut = Double(now.filter { !InterfaceSpeed.hidden($0.name) }.reduce(0) { $0 + $1.bytesOut })
         addresses = Traffic.addresses()
+        // Split-source rows (S-036): top two by current speed, displayed
+        // name-ordered so the rows never swap positions.
+        flankRows = Array(speeds
+            .filter { !InterfaceSpeed.hidden($0.name) }
+            .sorted { a, b in
+                a.totalPerSecond != b.totalPerSecond
+                    ? a.totalPerSecond > b.totalPerSecond
+                    : a.name < b.name
+            }
+            .prefix(2))
         guard let active = Traffic.active(in: speeds) else {
             // Nothing moved on any interface: keep the interface name.
             download = 0
@@ -410,8 +446,15 @@ final class IslandModel {
             publishSystemIsland()
             return
         }
-        download = active.bytesInPerSecond
-        upload = active.bytesOutPerSecond
+        // Headline source by setting (S-036): total = the sum across all
+        // non-hidden interfaces (the default, most complete for any mix);
+        // active = the tunnel-aware busiest; split renders per-interface
+        // rows on the flanks while the card headline stays the total.
+        let headline = flankSource == .active
+            ? active
+            : (Traffic.total(in: speeds) ?? active)
+        download = headline.bytesInPerSecond
+        upload = headline.bytesOutPerSecond
         interfaceName = active.name
         recordSample(SpeedSample(down: download, up: upload))
         publishSystemIsland()

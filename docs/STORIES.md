@@ -587,6 +587,35 @@ self-test drove the trigger directly and could not see that); verified
 live with synthetic CGEvents: inside keeps it open, ~2.5-3 s away
 collapses, hotkey-expand away self-collapses (FIXLOG).
 
+## M13 Flank source (2026-11-15)
+
+### S-036 Flank display source: total (default), split, active
+As the user, the menu bar defaults to the MOST COMPLETE readout — the sum
+across every interface (mixed wired + wireless, several wireless, tunnels:
+Traffic measures each independently, so any mix reads as one total) — and
+I can configure it in Settings: split by interface (one row per interface,
+both directions WITH units + the name) or follow the active interface
+alone.
+Screens: 01-island.png, 06-settings
+Depends: S-001, S-008
+Acceptance:
+- [unit] `Traffic.total` sums non-hidden interfaces and skips hidden ones
+  (lo0/AirDrop never leak into the sum); empty → nil.
+- [self] The source defaults to total when never set; the split rows render
+  top-2 by current speed, name-ordered; the split snapshot fixture
+  (APP_FLANK_MODE=split) captured the live mixed case (en0 + utun6 rows).
+- [manual] Settings > Display > "Speeds show": switch total / split /
+  follow-active — the flanks and the card headline follow; rapid switching
+  settles.
+Status: done — 87 unit tests, 51 self-test checks. The split rows forced
+left-only (rows cannot straddle the cutout — MenuDodge.Context
+.forceLeftOnly), and the S-034 guard verified live during the capture: a
+long-menu browser frontmost yields the speeds even in split mode. Badge
+fix riding along: multiple wireless interfaces each get the Wi-Fi badge
+via the CoreWLAN interface set (previously only the active one did).
+Note: split rows cap at two (the 32 pt band); the card keeps the full
+stable breakdown. Mode switch applies at the next 1 Hz sample.
+
 ## Final manual checklist (v1 code-complete, 2026-11-06)
 
 All 30 stories are done. Every acceptance line that can be automated is

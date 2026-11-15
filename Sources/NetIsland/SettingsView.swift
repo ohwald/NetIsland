@@ -34,9 +34,19 @@ struct SettingsView: View {
 struct DisplaySettings: View {
     @AppStorage("islandPlacement") private var placement = "notched"
     @AppStorage("avoidOverflowIcons") private var avoidOverflow = false
+    @AppStorage("flankSource") private var flankSource = FlankSource.total.rawValue
     @State private var granted = AXExtras.trusted
 
     var body: some View {
+        Picker("Speeds show", selection: $flankSource) {
+            Text("All interfaces (total)").tag(FlankSource.total.rawValue)
+            Text("Split by interface").tag(FlankSource.split.rawValue)
+            Text("Follow active").tag(FlankSource.active.rawValue)
+        }
+        .onChange(of: flankSource) { _, newValue in
+            IslandWindowController.shared.model
+                .setFlankSource(FlankSource(rawValue: newValue) ?? .total)
+        }
         Picker("Show island on", selection: $placement) {
             Text("Notched display").tag("notched")
             Text("Main display (pill)").tag("main")

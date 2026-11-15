@@ -41,6 +41,20 @@ public struct InterfaceSpeed: Sendable, Equatable {
     public var totalPerSecond: Double { bytesInPerSecond + bytesOutPerSecond }
 }
 
+extension Traffic {
+    /// Sum across all non-hidden interfaces (S-036 default flank source):
+    /// a mixed setup — wired plus wireless, several wireless, tunnels —
+    /// reads as one total; the per-interface breakdown lives in the card.
+    public static func total(in speeds: [InterfaceSpeed]) -> InterfaceSpeed? {
+        let visible = speeds.filter { !InterfaceSpeed.hidden($0.name) }
+        guard !visible.isEmpty else { return nil }
+        return InterfaceSpeed(
+            name: "all",
+            bytesInPerSecond: visible.reduce(0) { $0 + $1.bytesInPerSecond },
+            bytesOutPerSecond: visible.reduce(0) { $0 + $1.bytesOutPerSecond })
+    }
+}
+
 /// Reads per-interface byte counters via the Darwin route sysctl
 /// `sysctl(CTL_NET, PF_ROUTE, 0, AF_UNSPEC, NET_RT_IFLIST2, 0)` and turns
 /// two snapshots into speeds.

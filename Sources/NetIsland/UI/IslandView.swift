@@ -21,10 +21,14 @@ struct IslandView: View {
                 expandedContent
             } else if model.isReady && !model.menuBarOverflowExpanded
                         && !model.flanksSuppressed {
-                // macOS expanded its hidden status icons across this menu
-                // bar: step aside exactly like the app menu does, so the
-                // transparent speed ink never renders over the icons.
-                flanks
+                if model.flankSource == .split {
+                    splitFlanks
+                } else {
+                    // macOS expanded its hidden status icons across this menu
+                    // bar: step aside exactly like the app menu does, so the
+                    // transparent speed ink never renders over the icons.
+                    flanks
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -234,6 +238,70 @@ struct IslandView: View {
     /// the menu bar.
     private func mutedInk(materialized: Bool) -> Color {
         materialized ? Surface.islandSecondary : .secondary
+    }
+
+    // MARK: Split source (S-036) — one row per interface
+
+    /// One row per interface, both directions WITH units, name at the
+    /// trailing edge — the only split layout that fits the band without
+    /// dropping information. Rows cannot straddle the cutout, so the tick
+    /// is forced left-only; top two by current speed, name-ordered so rows
+    /// never swap. The full breakdown stays in the card.
+    private var splitFlanks: some View {
+        ZStack(alignment: .trailing) {
+            if model.pill {
+                Capsule()
+                    .fill(Surface.island)
+            }
+            VStack(alignment: .trailing, spacing: 2) {
+                ForEach(model.flankRows, id: \.name) { row in
+                    splitRow(row)
+                }
+            }
+            .padding(.trailing, Space.sm)
+            .padding(.leading, Island.flankWidth)
+        }
+        .contentShape(.rect)
+        .onTapGesture { model.setExpanded(true) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(splitAccessibilityText)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { model.setExpanded(true) }
+    }
+
+    private func splitRow(_ row: InterfaceSpeed) -> some View {
+        let down = SpeedFormat.format(row.bytesInPerSecond)
+        let up = SpeedFormat.format(row.bytesOutPerSecond)
+        let downTier = SpeedTier.of(row.bytesInPerSecond)
+        let upTier = SpeedTier.of(row.bytesOutPerSecond)
+        func cluster(_ arrow: String, _ formatted: (value: String, unit: String),
+                     direction: SpeedTheme.Direction, tier: SpeedTier) -> some View {
+            let hot = tier == .hot
+            let dimmed = tier == .idle
+            return HStack(spacing: 2) {
+                Text(arrow).foregroundStyle(dimmed ? mutedInk(materialized: false) : direction.adaptive)
+                Text(formatted.value)
+                    .fontWeight(hot ? .bold : .semibold)
+                    .foregroundStyle(dimmed ? mutedInk(materialized: false)
+                                     : (hot ? direction.adaptive : Surface.islandText))
+                    .contentTransition(animating ? .numericText() : .identity)
+                Text(formatted.unit).foregroundStyle(mutedInk(materialized: false))
+            }
+        }
+        return HStack(spacing: Space.xs) {
+            cluster("↓", down, direction: Palette.speed.down, tier: downTier)
+            cluster("↑", up, direction: Palette.speed.up, tier: upTier)
+            Text(row.name).foregroundStyle(Surface.islandSecondary)
+        }
+        .font(.system(size: 11, weight: .semibold).monospacedDigit())
+    }
+
+    private var splitAccessibilityText: String {
+        model.flankRows.map { row in
+            let down = SpeedFormat.format(row.bytesInPerSecond)
+            let up = SpeedFormat.format(row.bytesOutPerSecond)
+            return "\(row.name): Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit)."
+        }.joined(separator: " ")
     }
 
     // MARK: Expanded — the detail card

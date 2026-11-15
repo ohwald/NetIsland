@@ -507,7 +507,8 @@ final class IslandWindowController: NSObject {
             legacyWindows: WindowList.onScreen(),
             slot: model.regionSlotWidth,
             menuRunEnd: AXExtras.frontmostMenuRunEnd(),
-            menuClearance: Island.menuClearance))
+            menuClearance: Island.menuClearance,
+            forceLeftOnly: model.flankSource == .split))
         switch plan {
         case .apply(let dodge, let leftOnly):
             model.setFlanksSuppressed(false)

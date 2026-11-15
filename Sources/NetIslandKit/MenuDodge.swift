@@ -44,11 +44,14 @@ public struct MenuDodge {
         public var menuRunEnd: CGFloat?
         /// Minimum gap between the menu run's end and the island's left edge.
         public var menuClearance: CGFloat
+        /// Split source (S-036): the rows cannot straddle the cutout — the
+        /// layout is forced left-only regardless of the right-side fit.
+        public var forceLeftOnly: Bool
 
         public init(eligible: Bool, geometry: NotchGeometry, primaryHeight: CGFloat,
                     ownWindow: Int?, axIcons: [CGRect], legacyWindows: [WindowList.Entry],
                     slot: CGFloat = 0, menuRunEnd: CGFloat? = nil,
-                    menuClearance: CGFloat = 16) {
+                    menuClearance: CGFloat = 16, forceLeftOnly: Bool = false) {
             self.eligible = eligible
             self.geometry = geometry
             self.primaryHeight = primaryHeight
@@ -58,6 +61,7 @@ public struct MenuDodge {
             self.slot = slot
             self.menuRunEnd = menuRunEnd
             self.menuClearance = menuClearance
+            self.forceLeftOnly = forceLeftOnly
         }
     }
 
@@ -136,35 +140,40 @@ public struct MenuDodge {
         // consecutive fitting measurements.
         let decision = context.geometry.layoutDecision(
             occupied: occupied, leadingGap: leadingGap, notchRight: notchRight)
+        // Split source (S-036): the rows cannot straddle the cutout —
+        // force left-only regardless of the right-side fit.
+        let effective = context.forceLeftOnly
+            ? (dodge: CGFloat(0), leftOnly: true)
+            : decision
         // Left-flank guard (S-034): the frontmost app's menu run must clear
         // the island's left edge by menuClearance — unreadable menus fail
         // open. A collision suppresses the flanks immediately (safe state,
         // like left-only); re-showing goes through the normal debounce.
         if let menuEnd = context.menuRunEnd,
            let frame = context.geometry.islandFrame(slot: context.slot,
-                                                    dodge: decision.dodge,
-                                                    leftOnly: decision.leftOnly),
+                                                    dodge: effective.dodge,
+                                                    leftOnly: effective.leftOnly),
            menuEnd + context.menuClearance > frame.minX {
             pendingLayout = nil
             pendingLayoutCount = 0
             return .suppress
         }
-        if decision.leftOnly {
+        if effective.leftOnly {
             // Safe state: engage immediately.
             pendingLayout = nil
             pendingLayoutCount = 0
-            return .apply(dodge: decision.dodge, leftOnly: true)
+            return .apply(dodge: effective.dodge, leftOnly: true)
         } else if let pending = pendingLayout, !pending.leftOnly,
-                  pending.dodge == decision.dodge {
+                  pending.dodge == effective.dodge {
             pendingLayoutCount += 1
             if pendingLayoutCount >= 2 {
                 pendingLayout = nil
                 pendingLayoutCount = 0
-                return .apply(dodge: decision.dodge, leftOnly: false)
+                return .apply(dodge: effective.dodge, leftOnly: false)
             }
             return .hold
         } else {
-            pendingLayout = decision
+            pendingLayout = effective
             pendingLayoutCount = 1
             return .hold
         }

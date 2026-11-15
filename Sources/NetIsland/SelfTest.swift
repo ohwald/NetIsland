@@ -350,6 +350,9 @@ enum SelfTest {
                       || !AXExtras.menuBarChildrenFrames().isEmpty)
             check("frontmost menu run is readable (S-034)",
                   AXExtras.frontmostMenuRunEnd() != nil || !AXExtras.trusted)
+            check("flank source defaults to total (S-036)",
+                  UserDefaults.standard.object(forKey: "flankSource") != nil
+                      || model.flankSource == .total)
             let rawChain = AXExtras.menuBarChildrenFrames()
             if !rawChain.isEmpty,
                let screen = IslandWindowController.notchScreen,

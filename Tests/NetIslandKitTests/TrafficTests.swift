@@ -92,6 +92,21 @@ struct TrafficTests {
         #expect(Traffic.active(in: idle)?.name == "en0") // idle still names the fallback interface
     }
 
+    @Test func totalSumsVisibleInterfacesAndSkipsHidden() {
+        // S-036 default flank source: a mixed setup reads as one total; the
+        // hidden interfaces (loopback, AirDrop) never leak into the sum.
+        let speeds = [
+            InterfaceSpeed(name: "en0", bytesInPerSecond: 100, bytesOutPerSecond: 50),
+            InterfaceSpeed(name: "en1", bytesInPerSecond: 4_000, bytesOutPerSecond: 400),
+            InterfaceSpeed(name: "utun5", bytesInPerSecond: 30, bytesOutPerSecond: 20),
+            InterfaceSpeed(name: "lo0", bytesInPerSecond: 9_000, bytesOutPerSecond: 9_000),
+        ]
+        let total = Traffic.total(in: speeds)
+        #expect(total?.bytesInPerSecond == 4_130)
+        #expect(total?.bytesOutPerSecond == 470)
+        #expect(Traffic.total(in: []) == nil)
+    }
+
     @Test func idleTunnelYieldsToBusierPhysical() {
         // A tunnel below the traffic floor must not hijack the display.
         let speeds = [
