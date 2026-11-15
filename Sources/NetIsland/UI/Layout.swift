@@ -28,14 +28,16 @@ enum Island {
     /// The notch itself stays clear.
     static let flankWidth: CGFloat = 84
 
-    /// Fixed-width fields inside a flank (2026-11-15, user brief): arrow,
-    /// value and unit each get a constant slot so a longer number never
-    /// slides the cluster — the growth extends outward from the notch-side
-    /// anchor. SpeedFormat guarantees ≤ "999.9" (5 glyphs) and 4-glyph
-    /// units, so the fields never clip.
-    static let flankArrowWidth: CGFloat = 12
-    static let flankValueWidth: CGFloat = 36
-    static let flankUnitWidth: CGFloat = 28
+    /// Fixed-width fields inside a flank (2026-11-15, user brief): the
+    /// arrow+value PAIR and the unit each get a constant slot so a longer
+    /// number never slides the cluster. The pair is one glued field — the
+    /// arrow always hugs its digits — and the leftover width lands on the
+    /// cluster's OUTER edge, never at the ↓|↑ seam (a seam-side gap made
+    /// the ↑ arrow read as part of the download group). SpeedFormat
+    /// guarantees ≤ "999.9", so "↓ 999.9" ≈ 41 pt fits the 42 pt pair and
+    /// the 4-glyph units fit 26 pt.
+    static let flankPairWidth: CGFloat = 42
+    static let flankUnitWidth: CGFloat = 26
 
     /// Hover region slot: extends the window leftward on hover so the flag
     /// + country shows beside ↓ instead of replacing it (fits
