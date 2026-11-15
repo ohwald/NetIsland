@@ -587,7 +587,7 @@ self-test drove the trigger directly and could not see that); verified
 live with synthetic CGEvents: inside keeps it open, ~2.5-3 s away
 collapses, hotkey-expand away self-collapses (FIXLOG).
 
-## M13 Flank source (2026-11-15)
+## M13 Flank source + totals reset (2026-11-15)
 
 ### S-036 Flank display source: total (default), split, active
 As the user, the menu bar defaults to the MOST COMPLETE readout — the sum
@@ -615,6 +615,22 @@ fix riding along: multiple wireless interfaces each get the Wi-Fi badge
 via the CoreWLAN interface set (previously only the active one did).
 Note: split rows cap at two (the 32 pt band); the card keeps the full
 stable breakdown. Mode switch applies at the next 1 Hz sample.
+
+### S-037 Totals reset with a persisted baseline
+As the user, the card's Total Download/Upload (kernel counters since boot
+across non-hidden interfaces — 64-bit, no overflow, VPN traffic counted on
+both the tunnel and its physical carrier) can be zeroed with a reset
+control, and the count then runs from the reset point.
+Screens: 02-expanded.png
+Depends: S-001
+Acceptance:
+- [self] A reset zeroes the displayed totals and stamps the reset date; the
+  persisted baseline survives relaunch (52 checks, 1 new).
+- [snap] The card shows the Reset row with the "since HH:mm" window chip
+  after a reset.
+Status: done — raw totals below the baseline (reboot, Wi-Fi off/on, adapter
+unplug: the kernel resets those counters) re-anchor the baseline so the
+display never goes negative; the reset button sits under the totals rows.
 
 ## Final manual checklist (v1 code-complete, 2026-11-06)
 
