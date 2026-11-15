@@ -239,8 +239,13 @@ struct IslandView: View {
             .onTapGesture { model.setExpanded(false) }
             .accessibilityHidden(true) // decorative material; the card speaks
         CardView(model: model)
+            .frame(width: Island.cardWidth,
+                   height: Island.cardHeight - model.islandHeight,
+                   alignment: .top)
             .padding(.top, model.islandHeight)
             .opacity(model.collapsing ? 0 : 1)
+            .animation(animating ? Motion.dismissFade(reduceMotion: reduceMotion) : nil,
+                       value: model.collapsing)
             .accessibilityElement(children: .contain)
             .accessibilityAction(named: "Collapse") { model.setExpanded(false) }
     }

@@ -42,6 +42,9 @@ final class IslandModel {
     /// Card expansion. `collapsing` hides card content before the shrink.
     private(set) var expanded = false
     private(set) var collapsing = false
+    /// The staged-collapse completion, so a collapse in flight is visible to
+    /// the state machine (re-entry is rejected while it runs).
+    private var collapseTask: Task<Void, Never>?
     /// Pointer over the collapsed flanks: the island material shows.
     private(set) var hovered = false
     /// A fullscreen app covers the notch screen: the island hides.
@@ -120,13 +123,16 @@ final class IslandModel {
         guard expanded != value else { return }
         if value { refreshPublicIPIfNeeded() }
         guard value else {
-            // Staged collapse: content fades first, then the panel shrinks.
+            // One-piece collapse: the shape starts shrinking NOW while the content
+            // fades on top of it; the flanks swap in when the shrink lands — never
+            // mid-flight, which re-laid-out the content and jittered (002).
+            guard !collapsing else { return }
             collapsing = true
-            Task { [weak self] in
-                try? await Task.sleep(for: .seconds(0.15))
+            onExpandedChange?(false)
+            collapseTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(Motion.collapseDuration))
                 self?.expanded = false
                 self?.collapsing = false
-                self?.onExpandedChange?(false)
             }
             return
         }

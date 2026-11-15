@@ -241,7 +241,7 @@ final class IslandWindowController: NSObject {
             preExpandFrame = nil
         }
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.35
+            context.duration = Motion.collapseDuration
             context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             context.allowsImplicitAnimation = true
             panel.setFrame(target, display: true)

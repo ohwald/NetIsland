@@ -290,7 +290,10 @@ enum SelfTest {
             HotKey.toggle()
             check("hotkey action expands the card", model.expanded != wasExpanded)
             HotKey.toggle()
-            try? await Task.sleep(for: .seconds(0.3))
+            // Collapse completes at Motion.collapseDuration (002): poll the flip — a
+            // fixed 0.3 s sleep read mid-flight.
+            for _ in 0..<20 { guard model.expanded != wasExpanded else { break }
+                try? await Task.sleep(for: .seconds(0.05)) }
             check("hotkey action collapses the card", model.expanded == wasExpanded)
 
             // S-022: IOKit reports the stable hardware address as six

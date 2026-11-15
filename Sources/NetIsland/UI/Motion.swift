@@ -11,9 +11,13 @@ nonisolated enum Motion {
         reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.82)
     }
 
-    /// Collapse runs staged: content fades, the shape shrinks, the window
-    /// orders out. Width again, never opacity on the shape.
-    static let dismissShrink: Animation? = .easeIn(duration: 0.25)
+    /// Card content fade during the one-piece collapse: the content fades ON
+    /// the shrinking shape (parallel), never before it (AUDIT.md §2 — exits
+    /// ease-out). Under Reduce Motion the hide is instant; opacity feedback
+    /// survives.
+    static func dismissFade(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeOut(duration: 0.15)
+    }
 
     /// Hover growth: the wing extends from the notch with a spring — the
     /// island morphs like a Live Activity pill, it never slides or jumps.
@@ -40,7 +44,8 @@ nonisolated enum Motion {
         reduceMotion ? nil : .easeOut(duration: 0.2)
     }
 
-    /// How long the card window stays on screen during the staged collapse
-    /// before it orders out (content 0.1 -> shrink 0.25 -> out 0.65).
-    static let dismissOut: TimeInterval = 0.65
+    /// The one-piece collapse clock: the window shrink (AppKit) and the
+    /// card-mounted hold (model) share this single duration, so the flanks
+    /// swap in exactly as the shape lands.
+    static let collapseDuration: TimeInterval = 0.35
 }
