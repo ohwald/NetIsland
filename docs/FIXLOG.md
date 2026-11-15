@@ -327,3 +327,21 @@
   between them — union them into the conservative aggregate. And "source X
   is dead on version Y" needs a per-app census before becoming a ladder
   branch: ControlCenter answering empty did not mean every app did.
+
+## The dodge gap's pass-through survived onto the card
+- Symptom: with the card open, clicks in the collapsed dodge gap's x-range
+  fell straight through; the user could only collapse by clicking the notch
+  strip ("点击其他空白区域不会自动缩回去,还要点击刘海处").
+- Cause: `resize(expanded:)` never cleared `GapPassThroughContainer.gapRange`
+  — the hit-test carve-out computed for the collapsed island kept eating
+  hit-tests on the expanded card whenever a dodge offset existed.
+- Fix: clear `gapRange` to empty on expand; `updateGapRange()` restores it
+  on collapse. The user's dismissal request rides in the same commit: a
+  global click monitor (own-app clicks never reach it — the card's tap and
+  the Settings window keep working) plus an NSTrackingArea away-timer at
+  `CardDismissal.grace` (2.5 s, re-entry cancels), both armed only while
+  expanded and never during automation runs; the self-test drives the
+  trigger directly with an injectable grace.
+- Rule: a hit-test carve-out computed for one window state must be
+  explicitly cleared when the surface changes state — state-scoped geometry
+  needs state-scoped teardown.

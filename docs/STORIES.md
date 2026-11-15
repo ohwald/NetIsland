@@ -546,6 +546,30 @@ Status: todo
 Note: keep any NSStatusItem (pill) refresh low-frequency — frequent status
 item updates hang MenuBarAgent on 27 (CodexBar#2306).
 
+## M12 Card dismissal (2026-11-15)
+
+### S-035 Dismiss the card without a second island click
+As the user, closing the card costs nothing: a click anywhere outside it
+collapses it at once, and if I just move the pointer away the card closes
+itself after a short grace — I never have to hunt for the notch strip.
+Screens: 02-expanded.png
+Depends: S-006, S-028
+Acceptance:
+- [self] A forced away-grace (0.05 s) collapses the card; cancelling the
+  pending trigger leaves it open; the real-event paths stay unarmed during
+  automation (49 checks, 2 new).
+- [manual] Click the desktop / another app / dead menu-bar space while the
+  card is open — it collapses at once. Move the pointer off the card — it
+  collapses after ~2.5 s; coming back within the grace keeps it open.
+  ⌥⌘N-expand with the pointer elsewhere also self-collapses.
+- [snap] Card fixture unaffected — dismissal never arms in snapshot mode.
+Status: done — the report also exposed that the dodge gap's pass-through
+stayed armed on the CARD (clicks in its x-range fell through, which is why
+collapsing meant hunting for the notch strip); cleared on expand, FIXLOG.
+Note: own-app clicks never reach the global monitor by design — the card's
+own tap collapses, and the Settings window's controls keep working while
+the card is up.
+
 ## Final manual checklist (v1 code-complete, 2026-11-06)
 
 All 30 stories are done. Every acceptance line that can be automated is
@@ -612,6 +636,8 @@ source; S-033/S-034 turn this trade-off into the user-selectable ladder.
 - [ ] **S-032** Eyeball all three width tiers light/dark on the island and on the pill.
 - [ ] **S-033** Settings Island pickers: exercise every position × width combination; crowd the bar and watch the ladder land safely, then clear it.
 - [ ] **S-034** Long-menu frontmost app (Xcode-class menus) — the island yields; menus are never covered.
+
+- [ ] **S-035** Card open: click the desktop or another app → collapses at once; pointer away → collapses after ~2.5 s; returning within the grace keeps it open.
 
 ### C. Needs time
 - [ ] **S-018** 30 min collapsed idle on battery — Activity Monitor Energy impact ≤ Low, no animation wakeups.

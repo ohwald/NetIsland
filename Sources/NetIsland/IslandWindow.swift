@@ -251,7 +251,107 @@ final class IslandWindowController: NSObject {
         // collapsed island keeps no shadow — it must read as one surface
         // with the hardware notch.
         panel.hasShadow = expanded
-        if !expanded { updateGapRange() }
+        if expanded {
+            // The dodge gap is a collapsed-state pass-through; on the card
+            // it would eat every click in its x-range, so collapsing meant
+            // hunting for the notch strip (user report 2026-11-15).
+            (panel.contentView as? GapPassThroughContainer)?.gapRange = 0..<0
+            armCardDismissal()
+        } else {
+            updateGapRange()
+            disarmCardDismissal()
+        }
+    }
+
+    // MARK: Card dismissal (2026-11-15 user request)
+
+    /// Global clicks outside the panel collapse the expanded card at once;
+    /// the pointer staying away does so after `dismissalGrace` (re-entry
+    /// cancels). Both paths are armed only while expanded, and never during
+    /// automation runs — snapshot/self-test pointer state is whatever the
+    /// machine happens to be doing. The self-test drives
+    /// `scheduleCardDismissal` directly instead.
+    private var dismissalMonitor: Any?
+    private var dismissalTracking: NSTrackingArea?
+    private var dismissalWork: DispatchWorkItem?
+    /// Injectable so the self-test can watch the trigger fire without
+    /// waiting the real 2.5 s.
+    var dismissalGrace: TimeInterval = CardDismissal.grace
+
+    private func armCardDismissal() {
+        disarmCardDismissal()
+        guard !Snapshot.isActive, !SelfTest.requested else { return }
+        // Own-app clicks never reach a global monitor, so this fires exactly
+        // for clicks on the desktop, other apps, and dead menu-bar space.
+        dismissalMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown]
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.model.expanded else { return }
+                self.model.setExpanded(false)
+            }
+        }
+        if let container = panel?.contentView {
+            let area = NSTrackingArea(rect: .zero,
+                                      options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                      owner: self, userInfo: nil)
+            container.addTrackingArea(area)
+            dismissalTracking = area
+        }
+        // A hotkey-expanded card with the pointer elsewhere is already
+        // "away": arm the grace timer the way an exit would.
+        if !pointerIsOverPanel {
+            scheduleCardDismissal()
+        }
+    }
+
+    private func disarmCardDismissal() {
+        if let monitor = dismissalMonitor {
+            NSEvent.removeMonitor(monitor)
+            dismissalMonitor = nil
+        }
+        if let area = dismissalTracking {
+            panel?.contentView?.removeTrackingArea(area)
+            dismissalTracking = nil
+        }
+        cancelCardDismissal()
+    }
+
+    private var pointerIsOverPanel: Bool {
+        guard let panel else { return false }
+        // NSEvent.mouseLocation and NSWindow frames share the bottom-left
+        // global space.
+        return panel.frame.contains(NSEvent.mouseLocation)
+    }
+
+    /// Internal so the self-test can fire the trigger without the
+    /// automation gate. Re-entry cancels (mouseEntered); firing is a no-op
+    /// if the card already went down another path.
+    func scheduleCardDismissal() {
+        cancelCardDismissal()
+        guard model.expanded else { return }
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.model.expanded else { return }
+                self.model.setExpanded(false)
+            }
+        }
+        dismissalWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + dismissalGrace, execute: work)
+    }
+
+    func cancelCardDismissal() {
+        dismissalWork?.cancel()
+        dismissalWork = nil
+    }
+
+    func mouseEntered(with event: NSEvent) {
+        cancelCardDismissal()
+    }
+
+    func mouseExited(with event: NSEvent) {
+        guard !Snapshot.isActive, !SelfTest.requested else { return }
+        scheduleCardDismissal()
     }
 
     /// The island frame cached when the card opened.
