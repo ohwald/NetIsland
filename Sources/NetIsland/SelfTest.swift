@@ -348,6 +348,8 @@ enum SelfTest {
             check("icon-run sources answer (per-app AX or chain)",
                   !AXExtras.iconFrames().isEmpty
                       || !AXExtras.menuBarChildrenFrames().isEmpty)
+            check("frontmost menu run is readable (S-034)",
+                  AXExtras.frontmostMenuRunEnd() != nil || !AXExtras.trusted)
             let rawChain = AXExtras.menuBarChildrenFrames()
             if !rawChain.isEmpty,
                let screen = IslandWindowController.notchScreen,

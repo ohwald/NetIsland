@@ -51,6 +51,10 @@ enum Island {
     /// chevron so it stays visible and clickable.
     static let cloneClearance: CGFloat = 60
 
+    /// Minimum gap between the frontmost app's menu run and the island's
+    /// left edge (S-034). A run that reaches past this yields the speeds.
+    static let menuClearance: CGFloat = 16
+
     /// Horizontal padding of content inside the card.
     static let cardPadding: CGFloat = 20
 }

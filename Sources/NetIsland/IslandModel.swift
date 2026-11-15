@@ -71,6 +71,16 @@ final class IslandModel {
         menuBarOverflowExpanded = value
     }
 
+    /// The frontmost app's menu run overlaps the island's left flank
+    /// (S-034): the speeds yield until the run clears — same surface
+    /// treatment as the overflow expand, the flanks render nothing.
+    private(set) var flanksSuppressed = false
+
+    func setFlanksSuppressed(_ value: Bool) {
+        guard flanksSuppressed != value else { return }
+        flanksSuppressed = value
+    }
+
     func setDodgeRight(_ value: CGFloat) {
         guard dodgeRight != value else { return }
         dodgeRight = value

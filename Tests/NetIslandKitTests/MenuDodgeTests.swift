@@ -200,3 +200,77 @@ struct MenuDodgeTests {
         #expect(tick(&dodge, icons: icons) == .apply(dodge: 132, leftOnly: false))
     }
 }
+
+/// Table tests for the left-flank guard (S-034): the frontmost app's menu
+/// run vs the island's left edge. Fixture mapping — cutout left = -828; the
+/// live 335 pt ZCode run ends 436.5 pt left of the cutout → -1264.5 here;
+/// a synthetic 900 pt run ends 128.5 pt RIGHT of the cutout → -699.5 (the
+/// guard is defensive: the system never lets menus cross the notch).
+@Suite struct MenuDodgeMenuGuardTests {
+    /// Same golden geometry as MenuDodgeTickTests: notched display SECONDARY
+    /// at -1496..0, primary notchless 0..1920×1080, cutout -828..-668.
+    private let geometry = NotchGeometry(
+        screenFrame: CGRect(x: -1496, y: 113, width: 1496, height: 967),
+        leftArea: CGRect(x: -1496, y: 1052.5, width: 668, height: 27.5),
+        rightArea: CGRect(x: -668, y: 1052.5, width: 668, height: 27.5),
+        topInset: 27.5,
+        metrics: NotchGeometry.Metrics(
+            flank: 84, clearance: 60,
+            pillWidth: 200, pillHeight: 28, pillTopMargin: 8,
+            cardWidth: 340, cardHeight: 468))
+
+    private func tickWithMenus(_ dodge: inout MenuDodge, icons: [CGRect],
+                               menuRunEnd: CGFloat?) -> MenuDodge.Plan {
+        dodge.tick(MenuDodge.Context(
+            eligible: true, geometry: geometry, primaryHeight: 1080,
+            ownWindow: 1, axIcons: icons, legacyWindows: [],
+            slot: 56, menuRunEnd: menuRunEnd, menuClearance: 16))
+    }
+
+    @Test func collidingMenuRunSuppressesImmediately() {
+        // Left-only left edge = -1112 (slot + two flanks + clearance); a run
+        // ending at -1100 (+16 clearance) reaches past it — the safe state
+        // engages on the FIRST tick, no debounce.
+        var dodge = MenuDodge()
+        #expect(tickWithMenus(&dodge, icons: [], menuRunEnd: -1100) == .suppress)
+    }
+
+    @Test func clearingMenuRunKeepsLeftOnly() {
+        // The live 335 pt ZCode run translated into fixture space ends far
+        // left of the island's left edge — no constraint, left-only applies.
+        var dodge = MenuDodge()
+        #expect(tickWithMenus(&dodge, icons: [], menuRunEnd: -1264.5)
+                == .apply(dodge: 0, leftOnly: true))
+    }
+
+    @Test func synthetic900ptRunSuppresses() {
+        var dodge = MenuDodge()
+        #expect(tickWithMenus(&dodge, icons: [], menuRunEnd: -699.5) == .suppress)
+    }
+
+    @Test func collidingMenusSuppressEvenWhenTwoSidedFits() {
+        // The right side fits (hug), but the two-sided left edge (-968) is
+        // under the run: suppress wins over the layout decision.
+        var dodge = MenuDodge()
+        #expect(tickWithMenus(&dodge, icons: [CGRect(x: -600, y: 0, width: 56, height: 24)],
+                              menuRunEnd: -940) == .suppress)
+    }
+
+    @Test func clearingMenusReleaseSuppressThroughTheDebounce() {
+        // Suppress resets the debounce; after the run clears, two-sided
+        // needs its two confirming ticks again.
+        let icons = [CGRect(x: -600, y: 0, width: 56, height: 24)]
+        var dodge = MenuDodge()
+        #expect(tickWithMenus(&dodge, icons: icons, menuRunEnd: -940) == .suppress)
+        #expect(tickWithMenus(&dodge, icons: icons, menuRunEnd: nil) == .hold)
+        #expect(tickWithMenus(&dodge, icons: icons, menuRunEnd: nil)
+                == .apply(dodge: 132, leftOnly: false))
+    }
+
+    @Test func unreadableMenusFailOpen() {
+        // nil menuRunEnd = no left constraint: the right-side decision stands.
+        var dodge = MenuDodge()
+        #expect(tickWithMenus(&dodge, icons: [], menuRunEnd: nil)
+                == .apply(dodge: 0, leftOnly: true))
+    }
+}

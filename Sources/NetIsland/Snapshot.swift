@@ -54,6 +54,12 @@ enum Snapshot {
                 try? await Task.sleep(for: .seconds(0.15))
                 controller.refreshDodge()
             }
+            // Agent fixture (S-034): the flanks yielding to a colliding menu
+            // run — the surface renders nothing, leaving the menu bar fully
+            // legible.
+            if ProcessInfo.processInfo.environment["APP_SNAPSHOT_MENUCOLLIDE"] == "1" {
+                IslandWindowController.shared.model.setFlanksSuppressed(true)
+            }
             // The island strip shows the REAL system menu bar — NSApp
             // appearance cannot restyle it, so capture once as-is.
             if only?.contains("island") ?? true {

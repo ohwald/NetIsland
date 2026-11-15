@@ -35,15 +35,29 @@ public struct MenuDodge {
         public var axIcons: [CGRect]
         /// On-screen windows from `WindowList` (top-left origin).
         public var legacyWindows: [WindowList.Entry]
+        /// The collapsed island's slot width (the model's region slot) — the
+        /// left-flank guard needs it to place the island's left edge.
+        public var slot: CGFloat
+        /// Global x where the frontmost app's menu run ends (top-left-origin
+        /// space, x shared with NSScreen), or nil when unreadable — nil
+        /// fails OPEN: no left constraint (S-034).
+        public var menuRunEnd: CGFloat?
+        /// Minimum gap between the menu run's end and the island's left edge.
+        public var menuClearance: CGFloat
 
         public init(eligible: Bool, geometry: NotchGeometry, primaryHeight: CGFloat,
-                    ownWindow: Int?, axIcons: [CGRect], legacyWindows: [WindowList.Entry]) {
+                    ownWindow: Int?, axIcons: [CGRect], legacyWindows: [WindowList.Entry],
+                    slot: CGFloat = 0, menuRunEnd: CGFloat? = nil,
+                    menuClearance: CGFloat = 16) {
             self.eligible = eligible
             self.geometry = geometry
             self.primaryHeight = primaryHeight
             self.ownWindow = ownWindow
             self.axIcons = axIcons
             self.legacyWindows = legacyWindows
+            self.slot = slot
+            self.menuRunEnd = menuRunEnd
+            self.menuClearance = menuClearance
         }
     }
 
@@ -51,6 +65,10 @@ public struct MenuDodge {
     /// engaged layout decision; `.hold` means keep the current frame.
     public enum Plan: Equatable {
         case apply(dodge: CGFloat, leftOnly: Bool)
+        /// The frontmost app's menu run overlaps the island's left flank:
+        /// the speeds yield entirely (S-034) — engaged immediately like the
+        /// safe left-only state, re-shown through the normal debounce.
+        case suppress
         case hold
     }
 
@@ -118,6 +136,19 @@ public struct MenuDodge {
         // consecutive fitting measurements.
         let decision = context.geometry.layoutDecision(
             occupied: occupied, leadingGap: leadingGap, notchRight: notchRight)
+        // Left-flank guard (S-034): the frontmost app's menu run must clear
+        // the island's left edge by menuClearance — unreadable menus fail
+        // open. A collision suppresses the flanks immediately (safe state,
+        // like left-only); re-showing goes through the normal debounce.
+        if let menuEnd = context.menuRunEnd,
+           let frame = context.geometry.islandFrame(slot: context.slot,
+                                                    dodge: decision.dodge,
+                                                    leftOnly: decision.leftOnly),
+           menuEnd + context.menuClearance > frame.minX {
+            pendingLayout = nil
+            pendingLayoutCount = 0
+            return .suppress
+        }
         if decision.leftOnly {
             // Safe state: engage immediately.
             pendingLayout = nil

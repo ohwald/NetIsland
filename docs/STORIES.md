@@ -543,7 +543,19 @@ Acceptance:
   poll stays as backstop either way.
 - [manual] Rapid switching (Finder → Xcode → Safari) — clusters settle
   without jumping (S-030 stability holds).
-Status: todo
+Status: done — executed 2026-11-15 BEFORE S-033 by user call (the live
+left-flank collision with a long-menu browser frontmost made it the
+priority), so the response ladder is v1: the verdict routes to a SUPPRESS
+gate (flanks render nothing, the overflow-expand treatment) and the
+tier-down rung lands with S-033's ladder. 86 unit tests (6 new menu-guard
+table cases incl. the live 335 pt run translated into fixture space and a
+synthetic 900 pt run), 50 self-test checks (the frontmost run readable),
+suppressed-state snapshot fixture (APP_SNAPSHOT_MENUCOLLIDE=1) captured
+empty. The AXObserver push probe is DEFERRED, not refused: the frontmost
+switch is the dominant trigger (menu titles rarely change while an app
+stays frontmost) and the 5 s poll backstops the rest — revisit only if a
+live gap shows. Live-collision report 2026-11-15: the fixed-field flanks
+overlapped a browser's 帮助 menu; after this card the speeds yield instead.
 Note: keep any NSStatusItem (pill) refresh low-frequency — frequent status
 item updates hang MenuBarAgent on 27 (CodexBar#2306).
 

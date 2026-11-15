@@ -116,6 +116,23 @@ enum AXExtras {
         return out
     }
 
+    /// Global x where the frontmost app's menu run ends (top-left-origin
+    /// space — x is shared with NSScreen coordinates), or nil when the AX
+    /// tree is unreadable. The run starts at the Apple menu (~10 pt) and
+    /// its max maxX is the left flank's constraint (S-034).
+    static func frontmostMenuRunEnd() -> CGFloat? {
+        guard let front = NSWorkspace.shared.frontmostApplication else { return nil }
+        let app = AXUIElementCreateApplication(front.processIdentifier)
+        guard let raw = value(app, "AXMenuBar") else { return nil }
+        let bar = raw as! AXUIElement
+        var maxX: CGFloat?
+        for item in (value(bar, "AXChildren") as? [AXUIElement]) ?? [] {
+            guard let frame = attributeFrame(of: item), frame.width > 0 else { continue }
+            maxX = max(maxX ?? 0, frame.maxX)
+        }
+        return maxX
+    }
+
     /// `AXIdentifier` of macOS's overflow toggle on EVERY display.
     /// MenuBarAgent exposes one AXWindow per display and the toggles are
     /// independent: macOS clones the status-item row onto a secondary menu

@@ -159,6 +159,16 @@ final class IslandWindowController: NSObject {
         }
         RunLoop.main.add(dodgeTimer, forMode: .common)
         self.dodgeTimer = dodgeTimer
+        // S-034: a frontmost switch swaps the app-menu run instantly — the
+        // run's width is the left flank's constraint, so remeasure NOW
+        // instead of waiting the 5 s poll. The poll stays as the backstop
+        // for slower changes (clock width, indicators, Live Activities).
+        frontmostObserver = NotificationCenter.default.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshDodge() }
+        }
         refreshDodge()
         model.start()
         refreshOverflowMonitoring()
@@ -372,6 +382,9 @@ final class IslandWindowController: NSObject {
     /// Polls macOS's "show hidden menu bar items" toggle while the matching
     /// Settings switch is on.
     private var overflowTimer: Timer?
+    /// Fires the dodge remeasure on frontmost switches (S-034) — the app
+    /// menu run, the left flank's constraint, changes with the frontmost app.
+    private var frontmostObserver: NSObjectProtocol?
     /// Ask for Accessibility at most once per launch when the AX read is
     /// denied — a re-signed ad-hoc build loses its previous TCC grant.
     private var askedForAccessibility = false
@@ -491,9 +504,21 @@ final class IslandWindowController: NSObject {
             primaryHeight: NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY,
             ownWindow: panel.windowNumber,
             axIcons: Self.measuredIcons(geometry: geometry),
-            legacyWindows: WindowList.onScreen()))
-        if case .apply(let dodge, let leftOnly) = plan {
+            legacyWindows: WindowList.onScreen(),
+            slot: model.regionSlotWidth,
+            menuRunEnd: AXExtras.frontmostMenuRunEnd(),
+            menuClearance: Island.menuClearance))
+        switch plan {
+        case .apply(let dodge, let leftOnly):
+            model.setFlanksSuppressed(false)
             applyLayout((dodge: dodge, leftOnly: leftOnly), panel: panel, on: screen)
+        case .suppress:
+            // The frontmost app's menus reach the flank: the speeds yield
+            // (S-034). The frame stays — an empty surface is invisible and
+            // the next clearing tick re-applies through the debounce.
+            model.setFlanksSuppressed(true)
+        case .hold:
+            break
         }
         updateGapRange()
     }
