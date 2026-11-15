@@ -353,6 +353,21 @@ enum SelfTest {
             check("flank source defaults to total (S-036)",
                   UserDefaults.standard.object(forKey: "flankSource") != nil
                       || model.flankSource == .total)
+
+            // S-037: a totals reset zeroes the display and anchors the
+            // baseline. The persisted keys are saved and restored — but the
+            // in-memory baseline stays at this run's anchor, so the real
+            // totals restart from this selftest run (dev-machine cost).
+            let totalsKeys = ["totalsBaselineIn", "totalsBaselineOut", "totalsResetDate"]
+            let savedTotals = totalsKeys.map { ($0, UserDefaults.standard.object(forKey: $0)) }
+            model.resetTotals()
+            check("totals reset zeroes the display (S-037)",
+                  model.totalsIn == 0 && model.totalsOut == 0
+                      && model.totalsResetDate != nil)
+            for (key, value) in savedTotals {
+                if let value { UserDefaults.standard.set(value, forKey: key) }
+                else { UserDefaults.standard.removeObject(forKey: key) }
+            }
             let rawChain = AXExtras.menuBarChildrenFrames()
             if !rawChain.isEmpty,
                let screen = IslandWindowController.notchScreen,

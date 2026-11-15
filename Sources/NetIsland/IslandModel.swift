@@ -31,9 +31,19 @@ final class IslandModel {
     /// Split source: the two interfaces the flanks break out (top by current
     /// speed, displayed name-ordered so rows never swap positions).
     private(set) var flankRows: [InterfaceSpeed] = []
-    /// Cumulative bytes since boot across non-hidden interfaces.
+    /// Cumulative bytes across non-hidden interfaces, minus the reset
+    /// baseline: since boot until a reset, then since that reset (S-037).
     private(set) var totalsIn: Double = 0
     private(set) var totalsOut: Double = 0
+    /// When the totals were last zeroed (nil = counting since boot).
+    private(set) var totalsResetDate: Date?
+    /// The kernel counters at the last reset (persisted). Raw totals below
+    /// the baseline mean the kernel reset (reboot, interface reattach) —
+    /// the baseline re-anchors there so the display never goes negative.
+    @ObservationIgnored private var totalsBaselineIn: Double = 0
+    @ObservationIgnored private var totalsBaselineOut: Double = 0
+    @ObservationIgnored private var rawTotalsIn: Double = 0
+    @ObservationIgnored private var rawTotalsOut: Double = 0
     /// name → ip strings for the detail rows, refreshed on every poll.
     private(set) var addresses: [String: [String]] = [:]
     /// Public IP and region from a geo-IP fetch; refreshed when the network
@@ -97,6 +107,25 @@ final class IslandModel {
             flankSource = FlankSource(
                 rawValue: UserDefaults.standard.string(forKey: "flankSource") ?? "") ?? .total
         }
+        // The totals reset baseline survives relaunch; reboots re-baseline
+        // automatically because the kernel counters restart near zero.
+        totalsBaselineIn = UserDefaults.standard.double(forKey: "totalsBaselineIn")
+        totalsBaselineOut = UserDefaults.standard.double(forKey: "totalsBaselineOut")
+        totalsResetDate = UserDefaults.standard.object(forKey: "totalsResetDate") as? Date
+    }
+
+    /// Zeroes the displayed totals: the current kernel counters become the
+    /// new baseline (persisted, so a reset survives relaunch; a reboot's
+    /// counter reset re-anchors automatically, S-037).
+    func resetTotals() {
+        totalsBaselineIn = rawTotalsIn
+        totalsBaselineOut = rawTotalsOut
+        totalsResetDate = Date()
+        totalsIn = 0
+        totalsOut = 0
+        UserDefaults.standard.set(totalsBaselineIn, forKey: "totalsBaselineIn")
+        UserDefaults.standard.set(totalsBaselineOut, forKey: "totalsBaselineOut")
+        UserDefaults.standard.set(totalsResetDate, forKey: "totalsResetDate")
     }
 
     func setFlankSource(_ value: FlankSource) {
@@ -425,8 +454,15 @@ final class IslandModel {
             rows.append(speed)
         }
         interfaces = Array(rows.prefix(8))
-        totalsIn = Double(now.filter { !InterfaceSpeed.hidden($0.name) }.reduce(0) { $0 + $1.bytesIn })
-        totalsOut = Double(now.filter { !InterfaceSpeed.hidden($0.name) }.reduce(0) { $0 + $1.bytesOut })
+        rawTotalsIn = Double(now.filter { !InterfaceSpeed.hidden($0.name) }.reduce(0) { $0 + $1.bytesIn })
+        rawTotalsOut = Double(now.filter { !InterfaceSpeed.hidden($0.name) }.reduce(0) { $0 + $1.bytesOut })
+        // The kernel counters reset on reboot or interface reattach: a raw
+        // total below the baseline re-anchors it, so the displayed total
+        // never goes negative (S-037).
+        if rawTotalsIn < totalsBaselineIn { totalsBaselineIn = rawTotalsIn }
+        if rawTotalsOut < totalsBaselineOut { totalsBaselineOut = rawTotalsOut }
+        totalsIn = max(0, rawTotalsIn - totalsBaselineIn)
+        totalsOut = max(0, rawTotalsOut - totalsBaselineOut)
         addresses = Traffic.addresses()
         // Split-source rows (S-036): top two by current speed, displayed
         // name-ordered so the rows never swap positions.

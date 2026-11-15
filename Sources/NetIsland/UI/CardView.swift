@@ -129,6 +129,26 @@ struct CardView: View {
             connectionRow
             totalRow("Total Download", model.totalsIn, arrow: "↓")
             totalRow("Total Upload", model.totalsOut, arrow: "↑")
+            // S-037: the totals count since boot until reset; the reset
+            // anchors the baseline at the current kernel counters. When a
+            // reset exists, the window is stated beside the button.
+            HStack(spacing: Space.xs) {
+                Spacer()
+                if let reset = model.totalsResetDate {
+                    Text("since \(reset.formatted(date: .omitted, time: .shortened))")
+                        .font(.caption2)
+                        .foregroundStyle(Surface.islandSecondary)
+                }
+                Button {
+                    model.resetTotals()
+                } label: {
+                    Label("Reset", systemImage: "arrow.counterclockwise")
+                        .font(.caption)
+                        .foregroundStyle(Surface.islandSecondary)
+                }
+                .buttonStyle(.plain)
+                .help("Zero the totals (the kernel counters since boot become the new baseline)")
+            }
         }
     }
 
