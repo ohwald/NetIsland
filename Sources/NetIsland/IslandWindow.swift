@@ -354,10 +354,10 @@ final class IslandWindowController: NSObject {
 
     /// Measures the status-item run beside the notch and widens the window so
     /// the right flank sits in free space — the icons behind the dodge gap
-    /// stay visible and clickable. Measurement is AX-first (macOS 27
-    /// composites icons inside the menu-bar window, invisible to
-    /// CGWindowList); the layer-25 window scan covers older builds. Capped
-    /// at two flanks; skipped while the card is open.
+    /// stay visible and clickable. Measurement follows the source ladder
+    /// (`measuredIcons`); the layer-25 window scan covers builds old enough
+    /// to still expose per-item windows. Capped at two flanks; skipped while
+    /// the card is open.
     ///
     /// The flip, the AX × legacy merge, the layout decision and the
     /// two-confirmation debounce live in Kit's `MenuDodge.tick` — this
@@ -372,17 +372,35 @@ final class IslandWindowController: NSObject {
               screen.auxiliaryTopRightArea != nil,
               UserDefaults.standard.object(forKey: "dodgeIcons") == nil
                   || UserDefaults.standard.bool(forKey: "dodgeIcons") else { return }
+        let geometry = Self.geometry(on: screen)
         let plan = dodgeConductor.tick(MenuDodge.Context(
             eligible: true,
-            geometry: Self.geometry(on: screen),
+            geometry: geometry,
             primaryHeight: NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY,
             ownWindow: panel.windowNumber,
-            axIcons: AXExtras.iconFrames().map(\.frame),
+            axIcons: Self.measuredIcons(geometry: geometry),
             legacyWindows: WindowList.onScreen()))
         if case .apply(let dodge, let leftOnly) = plan {
             applyLayout((dodge: dodge, leftOnly: leftOnly), panel: panel, on: screen)
         }
         updateGapRange()
+    }
+
+    /// The icon-run source ladder (S-031): per-app `AXExtrasMenuBar` first
+    /// (macOS 26–27.1, where each app exposes its own extras tree); on 27.2+
+    /// those trees answer empty — the MenuBarAgent composite's own AX
+    /// children carry every item, and `MenuBarChain` filters the visible
+    /// run out of the parked-hidden pile. Both sources report top-left-
+    /// origin frames, `MenuDodge.tick`'s input contract.
+    private static func measuredIcons(geometry: NotchGeometry) -> [CGRect] {
+        let perApp = AXExtras.iconFrames().map(\.frame)
+        if !perApp.isEmpty { return perApp }
+        guard let left = geometry.leftArea, let right = geometry.rightArea else { return [] }
+        // AX frames are top-left-origin; x is shared with NSScreen
+        // coordinates (only y flips), so the cutout's x-range carries over.
+        let cutout = CGRect(x: left.maxX, y: 0,
+                            width: right.minX - left.maxX, height: geometry.topInset)
+        return MenuBarChain.visible(frames: AXExtras.menuBarChildrenFrames(), cutout: cutout)
     }
 
     /// Applies a measured layout decision to the panel.

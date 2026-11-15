@@ -463,7 +463,12 @@ Acceptance:
   cutout; expanding hidden icons still hides the speeds (S-027 path).
 - [snap] At-rest flanks unchanged in light/dark (left-only default on
   crowded bars is preserved).
-Status: todo
+Status: done — 77 unit tests (11 new: 8 chain-filter, 3 tick-on-chain from
+the probe snapshot), 46 self-test checks (3 new, live on 27.2), release
+build + restart. The crowded live bar (gap 75 < flank+8, occupied 751.5)
+correctly stays left-only — the two-sided revival manifests on compact
+runs (table cases from the same probe snapshot). MenuBarAgent's twin
+windows forced a source-level merge, see FIXLOG.
 Note: the source ladder per version — 26 / 27.0–27.1: per-app
 `AXExtrasMenuBar` + layer-25 windows (27.0.1 dodge verified live 2026-11-05);
 27.2+: MenuBarAgent chain (probe 2026-11-15); left run via frontmost

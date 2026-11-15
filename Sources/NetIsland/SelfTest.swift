@@ -299,6 +299,30 @@ enum SelfTest {
             }
             print("AX trusted (this process) = \(AXExtras.trusted)")
             print("AX overflow identifiers (all displays) = \(AXExtras.overflowIdentifiers())")
+            // S-031: the icon-run source ladder — per-app AX on 26–27.1,
+            // the MenuBarAgent composite chain on 27.2+. With the grant at
+            // least one source must answer on this OS build, and the chain
+            // filter must hand the tick a sorted, non-overlapping run.
+            check("icon-run source ladder answers (per-app AX or chain)",
+                  !AXExtras.iconFrames().isEmpty
+                      || !AXExtras.menuBarChildrenFrames().isEmpty)
+            let rawChain = AXExtras.menuBarChildrenFrames()
+            if !rawChain.isEmpty,
+               let screen = IslandWindowController.notchScreen,
+               screen.auxiliaryTopLeftArea != nil,
+               let auxL = screen.auxiliaryTopLeftArea,
+               let auxR = screen.auxiliaryTopRightArea {
+                let chain = MenuBarChain.visible(
+                    frames: rawChain,
+                    cutout: CGRect(x: auxL.maxX, y: 0,
+                                   width: auxR.minX - auxL.maxX,
+                                   height: screen.safeAreaInsets.top))
+                check("chain filter keeps the visible run (S-031)",
+                      !chain.isEmpty,
+                      "raw \(rawChain.count) children → \(chain.count) visible")
+                check("live chain is a sorted, non-overlapping run (S-031)",
+                      zip(chain, chain.dropFirst()).allSatisfy { $1.minX >= $0.maxX })
+            }
             // S-028: the Card is the only surface, so Settings must be
             // reachable without a main window's menu bar.
             check("Settings opener is wired for the Card footer",

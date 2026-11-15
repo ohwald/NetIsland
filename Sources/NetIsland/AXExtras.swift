@@ -35,8 +35,11 @@ enum AXExtras {
     }
 
     private static var canaryReadable: Bool {
-        guard let controlCenter else { return false }
-        return readExtras(of: controlCenter).1
+        if let controlCenter, readExtras(of: controlCenter).1 { return true }
+        // macOS 27.2: the per-app extras trees answer empty (the icons live
+        // in the MenuBarAgent composite) — the composite's own readable
+        // children are the canary there.
+        return !menuBarChildrenFrames().isEmpty
     }
 
     /// (frame, owning app name) for every visible status icon.
@@ -56,6 +59,39 @@ enum AXExtras {
             }
         }
         return out
+    }
+
+    /// Raw frames of every child of every MenuBarAgent window (top-left
+    /// origin, exactly as AX reports them). macOS 27.2 composites ALL
+    /// status items — visible and parked-hidden — into these windows;
+    /// `MenuBarChain.visible` filters the visible run. [] when the AX tree
+    /// cannot be read (grant missing / re-signed), matching `iconFrames()`.
+    ///
+    /// MenuBarAgent exposes one window per bar, but this build lists the
+    /// SAME bar twice (two identical full-width windows on one display —
+    /// live probe 2026-11-15). Identical-bar windows are merged by value:
+    /// their children describe the same items, and the cross-window twins
+    /// would all trip `MenuBarChain`'s overlap rule and kill the run.
+    static func menuBarChildrenFrames() -> [CGRect] {
+        guard let windows = menuBarWindows() else { return [] }
+        var bars: [(frame: CGRect, items: [CGRect])] = []
+        for window in windows {
+            guard let frame = attributeFrame(of: window) else { continue }
+            let items = ((value(window, "AXChildren") as? [AXUIElement]) ?? [])
+                .compactMap { child -> CGRect? in
+                    guard let f = attributeFrame(of: child),
+                          f.width > 0, f.height > 0 else { return nil }
+                    return f
+                }
+            if let i = bars.firstIndex(where: { $0.frame == frame }) {
+                for item in items where !bars[i].items.contains(item) {
+                    bars[i].items.append(item)
+                }
+            } else {
+                bars.append((frame, items))
+            }
+        }
+        return bars.flatMap(\.items)
     }
 
     /// `AXIdentifier` of macOS's overflow toggle on EVERY display.

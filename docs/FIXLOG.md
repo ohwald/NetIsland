@@ -280,3 +280,24 @@
   permission as enabling a feature and re-verify its geometry. Never assume
   a partial AX enumeration means the space past the last icon is free; bound
   any displacement derived from it.
+
+## MenuBarAgent's twin windows killed the whole icon chain
+- Symptom: the S-031 self-test read 48 composite children and the chain
+  filter returned 0 visible icons — the revived two-sided measurement was
+  dead on arrival even though the same fixture passed as a table test.
+- Cause: MenuBarAgent on 27.2 exposes the SAME bar twice (two identical
+  full-width AXWindows whose children differ only in order — live probe
+  2026-11-15). Every icon therefore has a cross-window twin at the exact
+  same frame, and `MenuBarChain`'s overlap rule — built to drop the
+  parked-hidden pile — dropped the visible run with it.
+- Fix: merge identical-bar windows at the source
+  (`AXExtras.menuBarChildrenFrames`): windows with equal frames contribute
+  their children as a value-union; only distinct bars concatenate. Within
+  one bar the overlap rule keeps its meaning (parked copies stack, visible
+  icons tile), and the 46-check self-test went green on the real bar.
+- Rule: a filter keyed on "overlaps another frame" assumes each frame
+  appears once — dedupe duplicated SOURCES before deduping frames. The
+  table fixture was built from ONE window's children; the defect only
+  existed across windows, so only a live check on the real bar could catch
+  it — run the self-test before trusting a fixture built from a partial
+  read.
