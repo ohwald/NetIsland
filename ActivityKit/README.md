@@ -37,7 +37,13 @@ these files cannot even type-check there — that is why they live outside
    was CONFIRMED to work on this machine for third parties (2026-11-16:
    an NBA app's compact pills in the bar + an expanded card — screen
    capture), so the surface itself is live on 27.2; our own request waits
-   for the 27.3 availability gate.
+   for the 27.3 availability gate. **The gate matches the SDK**: the
+   27.3 SDK's `ActivityKit` swiftinterface annotates the Mac APIs
+   `@available(iOS 16.2, macOS 27.3, macCatalyst 27.3, *)` — the third-
+   party pills render on 27.2 via IPHONE MIRRORING (macOS 26 feature: iOS
+   apps' Live Activities appear in the Mac menu bar; the iOS API exists
+   since 16.2), not via a Mac-side request. Our Mac app must use the Mac
+   API, which is genuinely 27.3 — do not lower the gate.
 5. If the extension does not load (principal-class lookup with a manual
    `@main` build is unproven [U]), try adding
    `NSExtensionPrincipalClass` = `NetSpeedActivityBundle` to the appex
