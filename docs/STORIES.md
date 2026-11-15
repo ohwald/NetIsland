@@ -430,6 +430,112 @@ Note: once Accessibility was granted (made durable by the stable signing
   The 27.2 AX read only sees SOME of those widgets, so "the space past the
   run" is not actually empty. See FIXLOG.
 
+## M11 Flexible island layout (2026-11-15)
+
+User brief: the island's STYLE must be flexible — position and width are
+user-selectable (straddle the notch, left-only, …; wide / medium / narrow),
+with the measured-fit logic as the adaptive layer on top. Decisions made
+2026-11-15: right-only position deferred to Later (little value); Wide =
+values + IP + country + a speed-trend strip; default Auto + Medium, but the
+auto width RECOMMENDS by measured room — enough room → Wide, tight →
+Compact. Measurement evidence for all of this is the 2026-11-15 live probe
+(docs/research/platform.md): on 27.2 the per-item windows are gone, but the
+MenuBarAgent AX tree exposes the visible icon run with true screen frames —
+so every position option has a real measurement source on every supported
+version. ("As the user" phrasing per story.)
+
+### S-031 Measure the icon run from MenuBarAgent's AX tree (27.2+)
+As the user, the two-sided layout works again on macOS 27.2 — the ↑ flank
+clears the visible icons instead of always retreating left-only.
+Screens: 01-island.png
+Depends: S-020, S-030
+Acceptance:
+- [unit] Chain filter (Kit): fed the live 25-child snapshot (15 visible
+  icons tiling 1031.5..1708 with 8–16 pt gaps, the `menu-bar-overflow-indicator`
+  button at 1006.5, 9 hidden items parked at 913..1023 overlapping the
+  cutout), it returns exactly the tiling chain — frames intersecting the
+  cutout zone and overlapping/parked frames drop.
+- [unit] `MenuDodge.tick` on chain-measured extents: a compact run revives
+  the two-sided hug; a run beyond the two-flank cap stays left-only (table
+  cases, S-030 live numbers included).
+- [self] On this 27.2 Mac with the grant: the dodge re-measures from the
+  chain every 5 s; a compact run produces the two-sided frame spanning the
+  cutout; expanding hidden icons still hides the speeds (S-027 path).
+- [snap] At-rest flanks unchanged in light/dark (left-only default on
+  crowded bars is preserved).
+Status: todo
+Note: the source ladder per version — 26 / 27.0–27.1: per-app
+`AXExtrasMenuBar` + layer-25 windows (27.0.1 dodge verified live 2026-11-05);
+27.2+: MenuBarAgent chain (probe 2026-11-15); left run via frontmost
+`AXMenuBar` on every version (read 10..335 live on 27.2). platform.md's
+"~320 pt offset" was a misreading of the parked hidden items, corrected
+there. Third-party menu-bar managers are broken on 27 — we measure what is
+VISIBLE, so managed/hidden icons need no special casing.
+
+### S-032 Flank width tiers: Compact / Medium / Wide
+As the user, I choose how much the flanks show: Compact keeps arrow +
+number, Medium is today's readout, and Wide turns the bar into a tiny
+dashboard — values, country + IP, and a mini speed-trend strip.
+Screens: 01-island.png, 03-pill.png
+Depends: S-003, S-012, S-016
+Acceptance:
+- [unit] `SpeedFormat` compact variant (arrow + 1 decimal, no unit) — table
+  cases across magnitudes; Medium stays byte-identical to today's output.
+- [unit] Wide composes from existing state only: cached GeoIP country/IP
+  (no new queries) + the 60-sample ring for the mini strip; slot widths per
+  tier are Layout constants feeding `NotchGeometry.islandFrame(slotWidth:)`.
+- [snap] Three tiers × light/dark inside the 32 pt band; tabular digits; no
+  jitter on digit roll; the pill (notchless) inherits the tiers.
+Status: todo
+Note (user decision 2026-11-15): Wide's exact composition (one or two rows,
+strip height) finalizes during implementation under the 32 pt budget,
+snapshot-verified against the design system's section rhythm.
+
+### S-033 Position picker + fit-based width recommendation
+As the user, I pick where the island lives — Auto, Straddle, or Left flank —
+and how wide it is; on Auto the app recommends by measured room: enough
+space → Wide, tight → Compact, default Medium.
+Screens: 05-settings (new), 01-island.png
+Depends: S-031, S-032
+Acceptance:
+- [unit] Ladder verdict in Kit: chosen (position, width) → same position,
+  width down one tier → position down (Straddle → Left) → hide-speeds gate
+  (S-027/S-029 path); each step only when measurement proves collision; the
+  never-cover-menus/icons invariant sits above every choice.
+- [unit] Auto width = widest tier whose slot fits the measured flank budget,
+  with the two-confirmation debounce governing transitions (enter degraded
+  immediate, leave after two identical fits).
+- [snap] Settings gains an Island section: Position (Auto / Straddle /
+  Left flank) + Width (Auto / Wide / Medium / Compact) with mini previews,
+  English copy, same picker style as Theme.
+- [self] Crowd the bar → the ladder lands a safe frame; clear it → the
+  chosen mode returns after two confirmations; no jumps in between (S-030).
+Status: todo
+Note (user decisions 2026-11-15): right-only deferred (Later list);
+defaults Auto + Medium; notchless screens hide the position picker (pill is
+the only position) but keep the width picker.
+
+### S-034 Left-flank menu protection + event-driven remeasure
+As the user, a frontmost app with long menus is never covered — the island
+yields instead — and position/width re-evaluate the moment I switch apps,
+not at the next 5 s poll.
+Screens: 01-island.png
+Depends: S-031, S-033
+Acceptance:
+- [unit] Left verdict in Kit: frontmost menu-run end (AXMenuBar) + clearance
+  vs the island's left edge → response = width tier down, then the
+  hide-speeds gate; table cases incl. the 335 pt ZCode run and a synthetic
+  900 pt run.
+- [self] Frontmost-change (NSWorkspace) triggers an immediate remeasure;
+  screen-parameter changes re-read geometry; an AXObserver on MenuBarAgent
+  is probed for push updates ([U] remote observe may be refused) — the 5 s
+  poll stays as backstop either way.
+- [manual] Rapid switching (Finder → Xcode → Safari) — clusters settle
+  without jumping (S-030 stability holds).
+Status: todo
+Note: keep any NSStatusItem (pill) refresh low-frequency — frequent status
+item updates hang MenuBarAgent on 27 (CodexBar#2306).
+
 ## Final manual checklist (v1 code-complete, 2026-11-06)
 
 All 30 stories are done. Every acceptance line that can be automated is
@@ -461,6 +567,11 @@ after launch. Both escapes still apply: expanding the hidden icons hides the
 speeds (S-027/S-029, live 1 → 0 → 1), and Settings > Display >
 `Main display (pill)` gives the readout its own opaque surface (S-025).
 
+Superseded 2026-11-15: per-item extents ARE measurable on 27.2 — the
+MenuBarAgent AX tree exposes the visible run with true screen frames
+(docs/research/platform.md probe). M11 (S-031) builds the measurement
+source; S-033/S-034 turn this trade-off into the user-selectable ladder.
+
 ### A. Needs a different network or hardware (not available on this Mac)
 - [ ] **S-001** Large download vs Stats — need a link sustaining >10 MB/s; this Clash TUN tops out at <0.1 MB/s. Start a download; island and Stats must agree within a few percent.
 - [ ] **S-005** VPN on — enable a tunnel; island must follow the utun/ppp interface, not the physical NIC.
@@ -487,6 +598,11 @@ speeds (S-027/S-029, live 1 → 0 → 1), and Settings > Display >
 - [ ] **S-021** Run the Card flow keyboard-only and with VoiceOver, plus Accessibility Inspector — section headers are headings, headline and Curve have spoken labels, Connection does not rely on color.
 - [ ] **S-028** Physically click `Settings…` and `Quit` in the Card footer — Quit actually ends the app; the tap-to-collapse gesture does not swallow the buttons.
 
+- [ ] **S-031** On 27.2 with the grant: a compact icon run revives the two-sided hug spanning the cutout; expanding hidden icons still hides the speeds.
+- [ ] **S-032** Eyeball all three width tiers light/dark on the island and on the pill.
+- [ ] **S-033** Settings Island pickers: exercise every position × width combination; crowd the bar and watch the ladder land safely, then clear it.
+- [ ] **S-034** Long-menu frontmost app (Xcode-class menus) — the island yields; menus are never covered.
+
 ### C. Needs time
 - [ ] **S-018** 30 min collapsed idle on battery — Activity Monitor Energy impact ≤ Low, no animation wakeups.
 
@@ -494,6 +610,7 @@ speeds (S-027/S-029, live 1 → 0 → 1), and Settings > Display >
 - [ ] System Live Activity rendering — ActivityKit/README.md upgrade checklist. Blocked on the 27.3 hosting surface, and on this Mac (MacBookPro18,2 / M1 Max) lacking OLED Dynamic Island hardware. Not a v1 goal; see docs/research/dynamic-island.md.
 
 ## Later (v2 candidates)
+- Right-flank-only position — mirror of left-only; deferred 2026-11-15 (little value, geometry + measurement ready if wanted). (S-033)
 - Per-process network usage ranking — `nettop` works without root; cost is polling/parsing and pid→name mapping. (S-023)
 - Wi-Fi SSID/RSSI details — needs a Location Services prompt and a new Info.plist key; breaks v1's no-prompt rule. (S-023)
 - History graphs + daily/monthly totals reset — needs persisted samples; today only 60 live in memory. (S-023)

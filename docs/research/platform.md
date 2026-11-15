@@ -102,4 +102,46 @@ Known cross-version wrinkle: **macOS 27.2 broke the per-app AX icon read**
 (the 27.0/27.1 measurement path) — the island degrades to left-only there
 by design, and the decision re-evaluates every 5 s, so if Apple restores
 per-app AX exposure the two-sided layout returns automatically.
+**Superseded 2026-11-15**: a usable 27.2 measurement source exists — see
+the MenuBarAgent probe below (M11 S-031).
+
+### MenuBarAgent composite probe (2026-11-15, live on this 27.2 Mac)
+
+Context: macOS 27 (Golden Gate) rebuilt the menu bar — status items render
+inside a system composite owned by MenuBarAgent; all third-party menu-bar
+managers (Ice, Bartender, Hidden Bar, Thaw, Barbee) broke
+[V](https://www.reddit.com/r/macapps/comments/1u0mkbu/poor_menu_bar_app_makers_new_macos_breaks_them_all, https://www.reddit.com/r/MacOS/comments/1whshq8/all_menu_bar_managers_ice_thaw_hidden_bar_are). Probe results (CLI swift probe, terminal host holds the AX grant):
+
+- **CGWindowList**: ZERO layer-25 windows on 27.2 — one full-width
+  WindowServer "Menubar" window (layer 24, 1728×33) is all that exists. The
+  layer-25 legacy scan is dead on 27.2 (still valid on 26–27.1).
+- **Per-app `AXExtrasMenuBar`**: nil for every app (Control Center included)
+  — confirms the 27.2 compositing note in AXExtras.swift.
+- **MenuBarAgent `AXWindows`**: 2 identical full-width windows, each with 25
+  children — 15 visible icons tiling 1031.5..1708 pt with realistic 8–16 pt
+  gaps, the overflow toggle (`AXIdentifier menu-bar-overflow-indicator`,
+  AXButton, desc 显示隐藏菜单栏项目) at 1006.5, and 9 HIDDEN items parked at
+  913..1023 overlapping the cutout with duplicated positions. The frames are
+  TRUE screen coordinates: the tiling chain aligns pixel-for-pixel with a
+  screencapture of the strip, and the chain ends 20 pt before the screen
+  edge. **The earlier "~320 pt offset" note was a misreading of the parked
+  hidden items.** Filter for the dodge: drop frames intersecting the cutout
+  zone or overlapping each other; keep the tiling chain right of the
+  overflow toggle.
+- **Frontmost `AXMenuBar`**: fully readable on 27.2 — menu run measured
+  10..335 pt (Apple..帮助). LEFT-flank measurement works on every supported
+  version; the left-flank protection card is unblocked.
+- Third-party adaptation notes: frequent status-item updates hang
+  MenuBarAgent permanently ([V](https://github.com/steipete/CodexBar/issues/2306))
+  — keep NSStatusItem (pill) refresh low-frequency; managed apps must live
+  in /Applications for LaunchServices allow-listing
+  ([V](https://github.com/roypadina/SmartHiddenBar)). `NSStatusItem.Behavior`
+  (`removalAllowed` / `terminationOnRemoval`) is Ventura-era, relevant for
+  the pill item under Tahoe's Control-Center-managed bar
+  ([V](https://developer.apple.com/documentation/appkit/nsstatusitem/behavior-swift.struct)).
+
+Design consequence: every M11 position option (Auto / Straddle / Left) has
+a real measurement source per version — 26–27.1 per-app AX + layer-25,
+27.2+ MenuBarAgent chain, AXMenuBar left run everywhere. System Live
+Activity occupancy of the cutout (27.3+) remains [U] until Xcode 27.3.
 
