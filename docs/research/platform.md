@@ -115,8 +115,13 @@ managers (Ice, Bartender, Hidden Bar, Thaw, Barbee) broke
 - **CGWindowList**: ZERO layer-25 windows on 27.2 — one full-width
   WindowServer "Menubar" window (layer 24, 1728×33) is all that exists. The
   layer-25 legacy scan is dead on 27.2 (still valid on 26–27.1).
-- **Per-app `AXExtrasMenuBar`**: nil for every app (Control Center included)
-  — confirms the 27.2 compositing note in AXExtras.swift.
+- **Per-app `AXExtrasMenuBar`**: nil for Control Center and the system
+  items, but NOT universally dead — third-party apps still expose their own
+  status items (微信: 1173..1248, live probe 2026-11-15). A dodge source
+  ladder that prefers per-app AX therefore measures a PARTIAL run on 27.2
+  and can hug straight onto the overflow chevron; the dodge must UNION the
+  per-app frames with the composite chain (FIXLOG: a partial source must
+  never outvote the complete one).
 - **MenuBarAgent `AXWindows`**: 2 identical full-width windows, each with 25
   children — 15 visible icons tiling 1031.5..1708 pt with realistic 8–16 pt
   gaps, the overflow toggle (`AXIdentifier menu-bar-overflow-indicator`,

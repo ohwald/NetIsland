@@ -463,12 +463,17 @@ Acceptance:
   cutout; expanding hidden icons still hides the speeds (S-027 path).
 - [snap] At-rest flanks unchanged in light/dark (left-only default on
   crowded bars is preserved).
-Status: done — 77 unit tests (11 new: 8 chain-filter, 3 tick-on-chain from
-the probe snapshot), 46 self-test checks (3 new, live on 27.2), release
-build + restart. The crowded live bar (gap 75 < flank+8, occupied 751.5)
-correctly stays left-only — the two-sided revival manifests on compact
-runs (table cases from the same probe snapshot). MenuBarAgent's twin
-windows forced a source-level merge, see FIXLOG.
+Status: done — 80 unit tests (14 new: chain-filter, tick-on-chain, and the
+forced-toggle cases), 46 self-test checks (3 new, live on 27.2), release
+build + restart. The crowded live bar (toggle gap 50 < flank+8, occupied
+751.5) correctly stays left-only — the two-sided revival manifests on
+compact runs (table cases from the same probe snapshot). Two defects found
+by the live hover-state verification the user reported, both in FIXLOG:
+MenuBarAgent's twin windows (source-level value-union merge) and the
+partial per-app source outvoting the composite (sources are UNIONED, and
+the overflow toggle is forced through the chain filter so the hug's gap
+check sees it). The wing's leading-anchor fix rides with S-031's hover
+snapshot (APP_SNAPSHOT_HOVER=1).
 Note: the source ladder per version — 26 / 27.0–27.1: per-app
 `AXExtrasMenuBar` + layer-25 windows (27.0.1 dodge verified live 2026-11-05);
 27.2+: MenuBarAgent chain (probe 2026-11-15); left run via frontmost

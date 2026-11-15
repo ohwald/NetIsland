@@ -386,21 +386,28 @@ final class IslandWindowController: NSObject {
         updateGapRange()
     }
 
-    /// The icon-run source ladder (S-031): per-app `AXExtrasMenuBar` first
-    /// (macOS 26–27.1, where each app exposes its own extras tree); on 27.2+
-    /// those trees answer empty — the MenuBarAgent composite's own AX
-    /// children carry every item, and `MenuBarChain` filters the visible
-    /// run out of the parked-hidden pile. Both sources report top-left-
-    /// origin frames, `MenuDodge.tick`'s input contract.
+    /// The icon-run sources, MERGED (S-031): per-app `AXExtrasMenuBar`
+    /// (macOS 26–27.1's primary source; on 27.2 only some third-party apps —
+    /// 微信, live probe — still expose their own items) plus the MenuBarAgent
+    /// composite chain (27.0+, every visible item including the system ones
+    /// and the overflow toggle). A partial source must never outvote the
+    /// complete one: the tick aggregates occupied by max and the leading gap
+    /// by min, so a union can only make the verdict MORE conservative — the
+    /// earlier ladder (per-app first) measured 微信 alone, missed the system
+    /// icons and the toggle entirely, and hugged straight onto the chevron.
+    /// Both sources report top-left-origin frames, `MenuDodge.tick`'s
+    /// input contract.
     private static func measuredIcons(geometry: NotchGeometry) -> [CGRect] {
-        let perApp = AXExtras.iconFrames().map(\.frame)
-        if !perApp.isEmpty { return perApp }
-        guard let left = geometry.leftArea, let right = geometry.rightArea else { return [] }
+        var icons = AXExtras.iconFrames().map(\.frame)
+        guard let left = geometry.leftArea, let right = geometry.rightArea else { return icons }
         // AX frames are top-left-origin; x is shared with NSScreen
         // coordinates (only y flips), so the cutout's x-range carries over.
         let cutout = CGRect(x: left.maxX, y: 0,
                             width: right.minX - left.maxX, height: geometry.topInset)
-        return MenuBarChain.visible(frames: AXExtras.menuBarChildrenFrames(), cutout: cutout)
+        icons += MenuBarChain.visible(frames: AXExtras.menuBarChildrenFrames(),
+                                      cutout: cutout,
+                                      keep: AXExtras.overflowToggleFrames())
+        return icons
     }
 
     /// Applies a measured layout decision to the panel.

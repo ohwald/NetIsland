@@ -301,3 +301,29 @@
   existed across windows, so only a live check on the real bar could catch
   it — run the self-test before trusting a fixture built from a partial
   read.
+
+## A partial measurement source outvoted the complete one
+- Symptom: with the chain measurement live (S-031), the island still hugged
+  straight onto the overflow chevron — the ↑ cluster rendered on top of the
+  "«" glyphs, double-exposed and unreadable; the user called the hover
+  state ugly.
+- Cause: two stacked defects. (1) The source LADDER preferred per-app
+  `AXExtrasMenuBar` whenever it answered at all, but on 27.2 that source is
+  only PARTIALLY alive — third-party apps (微信, live probe: 1173..1248)
+  still expose their own status items while every system item lives only in
+  the MenuBarAgent composite. The ladder measured 微信 alone, saw a 216 pt
+  empty leading gap, and hugged — blind to the toggle at 50 pt that its ↑
+  flank painted over. (2) `MenuBarChain` dropped the toggle with the parked
+  pile (they overlap by construction), so the hug's leading-gap check never
+  knew the gap was occupied.
+- Fix: MERGE the sources instead of laddering them — per-app ∪ composite ∪
+  toggle-forced chain. The tick aggregates occupied by max and the leading
+  gap by min, so a union can only make the verdict more conservative; the
+  toggle is forced through the filter's `keep` and leads the chain when it
+  exists. Live verdict on the crowded bar went hug → left-only; the wing
+  alignment defect (FIXLOG above) was found and fixed by the same
+  hover-state snapshot the user reported.
+- Rule: when one measurement source is a subset of another, never pick
+  between them — union them into the conservative aggregate. And "source X
+  is dead on version Y" needs a per-app census before becoming a ladder
+  branch: ControlCenter answering empty did not mean every app did.

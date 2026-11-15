@@ -299,11 +299,12 @@ enum SelfTest {
             }
             print("AX trusted (this process) = \(AXExtras.trusted)")
             print("AX overflow identifiers (all displays) = \(AXExtras.overflowIdentifiers())")
-            // S-031: the icon-run source ladder — per-app AX on 26–27.1,
-            // the MenuBarAgent composite chain on 27.2+. With the grant at
-            // least one source must answer on this OS build, and the chain
-            // filter must hand the tick a sorted, non-overlapping run.
-            check("icon-run source ladder answers (per-app AX or chain)",
+            // S-031: the icon-run sources — per-app AX (26–27.1 primary;
+            // on 27.2 only some third-party apps answer) merged with the
+            // MenuBarAgent composite chain (27.2+ primary). With the grant
+            // at least one source must answer on this OS build, and the
+            // chain filter must hand the tick a sorted, non-overlapping run.
+            check("icon-run sources answer (per-app AX or chain)",
                   !AXExtras.iconFrames().isEmpty
                       || !AXExtras.menuBarChildrenFrames().isEmpty)
             let rawChain = AXExtras.menuBarChildrenFrames()

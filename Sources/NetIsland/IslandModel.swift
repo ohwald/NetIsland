@@ -140,6 +140,13 @@ final class IslandModel {
         hovered = value
     }
 
+    /// Snapshot fixture: pins the hover state so the wing material renders.
+    /// `setHovered` is gated off in snapshot mode for determinism; this is
+    /// the only force path (mirrors the seed*ForSnapshot family).
+    func forceHoverForSnapshot() {
+        hovered = true
+    }
+
     /// Pill fallback switches the collapsed material to a capsule; the
     /// controller sets the matching strip height.
     func setPill(_ value: Bool) {

@@ -94,6 +94,28 @@ enum AXExtras {
         return bars.flatMap(\.items)
     }
 
+    /// Frames of macOS's overflow toggles (the AXButtons identified by
+    /// `MenuBarOverflow.isOverflowToggle`) on EVERY display's bar. The
+    /// toggle is real, visible UI — but it overlaps the parked pile by
+    /// construction, so `MenuBarChain`'s overlap rule would drop it and the
+    /// hug's leading-gap check would trust a gap the toggle occupies. The
+    /// caller forces these through the chain's `keep` parameter.
+    static func overflowToggleFrames() -> [CGRect] {
+        guard let windows = menuBarWindows() else { return [] }
+        var out: [CGRect] = []
+        for window in windows {
+            guard let children = value(window, "AXChildren") as? [AXUIElement] else { continue }
+            for child in children {
+                guard let id = value(child, "AXIdentifier") as? String,
+                      MenuBarOverflow.isOverflowToggle(id),
+                      let frame = attributeFrame(of: child),
+                      frame.width > 0, frame.height > 0 else { continue }
+                out.append(frame)
+            }
+        }
+        return out
+    }
+
     /// `AXIdentifier` of macOS's overflow toggle on EVERY display.
     /// MenuBarAgent exposes one AXWindow per display and the toggles are
     /// independent: macOS clones the status-item row onto a secondary menu

@@ -88,6 +88,17 @@ import Testing
         let frames = [bar((985.5, 38))]
         #expect(MenuBarChain.visible(frames: frames, cutout: Self.cutout) == frames)
     }
+
+    @Test func overflowToggleIsForcedThroughTheRules() {
+        // The toggle overlaps the parked pile, so the plain rules drop it —
+        // but it is visible UI the island must measure: forced through
+        // `keep`, it leads the chain and the hug's gap check sees it.
+        let chain = MenuBarChain.visible(frames: liveFrames, cutout: Self.cutout,
+                                         keep: [bar(Self.toggle)])
+        #expect(chain.count == 16)
+        #expect(chain.first?.minX == Self.toggle.0)
+        #expect(chain.last?.maxX == 1708)
+    }
 }
 
 /// End-to-end: the live probe's chain, shifted into the tick suite's golden
@@ -105,10 +116,12 @@ import Testing
             pillWidth: 200, pillHeight: 28, pillTopMargin: 8,
             cardWidth: 340, cardHeight: 468))
 
-    private func liveChain(_ pairs: [(CGFloat, CGFloat)]) -> [CGRect] {
+    private func liveChain(_ pairs: [(CGFloat, CGFloat)],
+                           keep: [(CGFloat, CGFloat)] = []) -> [CGRect] {
         MenuBarChain.visible(
             frames: pairs.map { CGRect(x: $0.0 + Self.shift, y: 0, width: $0.1, height: 33) },
-            cutout: CGRect(x: 771.5 + Self.shift, y: 0, width: 185, height: 33))
+            cutout: CGRect(x: 771.5 + Self.shift, y: 0, width: 185, height: 33),
+            keep: keep.map { CGRect(x: $0.0 + Self.shift, y: 0, width: $0.1, height: 33) })
     }
 
     private func tick(_ dodge: inout MenuDodge, icons: [CGRect]) -> MenuDodge.Plan {
@@ -140,5 +153,25 @@ import Testing
         var dodge = MenuDodge()
         #expect(tick(&dodge, icons: liveChain([(1046, 56)])) == .hold)
         #expect(tick(&dodge, icons: liveChain([(1046, 56)])) == .apply(dodge: 153.5, leftOnly: false))
+    }
+
+    @Test func overflowToggleInTheGapBlocksTheHug() {
+        // The toggle kept in the chain sits 50 pt right of the cutout: the
+        // hug must refuse (the flank would land on the chevron) and a
+        // compact run behind it still dodges past, leaving the toggle in
+        // the transparent, clickable gap.
+        let icons = liveChain([(1078, 30)], keep: [MenuBarChainTests.toggle])
+        var dodge = MenuDodge()
+        #expect(tick(&dodge, icons: icons) == .hold)
+        #expect(tick(&dodge, icons: icons) == .apply(dodge: 159.5, leftOnly: false))
+    }
+
+    @Test func crowdedLiveChainWithToggleStaysLeftOnlyImmediately() {
+        // The full 2026-11-15 bar with the toggle forced in: gap 50, run to
+        // 751.5 — the safe state engages on the first tick.
+        var dodge = MenuDodge()
+        #expect(tick(&dodge, icons: liveChain(MenuBarChainTests.visible,
+                                              keep: [MenuBarChainTests.toggle]))
+                == .apply(dodge: 0, leftOnly: true))
     }
 }

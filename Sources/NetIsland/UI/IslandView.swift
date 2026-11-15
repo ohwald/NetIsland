@@ -45,7 +45,7 @@ struct IslandView: View {
             let interactiveWidth = geo.size.width - clearance - notchWidth
             let down = SpeedFormat.format(model.download)
             let up = SpeedFormat.format(model.upload)
-            ZStack(alignment: .trailing) {
+            ZStack(alignment: .leading) {
                 // Pill screens: always the capsule; notch screens: the black
                 // wing materializes ONLY while the pointer is over the notch
                 // zone or the left wing — hovering the dodge gap or the
@@ -53,6 +53,14 @@ struct IslandView: View {
                 // and clickable. Left-only mode has no wing at all: hover is
                 // the region fading in beside the speeds, so the cloned
                 // icons and the system pill strip stay untouched.
+                //
+                // The wing anchors at the panel's LEADING edge: its width is
+                // slot + ↓ flank + notch, so a leading anchor ends it flush
+                // at the notch's right edge, over the region text and the ↓
+                // cluster. (A trailing anchor slid the whole wing right by
+                // the ↑ flank — region text stranded on the glass, the ear
+                // bite floating mid-bar, and the wing painted over ↑, where
+                // light-mode native ink went black-on-black. FIXLOG.)
                 if model.pill {
                     Capsule()
                         .fill(Surface.island)

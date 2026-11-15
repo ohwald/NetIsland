@@ -25,22 +25,30 @@ public enum MenuBarChain {
     /// Visible-icon frames from the composite's raw AX children. Both the
     /// input and the result are TOP-LEFT-origin, as AX reports them;
     /// `cutout` is the notch zone in the same space (x is shared with
-    /// NSScreen coordinates — only y flips).
-    public static func visible(frames: [CGRect], cutout: CGRect) -> [CGRect] {
+    /// NSScreen coordinates — only y flips). `keep` forces frames through
+    /// both rules — the overflow toggle: real, visible UI, but it overlaps
+    /// the parked pile by construction, and dropping it lies to the hug's
+    /// leading-gap check (the ↑ cluster rendered on top of the chevron).
+    public static func visible(frames: [CGRect], cutout: CGRect,
+                               keep: [CGRect] = []) -> [CGRect] {
         let candidates = frames.filter {
             $0.width > 0 && $0.height > 0 && !overlaps($0, cutout)
         }
         // Self-exclusion by INDEX, not value: CGRect compares by value, and
         // AX exposes exact duplicates of a parked item — the copies must
         // still report each other.
-        return candidates.indices
+        var result = candidates.indices
             .filter { i in
                 !candidates.indices.contains { j in
                     j != i && overlaps(candidates[j], candidates[i])
                 }
             }
             .map { candidates[$0] }
-            .sorted { $0.minX < $1.minX }
+        for frame in keep where frame.width > 0 && frame.height > 0
+                                  && !result.contains(frame) {
+            result.append(frame)
+        }
+        return result.sorted { $0.minX < $1.minX }
     }
 
     /// Positive-area intersection: bars that merely share an edge (tiled

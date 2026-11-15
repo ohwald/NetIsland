@@ -41,6 +41,19 @@ enum Snapshot {
             if ProcessInfo.processInfo.environment["APP_SNAPSHOT_OVERFLOW"] == "1" {
                 IslandWindowController.shared.model.setMenuBarOverflowExpanded(true)
             }
+            // Agent fixture: capture the hover state — the wing materialized
+            // over the region slot and the ↓ cluster (the pointer cannot be
+            // moved programmatically, so the state is forced instead). The
+            // dodge decision is a 5 s timer and the capture fires at 2.5 s,
+            // so run it here — twice, because two-sided needs two identical
+            // ticks (the debounce) — before the shot.
+            if ProcessInfo.processInfo.environment["APP_SNAPSHOT_HOVER"] == "1" {
+                let controller = IslandWindowController.shared
+                controller.model.forceHoverForSnapshot()
+                controller.refreshDodge()
+                try? await Task.sleep(for: .seconds(0.15))
+                controller.refreshDodge()
+            }
             // The island strip shows the REAL system menu bar — NSApp
             // appearance cannot restyle it, so capture once as-is.
             if only?.contains("island") ?? true {
