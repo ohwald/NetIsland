@@ -623,7 +623,7 @@ source; S-033/S-034 turn this trade-off into the user-selectable ladder.
 - [ ] **S-002** Hover wing / zone / gap — hover notch zone and left flank → black material; hover gap and arrows → stays off; gap clicks fall through without expanding.
 - [ ] **S-002** Two-sided flanking layout — needs an OS/build where the icon run is measurable (see S-020); 27.2 defaults to left-only.
 - [ ] **S-004** Repeated relaunch — quit/open several times; exactly one island window, no stale values.
-- [ ] **S-006** Spring feel — expand/collapse is a width spring ≈0.35 s, content fades before shrink, never opacity-only.
+- [ ] **S-006** Spring feel — expand is a width spring ≈0.4 s; collapse is one piece: the content fade (0.15 s ease-out) rides the 0.35 s shrink, the content never reflows, never opacity-only.
 - [ ] **S-007** Partial curve — open the card before 60 s of samples; expect a short curve, not a blank graph (snapshots seed a full minute).
 - [ ] **S-010** Physical click on an IP row — pasteboard holds the shown IP, card stays open, "Copied" flashes.
 - [ ] **S-012** Hover region slot — same pointer setup as S-002.
