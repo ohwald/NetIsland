@@ -33,11 +33,13 @@ enum Island {
     /// number never slides the cluster. The pair is one glued field — the
     /// arrow always hugs its digits — and the leftover width lands on the
     /// cluster's OUTER edge, never at the ↓|↑ seam (a seam-side gap made
-    /// the ↑ arrow read as part of the download group). SpeedFormat
-    /// guarantees ≤ "999.9", so "↓ 999.9" ≈ 41 pt fits the 42 pt pair and
-    /// the 4-glyph units fit 26 pt.
-    static let flankPairWidth: CGFloat = 42
-    static let flankUnitWidth: CGFloat = 26
+    /// the ↑ arrow read as part of the download group). Widths are
+    /// MEASURED at the flank font (11 pt semibold monospacedDigit), not
+    /// estimated: "999.9" = 32.81, "↓" = 8.89, "MB/s" = 27.20 — the first
+    /// estimate (32/26) wrapped "120.3" mid-number. SpeedFormat's ≤ "999.9"
+    /// invariant keeps the fields clip-free.
+    static let flankPairWidth: CGFloat = 45
+    static let flankUnitWidth: CGFloat = 29
 
     /// Hover region slot: extends the window leftward on hover so the flag
     /// + country shows beside ↓ instead of replacing it (fits

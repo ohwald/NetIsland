@@ -380,3 +380,20 @@
   — an operator rule the harness cannot enforce for ad-hoc captures.
 - Rule: a region capture sees EVERY window in the region, not "the app's" —
   for always-running overlays, one instance or none before capturing.
+
+## The fixed flank fields wrapped "120.3" mid-number
+- Symptom: the ↓ flank rendered "120." on one line and "3" on the next —
+  the value Text wrapped inside its fixed-width field (user report
+  2026-11-15).
+- Cause: the field widths were ESTIMATED from an em-fraction (32 pt for
+  "999.9", 26 pt for "MB/s"); the measured widths at the flank's real font
+  (11 pt semibold monospacedDigit) are 32.81 and 27.20 — both fields a
+  fraction short, and SwiftUI wraps at a fixed-frame boundary.
+- Fix: MEASURE with NSAttributedString at the exact font, then size the
+  fields (pair 45, unit 29), plus `.fixedSize(horizontal: true)` on the
+  value/unit Texts so a number can never wrap mid-digit even if the
+  invariant ever drifts.
+- Rule: a fixed field sized from a typographic GUESS is a wrap waiting to
+  happen — measure the rendered width at the exact font+weight+modifiers
+  (NSAttributedString.size), add ~1.5 pt, and pin fixedSize as the second
+  line of defense.

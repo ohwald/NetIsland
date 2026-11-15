@@ -215,9 +215,14 @@ struct IslandView: View {
                     .foregroundStyle(ink)
                     .contentTransition(animating ? .numericText() : .identity)
                     .animation(animating ? Motion.numberRoll : nil, value: formatted.value)
+                    // The field is measured for the widest invariant value
+                    // ("999.9"); fixedSize guarantees a number can never
+                    // wrap mid-digit even if that estimate ever drifts.
+                    .fixedSize(horizontal: true, vertical: false)
             }
             .frame(width: Island.flankPairWidth, alignment: fieldAlignment)
             Text(formatted.unit).foregroundStyle(mutedInk(materialized: materialized))
+                .fixedSize(horizontal: true, vertical: false)
                 .frame(width: Island.flankUnitWidth, alignment: fieldAlignment)
         }
         .font(.system(size: 11, weight: .semibold).monospacedDigit())
