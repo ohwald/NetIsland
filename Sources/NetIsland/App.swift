@@ -30,9 +30,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         UserDefaults.standard.register(defaults: ["dodgeIcons": true, "systemIsland": false])
-        // ActivityKit overlay (Xcode 27.3+): uncomment once the SDK supports
-        // Mac Live Activities — see ActivityKit/README.md step 2.
-        // NetIslandActivityOverlay.install()
+        // ActivityKit overlay (Xcode 27.3+): the seam no-ops at runtime on
+        // older systems — the pill appears when the OS catches up (README
+        // step 2, wired 2026-11-16).
+        NetIslandActivityOverlay.install()
         SystemIslandHook.activate?()
         IslandWindowController.shared.show()
         HotKey.register()

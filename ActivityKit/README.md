@@ -22,13 +22,22 @@ these files cannot even type-check there — that is why they live outside
 ## Upgrade checklist (Xcode 27.3 + macOS 27.3)
 1. `xcodebuild -version` shows 27.3. Run `./build.sh` — the probe passes and
    the overlay compiles in automatically (watch for "ActivityKit overlay
-   compiled in" in the output).
-2. **Uncomment the bootstrap line in `App.swift`**:
-   `NetIslandActivityOverlay.install()`.
+   compiled in" in the output). ✓ DONE 2026-11-16.
+2. ~~Uncomment the bootstrap line in `App.swift`~~ — DONE 2026-11-16: the
+   call is wired through the permanent seam `SystemIslandSeam.swift`
+   (`NetIslandActivityOverlay.install()`), which build.sh arms with
+   `-DACTIVITYKIT_OVERLAY` when the probe passes and compiles as a no-op
+   otherwise. At RUNTIME it is gated on macOS 27.3 — on a 27.2 machine it
+   sleeps (verified live 2026-11-16: launch with `systemIsland` on, no
+   request, no crash).
 3. Launch, open Settings, enable "System Dynamic Island".
-4. Verify [U]: the Live Activity renders in the menu bar; on the OLED
-   MacBook Pro check whether it renders in the real Dynamic Island or only
-   the menu bar (Tech Talk 111467 does not say).
+4. Verify [U] **on macOS 27.3**: the Live Activity renders in the menu bar;
+   on the OLED MacBook Pro check whether it renders in the real Dynamic
+   Island or only the menu bar (Tech Talk 111467 does not say). Rendering
+   was CONFIRMED to work on this machine for third parties (2026-11-16:
+   an NBA app's compact pills in the bar + an expanded card — screen
+   capture), so the surface itself is live on 27.2; our own request waits
+   for the 27.3 availability gate.
 5. If the extension does not load (principal-class lookup with a manual
    `@main` build is unproven [U]), try adding
    `NSExtensionPrincipalClass` = `NetSpeedActivityBundle` to the appex

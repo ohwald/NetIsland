@@ -46,9 +46,13 @@ import ActivityKit
     struct ContentState: Codable, Hashable {}
 }
 EOS
+overlay_flags=()
 if swiftc -typecheck "$probe" >/dev/null 2>&1; then
   mkdir -p "$activity_src"
   cp -p "$activity_dir/NetSpeedAttributes.swift" "$activity_dir/NetSpeedActivityController.swift" "$activity_src/"
+  # The seam (SystemIslandSeam.swift) compiles the real facade only when
+  # the overlay is in — see ActivityKit/README.md step 2.
+  overlay_flags=(-Xswiftc -DACTIVITYKIT_OVERLAY)
   echo "ActivityKit overlay compiled in"
 else
   # Stale overlay files would break the 27.2 build.
@@ -56,7 +60,7 @@ else
 fi
 rm -f "$probe"
 
-swift build -c $config --package-path "$here" --scratch-path "$scratch" 2>&1 | grep -E "error|warning|Build complete" | grep -v "^\[" || true
+swift build -c $config --package-path "$here" --scratch-path "$scratch" ${overlay_flags[@]} 2>&1 | grep -E "error|warning|Build complete" | grep -v "^\[" || true
 
 bin="$scratch/$config/$name"
 [[ -x "$bin" ]] || { echo "build failed"; exit 1; }
