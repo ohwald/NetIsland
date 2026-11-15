@@ -58,11 +58,17 @@ struct CardView: View {
     private var headline: some View {
         let down = SpeedFormat.format(model.download)
         let up = SpeedFormat.format(model.upload)
-        return HStack(spacing: Space.xxl) {
+        // The two directions anchor at opposite edges (user brief
+        // 2026-11-15): download leads, upload trails — a longer number
+        // grows into the middle instead of sliding the other cluster.
+        return HStack {
             headlineValue("Download", arrow: "↓", down,
-                          direction: Palette.speed.down, bps: model.download)
+                          direction: Palette.speed.down, bps: model.download,
+                          alignment: .leading)
+            Spacer(minLength: Space.sm)
             headlineValue("Upload", arrow: "↑", up,
-                          direction: Palette.speed.up, bps: model.upload)
+                          direction: Palette.speed.up, bps: model.upload,
+                          alignment: .trailing)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit).")
@@ -73,9 +79,10 @@ struct CardView: View {
     /// as the menu bar flanks.
     private func headlineValue(_ label: String, arrow: String,
                                _ formatted: (value: String, unit: String),
-                               direction: SpeedTheme.Direction, bps: Double) -> some View {
+                               direction: SpeedTheme.Direction, bps: Double,
+                               alignment: HorizontalAlignment) -> some View {
         let hot = SpeedTier.of(bps) == .hot
-        return VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: alignment, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                 Text(arrow)
                     .font(.system(size: 20, weight: .medium))

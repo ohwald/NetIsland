@@ -198,14 +198,23 @@ struct IslandView: View {
         let ink: Color = dimmed ? mutedInk(materialized: materialized)
             : (hot ? hue : (materialized ? Surface.islandText : .primary))
         let arrowInk: Color = dimmed ? mutedInk(materialized: materialized) : hue
+        // Fixed fields (user brief 2026-11-15): each component sits in a
+        // constant-width slot, mirrored around the notch — the ↓ flank pins
+        // its right (notch-side) edge, the ↑ flank its left. A longer
+        // number grows OUTWARD from the anchor instead of sliding the
+        // cluster; SpeedFormat's ≤ "999.9" invariant means no clipping.
+        let fieldAlignment: Alignment = leading ? .leading : .trailing
         return HStack(spacing: 2) {
             Text(arrow).foregroundStyle(arrowInk)
+                .frame(width: Island.flankArrowWidth, alignment: fieldAlignment)
             Text(formatted.value)
                 .fontWeight(hot ? .bold : .semibold)
                 .foregroundStyle(ink)
                 .contentTransition(animating ? .numericText() : .identity)
                 .animation(animating ? Motion.numberRoll : nil, value: formatted.value)
+                .frame(width: Island.flankValueWidth, alignment: fieldAlignment)
             Text(formatted.unit).foregroundStyle(mutedInk(materialized: materialized))
+                .frame(width: Island.flankUnitWidth, alignment: fieldAlignment)
         }
         .font(.system(size: 11, weight: .semibold).monospacedDigit())
         .frame(maxWidth: .infinity, maxHeight: .infinity,

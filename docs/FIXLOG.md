@@ -367,3 +367,16 @@
   real event path or the code should use a mechanism simple enough to trust
   (a poll). Prefer the poll when delivery depends on view hierarchy
   details a test cannot see.
+
+## The snapshot run ghosted: two islands in one capture
+- Symptom: an island capture showed every speed cluster doubled, as if two
+  texts rendered at slightly different x — the fixed-field work (2026-11-15)
+  looked broken.
+- Cause: `tools/snap.sh`-style direct binary launches with APP_SNAPSHOT do
+  not quit the RESIDENT instance first; both panels occupy the same frame
+  (same geometry, independent measurements) and the region capture sees
+  both layers.
+- Fix: kill the resident NetIsland before any snapshot run. Not a code fix
+  — an operator rule the harness cannot enforce for ad-hoc captures.
+- Rule: a region capture sees EVERY window in the region, not "the app's" —
+  for always-running overlays, one instance or none before capturing.

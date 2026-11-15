@@ -28,6 +28,15 @@ enum Island {
     /// The notch itself stays clear.
     static let flankWidth: CGFloat = 84
 
+    /// Fixed-width fields inside a flank (2026-11-15, user brief): arrow,
+    /// value and unit each get a constant slot so a longer number never
+    /// slides the cluster — the growth extends outward from the notch-side
+    /// anchor. SpeedFormat guarantees ≤ "999.9" (5 glyphs) and 4-glyph
+    /// units, so the fields never clip.
+    static let flankArrowWidth: CGFloat = 12
+    static let flankValueWidth: CGFloat = 36
+    static let flankUnitWidth: CGFloat = 28
+
     /// Hover region slot: extends the window leftward on hover so the flag
     /// + country shows beside ↓ instead of replacing it (fits
     /// "🇭🇰 HK" + padding at 11 pt).
