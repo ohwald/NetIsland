@@ -17,9 +17,6 @@ enum Surface {
     static let islandSecondary = Color.white.opacity(0.55)
     /// Hairlines and separators on the island.
     static let islandHairline = Color.white.opacity(0.12)
-    /// The card's top edge: light catching the material where it meets the
-    /// menu bar (§12 materialize). Brighter than a hairline, dimmer than ink.
-    static let islandTopGlow = Color.white.opacity(0.18)
 
     /// Hover fill on system surfaces (Settings rows, card rows if they ever
     /// leave the island black). Four appearance values: Increase Contrast
