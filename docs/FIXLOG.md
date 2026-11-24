@@ -1,5 +1,56 @@
 # Fixlog
 
+## The ↑ flank painted under the system's Live Activity pill
+- Symptom: with a Live Activity pill in the menu bar (macOS 27.3), the
+  collapsed island hugged the notch and its ↑ cluster's unit rendered
+  under the pill — "↑ 37.8" then a black pill swallowing "KB/s" (user
+  report 2026-11-24, screenshot).
+- Cause: the hug branch trusts the leading gap right of the cutout is
+  empty. The pill is composited into the menu bar (no own window, so the
+  layer-25 scan is blind), and the chain's overlap rule drops its AX frame
+  — its trailing edge grazes the parked-hidden pile, same as the overflow
+  toggle. Two probe findings made it worse: macOS can render pill sibling
+  containers as plain AXGroups with no `live-activity-pill-` identifier
+  (a game-score pill showed as a 130 pt group at notchRight+13), and pill
+  positions reflow as activities appear, end, and change width.
+- Fix: `AXExtras.liveActivityPillFrames()` (identifier prefix
+  `live-activity-pill-`) plus a wide-frame rescue — any MenuBarAgent child
+  ≥ 90 pt wide starting inside the hug zone
+  [cutout.maxX, cutout.maxX + flank) goes through the chain's `keep`, so
+  the hug never fires over it. With a pill present the run either dodges
+  past it (quiet bar, ≤ two-flank cap) or the island goes left-only
+  (immediate, safe); without one, the old layouts return through the
+  debounce. Detection rides the existing 5 s dodge poll — a pill popping
+  in is fixed within one poll, not instantly.
+- Rule: the composite's AX tree hides real UI in dropped populations
+  (parked piles, containers, composites). A gap is only provably empty
+  for frames you can enumerate — treat anything wide near the cutout as
+  an obstacle regardless of identifier.
+
+## The expand was a fade where a pull-out belonged
+- Symptom: opening the card crossfaded flanks into card content while the
+  window resized, and the hover wing faded in — both read as 渐隐渐出;
+  nothing looked like it came out of the notch (user feedback 2026-11-24).
+- Cause: the body swapped branches under `.animation(expand,
+  value: expanded)` (SwiftUI's default opacity transition), the card
+  content rode the window resize (full content re-laid out at every
+  intermediate width), the wing materialized via `.opacity`, and the
+  window itself moved on an NSAnimationContext ease — no overshoot, so no
+  sense of pull.
+- Fix: the window frame is display-link spring integrated
+  (SpringFrameAnimator, Motion.springResponse/springDamping shared with
+  the SwiftUI token — the island grows out of the notch band and retracts
+  into it); the card content blooms separately
+  (Motion.revealDelay after expand: tucked against the notch, scaled 0.94,
+  then springs out — it never rides the resize); the wing wipes instead of
+  fading (square right edge glued to the notch housing, width springs
+  0 → full, the ear bite travels with the growing edge); the branch
+  crossfade is gone. Reduce Motion and snapshot runs snap instead of
+  animating.
+- Rule: on a shape that grows, animate the shape (width/frame) and stage
+  the content behind it — opacity on either side reads as a fade, and an
+  ease curve never reads as a pull.
+
 ## Route-table parser read the wrong ABI offsets
 - Symptom: `Traffic.counters()` returned no interfaces, then wrong speeds.
 - Cause: FreeBSD's `KERN_ROUTE` MIB and remembered offsets (`index @10`,

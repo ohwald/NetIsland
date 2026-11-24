@@ -116,6 +116,32 @@ enum AXExtras {
         return out
     }
 
+    /// Frames of the system's Live Activity pills (their menu-bar
+    /// presentation, macOS 27.3+): MenuBarAgent children whose AXIdentifier
+    /// carries the `live-activity-pill-` prefix (live probe 2026-11-24:
+    /// `live-activity-pill-com.apple.chrono.WidgetRenderer-Activities`).
+    /// macOS places them immediately right of the cutout — exactly where
+    /// the hug parks the ↑ cluster — and they have NO own window (composited
+    /// into the bar), so the layer-25 scan cannot see them. Their trailing
+    /// edge grazes the parked-hidden pile, so the chain's overlap rule
+    /// drops them: they must be forced through `keep` like the overflow
+    /// toggle. [] when the AX tree cannot be read.
+    static func liveActivityPillFrames() -> [CGRect] {
+        guard let windows = menuBarWindows() else { return [] }
+        var out: [CGRect] = []
+        for window in windows {
+            guard let children = value(window, "AXChildren") as? [AXUIElement] else { continue }
+            for child in children {
+                guard let id = value(child, "AXIdentifier") as? String,
+                      id.hasPrefix("live-activity-pill-"),
+                      let frame = attributeFrame(of: child),
+                      frame.width > 0, frame.height > 0 else { continue }
+                out.append(frame)
+            }
+        }
+        return out
+    }
+
     /// Global x where the frontmost app's menu run ends (top-left-origin
     /// space — x is shared with NSScreen coordinates), or nil when the AX
     /// tree is unreadable. The run starts at the Apple menu (~10 pt) and

@@ -123,6 +123,28 @@ struct MenuDodgeTests {
         #expect(tick(&dodge, icons: icons) == .apply(dodge: 132, leftOnly: false))
     }
 
+    @Test func liveActivityPillVoidsTheHug() {
+        // Live probe 2026-11-24: the system's Live Activity pill sits at
+        // notchRight+34 — leadingGap 34 < flank+8, so the hug branch (dodge
+        // 0, the ↑ cluster parked beside the notch) must never fire; the
+        // run dodges past it instead (111 + 8 = 119, under the two-flank cap).
+        let pill = icon(-634, 77)
+        var dodge = MenuDodge()
+        #expect(tick(&dodge, icons: [pill]) == .hold)
+        #expect(tick(&dodge, icons: [pill]) == .apply(dodge: 119, leftOnly: false))
+    }
+
+    @Test func pillWithFarIconsGoesLeftOnlyImmediately() {
+        // The live bar on 2026-11-24: pill at notchRight+34, real icons
+        // ~254 out → occupied 292.5 breaches the two-flank cap. Entering
+        // left-only is immediate (safe): the pill and icons stay untouched,
+        // both clusters sit left of the cutout while the pill shows.
+        let pill = icon(-634, 77)
+        let far = icon(-414, 38.5)
+        var dodge = MenuDodge()
+        #expect(tick(&dodge, icons: [pill, far]) == .apply(dodge: 0, leftOnly: true))
+    }
+
     @Test func legacyLayer25WindowsFeedTheSameMerge() {
         // No AX answer (macOS 27 composites the icons): the layer-25 scan
         // measures occupied, but only AX can measure the LEADING GAP — so

@@ -15,7 +15,6 @@ struct IslandView: View {
     private var animating: Bool { !reduceMotion && !Snapshot.isActive }
 
     var body: some View {
-        let expandAnimation = Motion.expand(reduceMotion: reduceMotion)
         return ZStack(alignment: .top) {
             if model.expanded {
                 expandedContent
@@ -32,7 +31,10 @@ struct IslandView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(expandAnimation, value: model.expanded)
+        // No crossfade on the branch swap: the window-frame spring carries
+        // the pull-out (the black shape leads), the card content stages its
+        // own bloom below, and a fade here only read as 渐隐渐出
+        // (user feedback 2026-11-24).
     }
 
     // MARK: Collapsed — speeds flank the notch
@@ -66,14 +68,23 @@ struct IslandView: View {
                 // the ↑ flank — region text stranded on the glass, the ear
                 // bite floating mid-bar, and the wing painted over ↑, where
                 // light-mode native ink went black-on-black. FIXLOG.)
+                //
+                // It materializes as a WIPE, not a fade: the square right
+                // edge stays glued to the notch housing while the width
+                // springs 0 → full (Motion.hoverGrow on `hovered` below), so
+                // the black pulls out of the notch leftward like a liquid
+                // island — the ear bite travels with the growing edge. The
+                // full-width outer frame reserves the footprint so nothing
+                // else ever re-flows.
                 if model.pill {
                     Capsule()
                         .fill(Surface.island)
                 } else if !model.leftOnly {
+                    let wingWidth = model.regionSlotWidth + Island.flankWidth + notchWidth
                     IslandWingShape()
                         .fill(Surface.island)
-                        .frame(width: model.regionSlotWidth + Island.flankWidth + notchWidth)
-                        .opacity(model.hovered ? 1 : 0)
+                        .frame(width: model.hovered ? wingWidth : 0)
+                        .frame(width: wingWidth, alignment: .trailing)
                         .accessibilityHidden(true)
                 }
                 HStack(spacing: 0) {
@@ -321,6 +332,15 @@ struct IslandView: View {
                    height: Island.cardHeight - model.islandHeight,
                    alignment: .top)
             .padding(.top, model.islandHeight)
+            // The bloom (2026-11-24): the content does NOT ride the window
+            // resize — it waits tucked against the notch band (scaled down,
+            // transparent, pulled up), then springs out toward its place
+            // while the shape lands. A pull-out from the notch, not a fade.
+            .scaleEffect(model.cardRevealed ? 1 : 0.94, anchor: .top)
+            .offset(y: model.cardRevealed ? 0 : -Space.sm) // grid: ok bloom transform, transient motion — not layout spacing
+            .opacity(model.cardRevealed ? 1 : 0)
+            .animation(animating ? Motion.expand(reduceMotion: reduceMotion) : nil,
+                       value: model.cardRevealed)
             .opacity(model.collapsing ? 0 : 1)
             .animation(animating ? Motion.dismissFade(reduceMotion: reduceMotion) : nil,
                        value: model.collapsing)

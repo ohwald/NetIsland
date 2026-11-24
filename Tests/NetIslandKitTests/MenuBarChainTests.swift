@@ -99,6 +99,21 @@ import Testing
         #expect(chain.first?.minX == Self.toggle.0)
         #expect(chain.last?.maxX == 1708)
     }
+
+    @Test func liveActivityPillIsForcedThroughTheRules() {
+        // Live probe 2026-11-24: the system's Live Activity pill (menu-bar
+        // presentation, macOS 27.3+) renders as an AXMenuBarItem
+        // `live-activity-pill-…` at notchRight+34, its trailing edge
+        // grazing the parked pile — the overlap rule drops it exactly like
+        // the toggle, unless it goes through `keep`. Dropped, the hug
+        // trusts the gap and paints the ↑ cluster under the pill.
+        let pill = bar((990.5, 77))
+        #expect(!MenuBarChain.visible(frames: liveFrames + [pill],
+                                      cutout: Self.cutout).contains(pill))
+        let chain = MenuBarChain.visible(frames: liveFrames + [pill], cutout: Self.cutout,
+                                         keep: [bar(Self.toggle), pill])
+        #expect(chain.contains(pill))
+    }
 }
 
 /// End-to-end: the live probe's chain, shifted into the tick suite's golden

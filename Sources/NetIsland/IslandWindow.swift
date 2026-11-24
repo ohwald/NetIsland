@@ -27,6 +27,90 @@ private struct SettingsCapture: View {
     }
 }
 
+/// Drives the panel's expand/collapse frame with a real damped spring
+/// (display-link integrated) — the Dynamic-Island pull-out: the island
+/// grows out of the notch band and retracts back into it. NSAnimationContext
+/// only offers ease curves, and an ease or fade reads as "渐隐渐出"
+/// (user feedback 2026-11-24); the spring's slight overshoot is what makes
+/// it a pull. Params come from `Motion` — the SwiftUI content bloom and
+/// this window spring must read as one motion.
+@MainActor
+private final class SpringFrameAnimator {
+    private weak var panel: NSPanel?
+    private var link: CADisplayLink?
+    private var position: [Double] = [0, 0, 0, 0]   // x, y, width, height
+    private var velocity: [Double] = [0, 0, 0, 0]
+    private var target: [Double] = [0, 0, 0, 0]
+    private var lastTimestamp: CFTimeInterval = 0
+    private var onFinish: (() -> Void)?
+
+    /// Springs the panel toward `target`. A call while in flight restarts
+    /// from the CURRENT frame (velocity resets — a rare rapid toggle loses
+    /// a little energy, nothing more).
+    func spring(panel: NSPanel, from: NSRect, to: NSRect, onFinish: @escaping () -> Void) {
+        self.panel = panel
+        position = [Double(from.minX), Double(from.minY),
+                    Double(from.width), Double(from.height)]
+        target = [Double(to.minX), Double(to.minY),
+                  Double(to.width), Double(to.height)]
+        velocity = [0, 0, 0, 0]
+        lastTimestamp = 0
+        self.onFinish = onFinish
+        if link == nil {
+            // macOS constructs CADisplayLink through NSScreen (the plain
+            // target/selector factory is iOS-only).
+            guard let screen = NSScreen.main else { return }
+            let link = screen.displayLink(target: self, selector: #selector(step(_:)))
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        }
+    }
+
+    /// Stops any flight; the frame stays wherever integration left it.
+    func stop() {
+        link?.invalidate()
+        link = nil
+        onFinish = nil
+    }
+
+    @objc private func step(_ link: CADisplayLink) {
+        let dt = lastTimestamp == 0
+            ? 1 / 120
+            : min(max(link.targetTimestamp - lastTimestamp, 1 / 240), 1 / 30)
+        lastTimestamp = link.targetTimestamp
+        // Apple-style spring: ω₀ = 2π/response, c = 2ζω₀ (semi-implicit
+        // Euler; stable at the clamped dt for these params).
+        let omega0 = 2 * Double.pi / Motion.springResponse
+        let k = omega0 * omega0
+        let c = 2 * Motion.springDamping * omega0
+        for i in 0..<4 {
+            velocity[i] += (-k * (position[i] - target[i]) - c * velocity[i]) * dt
+            position[i] += velocity[i] * dt
+        }
+        let done = zip(position, target).allSatisfy { abs($0 - $1) < 0.5 }
+            && velocity.allSatisfy { abs($0) < 4 }
+        let rect: NSRect
+        let finish: (() -> Void)?
+        if done {
+            position = target
+            velocity = [0, 0, 0, 0]
+            lastTimestamp = 0
+            link.invalidate()
+            self.link = nil
+            rect = NSRect(x: target[0], y: target[1],
+                          width: target[2], height: target[3])
+            finish = onFinish
+            onFinish = nil
+        } else {
+            rect = NSRect(x: position[0], y: position[1],
+                          width: max(position[2], 1), height: max(position[3], 1))
+            finish = nil
+        }
+        panel?.setFrame(rect, display: true)
+        finish?()
+    }
+}
+
 /// The borderless panel that pins the island over the notch.
 ///
 /// Level `.statusBar` with `canJoinAllSpaces` + `fullScreenAuxiliary` keeps it
@@ -234,7 +318,10 @@ final class IslandWindowController: NSObject {
 
     /// Expanding resizes the panel to the card; collapsing restores the
     /// exact pre-expansion frame (auxiliary areas can shift by a point when
-    /// the menu bar reflows, so the frame is cached, not recomputed).
+    /// the menu bar reflows, so the frame is cached, not recomputed). Both
+    /// directions run the display-link spring — the island pulls out of the
+    /// notch band and retracts into it — except under Reduce Motion (or in
+    /// snapshot runs), which snaps.
     func resize(expanded: Bool) {
         // Follow the panel's own screen: in the secondary-display layout the
         // pill is on the notchless main display, so the card must open there
@@ -250,11 +337,11 @@ final class IslandWindowController: NSObject {
                                                          leftOnly: model.leftOnly) ?? panel.frame)
             preExpandFrame = nil
         }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = Motion.collapseDuration
-            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            context.allowsImplicitAnimation = true
+        frameSpring.stop()
+        if Snapshot.isActive || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             panel.setFrame(target, display: true)
+        } else {
+            frameSpring.spring(panel: panel, from: panel.frame, to: target) { }
         }
         // Craft ①: the card floats above desktop content, so it carries the
         // system shadow (bigger surfaces read as thicker materials). The
@@ -378,6 +465,8 @@ final class IslandWindowController: NSObject {
 
     /// The island frame cached when the card opened.
     private var preExpandFrame: NSRect?
+    /// The expand/collapse window spring (the notch pull-out).
+    private var frameSpring = SpringFrameAnimator()
     private var dodgeTimer: Timer?
     /// Polls macOS's "show hidden menu bar items" toggle while the matching
     /// Settings switch is on.
@@ -534,7 +623,18 @@ final class IslandWindowController: NSObject {
     /// earlier ladder (per-app first) measured 微信 alone, missed the system
     /// icons and the toggle entirely, and hugged straight onto the chevron.
     /// Both sources report top-left-origin frames, `MenuDodge.tick`'s
-    /// input contract.
+    /// input contract. Kept through the overlap rule (their frames graze
+    /// the parked pile, so the rule would drop them all):
+    /// - the overflow toggle (real UI that overlaps the pile by design),
+    /// - the system's Live Activity pills (`live-activity-pill-`
+    ///   identifiers, macOS 27.3+, placed notch-adjacent — without them the
+    ///   hug trusts an "empty" gap a pill occupies and paints the ↑ cluster
+    ///   under it, user report 2026-11-24),
+    /// - ANY frame ≥ 90 pt wide starting inside the hug zone
+    ///   [cutout.maxX, cutout.maxX + flank): the pills' unidentified
+    ///   sibling containers render as plain AXGroups (live probe
+    ///   2026-11-24: a game-score pill as a 130 pt group at notchRight+13),
+    ///   and any other wide obstacle parked beside the notch counts too.
     private static func measuredIcons(geometry: NotchGeometry) -> [CGRect] {
         var icons = AXExtras.iconFrames().map(\.frame)
         guard let left = geometry.leftArea, let right = geometry.rightArea else { return icons }
@@ -542,9 +642,16 @@ final class IslandWindowController: NSObject {
         // coordinates (only y flips), so the cutout's x-range carries over.
         let cutout = CGRect(x: left.maxX, y: 0,
                             width: right.minX - left.maxX, height: geometry.topInset)
-        icons += MenuBarChain.visible(frames: AXExtras.menuBarChildrenFrames(),
+        let children = AXExtras.menuBarChildrenFrames()
+        let hugZone = cutout.maxX..<(cutout.maxX + Island.flankWidth)
+        let wideInHugZone = children.filter { frame in
+            frame.width >= 90 && hugZone.contains(frame.minX)
+        }
+        icons += MenuBarChain.visible(frames: children,
                                       cutout: cutout,
-                                      keep: AXExtras.overflowToggleFrames())
+                                      keep: AXExtras.overflowToggleFrames()
+                                          + AXExtras.liveActivityPillFrames()
+                                          + wideInHugZone)
         return icons
     }
 
@@ -565,6 +672,7 @@ final class IslandWindowController: NSObject {
     func setFullscreen(_ hidden: Bool) {
         guard let panel else { return }
         if hidden {
+            frameSpring.stop()
             if model.expanded { model.setExpanded(false) }
             panel.orderOut(nil)
         } else {
@@ -580,6 +688,7 @@ final class IslandWindowController: NSObject {
     @objc private func screenChanged() {
         guard let panel else { return }
         preExpandFrame = nil
+        frameSpring.stop()
         if Self.placement == .notched, let screen = Self.notchScreen {
             model.setPill(false)
             model.setIslandHeight(screen.safeAreaInsets.top)

@@ -59,9 +59,15 @@ final class IslandModel {
     /// Card expansion. `collapsing` hides card content before the shrink.
     private(set) var expanded = false
     private(set) var collapsing = false
+    /// The staged pull-out reveal: false while the shape is still growing
+    /// out of the notch band, true once the content blooms (spring scale +
+    /// fade) — the content follows the shape, it never rides the resize.
+    private(set) var cardRevealed = false
     /// The staged-collapse completion, so a collapse in flight is visible to
     /// the state machine (re-entry is rejected while it runs).
     private var collapseTask: Task<Void, Never>?
+    /// The card-content bloom timer (Motion.revealDelay after expand).
+    @ObservationIgnored private var revealTask: Task<Void, Never>?
     /// Pointer over the collapsed flanks: the island material shows.
     private(set) var hovered = false
     /// A fullscreen app covers the notch screen: the island hides.
@@ -187,12 +193,15 @@ final class IslandModel {
     func setExpanded(_ value: Bool) {
         guard expanded != value else { return }
         if value { refreshPublicIPIfNeeded() }
+        revealTask?.cancel()
+        revealTask = nil
         guard value else {
             // One-piece collapse: the shape starts shrinking NOW while the content
             // fades on top of it; the flanks swap in when the shrink lands — never
             // mid-flight, which re-laid-out the content and jittered (002).
             guard !collapsing else { return }
             collapsing = true
+            cardRevealed = false
             onExpandedChange?(false)
             collapseTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(Motion.collapseDuration))
@@ -202,7 +211,16 @@ final class IslandModel {
             return
         }
         expanded = true
+        // Snapshot runs settle animations: the content is simply there. Live,
+        // it blooms out of the notch after the shape has mostly landed.
+        cardRevealed = Snapshot.isActive
         onExpandedChange?(true)
+        guard !cardRevealed else { return }
+        revealTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Motion.revealDelay))
+            guard let self, !Task.isCancelled, self.expanded, !self.collapsing else { return }
+            self.cardRevealed = true
+        }
     }
 
     /// Pointer over the collapsed flanks: the island material shows.

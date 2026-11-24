@@ -4,12 +4,24 @@ import SwiftUI
 /// per-feature speed setting and Reduce Motion can apply everywhere.
 /// Never hard-code a duration or spring in a view.
 nonisolated enum Motion {
-    /// Card expand: soft bounce on an occasional, playful surface
+    /// The island's signature spring — response and damping shared by the
+    /// AppKit window-frame spring (IslandWindow.swift's SpringFrameAnimator)
+    /// and the SwiftUI card-content bloom, so both read as ONE pull-out
+    /// motion. Card expand: soft bounce on an occasional, playful surface
     /// (AUDIT.md §4 bounce range 0.1–0.3; user requested springy).
     /// Animate width, never opacity, when growing the island shape.
+    static let springResponse: Double = 0.4
+    static let springDamping: Double = 0.82
+
     static func expand(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.82)
+        reduceMotion ? nil
+            : .spring(response: springResponse, dampingFraction: springDamping)
     }
+
+    /// The card content blooms out of the notch while the pull-out spring
+    /// is still landing (0.18 s into a ~0.4 s response): the shape leads,
+    /// the content follows — never a plain fade on a growing shape.
+    static let revealDelay: TimeInterval = 0.18
 
     /// Card content fade during the one-piece collapse: the content fades ON
     /// the shrinking shape (parallel), never before it (AUDIT.md §2 — exits
