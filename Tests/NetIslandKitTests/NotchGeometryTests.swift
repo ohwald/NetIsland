@@ -41,6 +41,21 @@ import NetIslandKit
         #expect((f?.maxX ?? .infinity) <= -827)
     }
 
+    @Test func notchFrameIsExactlyTheCutoutBand() {
+        // The expand/collapse spring's anchor: black on the housing, so a
+        // shape may appear or vanish here unseen. The cutout spans
+        // -828..-668 at the strip's y and height.
+        let f = secondaryNotched().notchFrame()
+        #expect(f?.origin.x == -828)
+        #expect(f?.width == 160)
+        #expect(f?.origin.y == 1052.5)
+        #expect(f?.height == 27.5)
+    }
+
+    @Test func notchFrameNilWithoutANotch() {
+        #expect(primaryNotchless().notchFrame() == nil)
+    }
+
     @Test func twoSidedFrameSpansTheCutout() {
         let f = secondaryNotched().islandFrame(slot: 56, dodge: 0, leftOnly: false)
         #expect(f?.origin.x == -968)

@@ -23,6 +23,12 @@ nonisolated enum Motion {
     /// the content follows — never a plain fade on a growing shape.
     static let revealDelay: TimeInterval = 0.18
 
+    /// The collapse (retract-into-the-notch) spring: snappier than the
+    /// expand (exits read better quick — AUDIT.md §2) and it must be fully
+    /// settled by `collapseDuration`, because the flanks swap in exactly
+    /// then and the panel snaps to the strip in the same run-loop turn.
+    static let retractResponse: Double = 0.3
+
     /// Card content fade during the one-piece collapse: the content fades ON
     /// the shrinking shape (parallel), never before it (AUDIT.md §2 — exits
     /// ease-out). Under Reduce Motion the hide is instant; opacity feedback

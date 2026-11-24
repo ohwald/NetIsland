@@ -71,6 +71,20 @@ public struct NotchGeometry {
                       height: topInset)
     }
 
+    /// The notch band itself: the cutout's x-range at the menu-bar strip's
+    /// y and height. The expand/collapse spring anchors the panel here —
+    /// black on the black housing, so a shape can appear or vanish at this
+    /// rect with nothing visible — before growing outward (or after
+    /// retracting). nil when the screen has no usable notch.
+    public func notchFrame() -> CGRect? {
+        guard topInset > 0,
+              let left = leftArea, let right = rightArea else { return nil }
+        let notchWidth = screenFrame.width - left.width - right.width
+        guard notchWidth > 40, notchWidth < screenFrame.width / 2 else { return nil }
+        return CGRect(x: left.maxX, y: screenFrame.maxY - topInset,
+                      width: notchWidth, height: topInset)
+    }
+
     /// Opaque capsule for a notchless display: centered, below the top edge.
     public func pillFrame() -> CGRect {
         CGRect(x: screenFrame.midX - metrics.pillWidth / 2,

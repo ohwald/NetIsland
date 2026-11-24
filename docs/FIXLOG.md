@@ -1,5 +1,31 @@
 # Fixlog
 
+## A black rectangle slid across the bar mid-animation
+- Symptom: during expand or collapse, an intermediate state showed a black
+  strip parked beside the notch (user report 2026-11-24, second
+  screenshot: a square-cornered 285 pt strip exactly at the left-only
+  frame). Reads as the island sliding across the menu bar instead of
+  pulling out of the notch — 不丝滑.
+- Cause: the expand/collapse spring interpolated between the COLLAPSED
+  frame and the expanded frame. With the two-sided layout the collapsed
+  strip contains the notch, so the morph reads as a squeeze; with the
+  left-only layout (engaged whenever Live Activity pills are present) the
+  strip sits ~200 pt LEFT of the notch, and the expanded card opens
+  screen-centred — the black shape visibly travelled. Worse, frame 0 of
+  an expand filled the strip-shaped window black before the spring moved.
+- Fix: anchor every notch-screen transition at `NotchGeometry.notchFrame()`
+  (the cutout band). Expand: snap the panel to the notch band — black on
+  the black housing, nothing visible — then spring outward. Collapse:
+  spring into the notch band with a snappier response
+  (`Motion.retractResponse`, settled inside `collapseDuration`); when the
+  model's collapse clock fires the flanks swap, and `onCollapseLanded`
+  snaps the panel to the strip in the same run-loop turn — no frame ever
+  shows the shape at the strip. Pill screens (no notch) keep the plain
+  frame-to-frame spring; Reduce Motion and snapshots snap throughout.
+- Rule: a morph between two anchored layouts interpolates everything,
+  including position — anchor a pull-out at the surface it pulls out of,
+  and hand the panel between anchors only while the shape is invisible.
+
 ## The ↑ flank painted under the system's Live Activity pill
 - Symptom: with a Live Activity pill in the menu bar (macOS 27.3), the
   collapsed island hugged the notch and its ↑ cluster's unit rendered

@@ -38,6 +38,7 @@ private struct SettingsCapture: View {
 private final class SpringFrameAnimator {
     private weak var panel: NSPanel?
     private var link: CADisplayLink?
+    private var response: Double = Motion.springResponse
     private var position: [Double] = [0, 0, 0, 0]   // x, y, width, height
     private var velocity: [Double] = [0, 0, 0, 0]
     private var target: [Double] = [0, 0, 0, 0]
@@ -47,8 +48,11 @@ private final class SpringFrameAnimator {
     /// Springs the panel toward `target`. A call while in flight restarts
     /// from the CURRENT frame (velocity resets — a rare rapid toggle loses
     /// a little energy, nothing more).
-    func spring(panel: NSPanel, from: NSRect, to: NSRect, onFinish: @escaping () -> Void) {
+    func spring(panel: NSPanel, from: NSRect, to: NSRect,
+                response: Double = Motion.springResponse,
+                onFinish: @escaping () -> Void) {
         self.panel = panel
+        self.response = response
         position = [Double(from.minX), Double(from.minY),
                     Double(from.width), Double(from.height)]
         target = [Double(to.minX), Double(to.minY),
@@ -80,7 +84,7 @@ private final class SpringFrameAnimator {
         lastTimestamp = link.targetTimestamp
         // Apple-style spring: ω₀ = 2π/response, c = 2ζω₀ (semi-implicit
         // Euler; stable at the clamped dt for these params).
-        let omega0 = 2 * Double.pi / Motion.springResponse
+        let omega0 = 2 * Double.pi / response
         let k = omega0 * omega0
         let c = 2 * Motion.springDamping * omega0
         for i in 0..<4 {
@@ -232,6 +236,21 @@ final class IslandWindowController: NSObject {
         model.onExpandedChange = { [weak self] expanded in
             MainActor.assumeIsolated { self?.resize(expanded: expanded) }
         }
+        model.onCollapseLanded = { [weak self] in
+            MainActor.assumeIsolated {
+                // The retract spring is settled (retractResponse lands inside
+                // collapseDuration) and the flanks just swapped in: snap the
+                // panel from the notch band to the strip — the shape is
+                // notch-sized and invisible, so the move shows nothing.
+                guard let self, let panel = self.panel, !self.model.pill,
+                      let screen = panel.screen ?? Self.notchScreen else { return }
+                self.frameSpring.stop()
+                if let target = self.collapsedFrame(on: screen) {
+                    panel.setFrame(target, display: true)
+                }
+                self.updateGapRange()
+            }
+        }
         model.onRegionChange = { [weak self] in
             MainActor.assumeIsolated { self?.syncSlotFrame() }
         }
@@ -316,32 +335,70 @@ final class IslandWindowController: NSObject {
         Self.pillFrame(on: screen)
     }
 
-    /// Expanding resizes the panel to the card; collapsing restores the
-    /// exact pre-expansion frame (auxiliary areas can shift by a point when
-    /// the menu bar reflows, so the frame is cached, not recomputed). Both
-    /// directions run the display-link spring — the island pulls out of the
-    /// notch band and retracts into it — except under Reduce Motion (or in
-    /// snapshot runs), which snaps.
+    /// Expanding pulls the card out of THE NOTCH: the panel first snaps to
+    /// the notch band (black shape on black housing — nothing visible) and
+    /// springs outward from there. Collapsing retracts into the notch, and
+    /// when the model's collapse clock fires (flanks swap in) the panel
+    /// snaps to the strip in the same run-loop turn. Anchoring at the notch
+    /// is what kills the old mid-flight state where a black rectangle slid
+    /// between the collapsed strip's position and the card (user report
+    /// 2026-11-24, second screenshot: the strip parked at the left-only
+    /// frame mid-animation). Pill screens have no notch: they spring
+    /// between their own frames as before. Reduce Motion (or snapshot
+    /// runs) snaps throughout.
     func resize(expanded: Bool) {
         // Follow the panel's own screen: in the secondary-display layout the
         // pill is on the notchless main display, so the card must open there
         // instead of jumping back to the built-in screen.
         guard let panel, let screen = (panel.screen ?? Self.notchScreen) else { return }
-        let target: NSRect
-        if expanded {
-            preExpandFrame = panel.frame
-            target = Self.expandedFrame(on: screen)
+        let springLikeOld = Snapshot.isActive
+            || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if model.pill {
+            // Notchless: no notch to anchor at — plain spring between frames.
+            let target = expanded
+                ? Self.expandedFrame(on: screen)
+                : (preExpandFrame ?? Self.pillFrame(on: screen))
+            if expanded { preExpandFrame = panel.frame } else { preExpandFrame = nil }
+            frameSpring.stop()
+            if springLikeOld {
+                panel.setFrame(target, display: true)
+            } else {
+                frameSpring.spring(panel: panel, from: panel.frame, to: target) { }
+            }
+        } else if let notch = Self.geometry(on: screen).notchFrame() {
+            frameSpring.stop()
+            if expanded {
+                preExpandFrame = panel.frame
+                if springLikeOld {
+                    panel.setFrame(Self.expandedFrame(on: screen), display: true)
+                } else {
+                    panel.setFrame(notch, display: true)
+                    frameSpring.spring(panel: panel, from: notch,
+                                       to: Self.expandedFrame(on: screen)) { }
+                }
+            } else {
+                if springLikeOld {
+                    panel.setFrame(collapsedFrame(on: screen) ?? notch, display: true)
+                } else {
+                    frameSpring.spring(panel: panel, from: panel.frame, to: notch,
+                                       response: Motion.retractResponse) { }
+                }
+            }
         } else {
-            target = preExpandFrame ?? (Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
-                                                         slot: model.regionSlotWidth,
-                                                         leftOnly: model.leftOnly) ?? panel.frame)
-            preExpandFrame = nil
-        }
-        frameSpring.stop()
-        if Snapshot.isActive || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            panel.setFrame(target, display: true)
-        } else {
-            frameSpring.spring(panel: panel, from: panel.frame, to: target) { }
+            // No usable notch geometry (shouldn't happen where the island
+            // lives): behave like the pre-notch-anchor spring.
+            let target = expanded
+                ? Self.expandedFrame(on: screen)
+                : (preExpandFrame ?? (Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
+                                                       slot: model.regionSlotWidth,
+                                                       leftOnly: model.leftOnly) ?? panel.frame))
+            if expanded { preExpandFrame = panel.frame } else { preExpandFrame = nil }
+            frameSpring.stop()
+            if springLikeOld {
+                panel.setFrame(target, display: true)
+            } else {
+                frameSpring.spring(panel: panel, from: panel.frame, to: target) { }
+            }
         }
         // Craft ①: the card floats above desktop content, so it carries the
         // system shadow (bigger surfaces read as thicker materials). The

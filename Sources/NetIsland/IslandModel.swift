@@ -163,6 +163,11 @@ final class IslandModel {
     var onFullscreenChange: ((Bool) -> Void)?
     /// Called by the view on toggle; the window controller resizes the panel.
     var onExpandedChange: ((Bool) -> Void)?
+    /// Fired exactly when the staged collapse lands (the flanks swap in):
+    /// the controller snaps the panel from the notch band to the strip in
+    /// the same run-loop turn, so no frame ever shows the black shape at
+    /// the strip.
+    var onCollapseLanded: (() -> Void)?
     /// Called whenever the region mutates; the window controller re-syncs
     /// the panel frame with the reserved region slot.
     var onRegionChange: (() -> Void)?
@@ -205,8 +210,13 @@ final class IslandModel {
             onExpandedChange?(false)
             collapseTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(Motion.collapseDuration))
-                self?.expanded = false
-                self?.collapsing = false
+                // `expanded` is still true here — flipping it is this task's
+                // whole job (a mid-collapse re-expand is rejected by
+                // setExpanded's guard, so there is nothing else to await).
+                guard let self, self.collapsing else { return }
+                self.expanded = false
+                self.collapsing = false
+                self.onCollapseLanded?()
             }
             return
         }
