@@ -263,6 +263,30 @@ main { max-width: var(--max); margin: 0 auto; padding: 0 1.5rem; }
   background: radial-gradient(ellipse, rgba(75, 124, 255, .18), transparent 70%);
 }
 
+/* --- On-screen scenes --- */
+.showcase .scene { margin: 0 0 1.5rem; }
+.showcase .scene img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: #101627;
+}
+.showcase figcaption {
+  color: var(--muted);
+  font-size: .88rem;
+  text-align: center;
+  margin-top: .6rem;
+}
+.scene-note {
+  color: var(--muted);
+  font-size: .84rem;
+  border-left: 3px solid var(--accent);
+  padding-left: .9rem;
+  margin: 1.5rem 0 0;
+}
+
 /* --- Screenshots --- */
 .shot-strip {
   display: grid;
