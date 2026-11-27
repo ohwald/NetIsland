@@ -60,7 +60,10 @@ else
 fi
 rm -f "$probe"
 
-swift build -c $config --package-path "$here" --scratch-path "$scratch" ${overlay_flags[@]} 2>&1 | grep -E "error|warning|Build complete" | grep -v "^\[" || true
+# --disable-sandbox: SwiftPM's own sandbox-exec cannot nest inside a
+# container/CI sandbox (sandbox_apply fails), which makes the manifest fail
+# to compile. The test target uses the same flag.
+swift build -c $config --disable-sandbox --package-path "$here" --scratch-path "$scratch" ${overlay_flags[@]} 2>&1 | grep -E "error|warning|Build complete" | grep -v "^\[" || true
 
 bin="$scratch/$config/$name"
 [[ -x "$bin" ]] || { echo "build failed"; exit 1; }
@@ -68,7 +71,7 @@ bin="$scratch/$config/$name"
 stale=$(find "$here/Sources" -name '*.swift' -newer "$bin" -print -quit)
 if [[ -n "$stale" ]]; then
   echo "build failed: binary is older than $stale"
-  swift build -c $config --package-path "$here" --scratch-path "$scratch" 2>&1 | grep -E "error" | head -20
+  swift build -c $config --disable-sandbox --package-path "$here" --scratch-path "$scratch" 2>&1 | grep -E "error" | head -20
   exit 1
 fi
 

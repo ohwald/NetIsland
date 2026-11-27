@@ -187,7 +187,9 @@ final class IslandModel {
 
     /// First IP to show for an interface, IPv4 preferred; nil when unknown.
     func ipText(for name: String) -> String? {
-        addresses[name]?.first
+        // Public-facing screenshots must not carry this Mac's real addresses.
+        if Snapshot.isActive { return "192.0.2.24" }
+        return addresses[name]?.first
     }
 
     /// Click, hotkey, and accessibility action all land here.
@@ -258,7 +260,10 @@ final class IslandModel {
     }
 
     /// Public IPv4 for the card row: the geo fetch's own IP.
-    var publicIPText: String? { region?.ip }
+    var publicIPText: String? {
+        if Snapshot.isActive { return "203.0.113.9" }
+        return region?.ip
+    }
 
     /// Copies to the pasteboard and flashes "Copied" on the row.
     func copy(_ value: String) {
@@ -379,10 +384,16 @@ final class IslandModel {
     }
     /// Hardware MAC of the active Interface (IOKit); nil for a tunnel that
     /// has no link-layer address.
-    var macAddress: String? { hardwareMACs[interfaceName] }
+    var macAddress: String? {
+        if Snapshot.isActive { return "02:00:00:00:00:01" }
+        return hardwareMACs[interfaceName]
+    }
 
     /// First global-unicast IPv6 address, if this network has one.
-    var publicIPv6: String? { Traffic.publicIPv6(in: addresses) ?? snapshotIPv6 }
+    var publicIPv6: String? {
+        if Snapshot.isActive { return "2001:db8:1234:5678::1" }
+        return Traffic.publicIPv6(in: addresses) ?? snapshotIPv6
+    }
 
     /// Snapshot-only fixture: this Mac has no global-unicast IPv6, so pin
     /// one to make the long-address truncation reviewable.
@@ -543,13 +554,13 @@ final class IslandModel {
     /// Snapshot-only fixture so the IPv6 row (and its middle truncation) is
     /// reviewable on a machine with no global-unicast IPv6.
     func seedIPv6ForSnapshot() {
-        snapshotIPv6 = "2409:8a1e:9734:5c70:e853:b48c:b498:cc56"
+        snapshotIPv6 = "2001:db8:1234:5678::1"
     }
 
     /// Snapshot/preview fixture: pins a region so the island and card show
     /// the real layout. Only ever called from snapshot mode.
     func seedRegionForSnapshot() {
-        let location = GeoLocation(ip: region?.ip ?? "203.0.113.9",
+        let location = GeoLocation(ip: "203.0.113.9",
                                    city: "Hong Kong", countryCode: "HK")
         setRegion(location)
         if let signature = networkSignature() {

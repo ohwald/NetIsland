@@ -5,6 +5,24 @@ MacBook 刘海区的常驻网速监控。收起态一眼看到上传/下载速�
 - 官网：<https://ohwald.github.io/NetIsland/>
 - 下载：<https://github.com/ohwald/NetIsland/releases/latest>
 
+## 界面一览
+
+截图使用示例网络数据（RFC 5737 / 3849 文档保留地址），不含任何真实 IP、MAC 或位置。
+
+**刘海收起态**
+
+![刘海收起态：黑色岛显示实时速度与地区](site/shots/island.png)
+
+**详情卡片**
+
+![详情卡片：实时曲线、接口明细、累计流量与地址](site/shots/card.png)
+
+**设置（浅色 / 深色）**
+
+| 浅色 | 深色 |
+| :---: | :---: |
+| ![浅色设置](site/shots/settings-light.png) | ![深色设置](site/shots/settings-dark.png) |
+
 ## 系统要求
 
 - macOS 26.0 或更高版本

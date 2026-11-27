@@ -145,11 +145,14 @@ enum Snapshot {
             shot.waitUntilExit()
             if FileManager.default.fileExists(atPath: path) {
                 print("SNAPSHOT \(path)")
-            } else {
-                print("SNAPSHOT region capture failed \(path)")
+                GridProbes.shared.write(to: path.replacingOccurrences(of: ".png", with: "-layout.json"), window: region.size)
+                return
             }
-            GridProbes.shared.write(to: path.replacingOccurrences(of: ".png", with: "-layout.json"), window: region.size)
-            return
+            // Without a Screen Recording grant, fall through and render the
+            // window offscreen. That needs no permission and, unlike a screen
+            // capture, cannot include the desktop or other apps' windows —
+            // which makes it the right source for public screenshots.
+            print("SNAPSHOT region capture unavailable; rendering window offscreen")
         }
         // The island is a non-activating panel: order it front without key.
         if let panel = requested as? NSPanel, panel.styleMask.contains(.nonactivatingPanel) {
