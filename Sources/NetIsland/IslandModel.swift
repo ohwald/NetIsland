@@ -1,0 +1,572 @@
+import AppKit
+import CoreWLAN
+import Foundation
+import Network
+import Observation
+import NetIslandKit
+
+/// One graph sample: bytes per second for the displayed interface.
+struct SpeedSample: Sendable, Equatable {
+    var down: Double
+    var up: Double
+}
+
+/// Drives the island: samples interface counters once a second and publishes
+/// the speed of the busiest interface. The island renders only after the
+/// first complete sample pair — no placeholder flash.
+@MainActor
+@Observable
+final class IslandModel {
+    private(set) var isReady = false
+    /// Bytes per second, download (received) and upload (sent).
+    private(set) var download = 0.0
+    private(set) var upload = 0.0
+    private(set) var interfaceName = ""
+    /// All non-hidden interfaces, busiest first (the card's detail rows).
+    private(set) var interfaces: [InterfaceSpeed] = []
+    /// What the flanks (and the card headline) aggregate — persisted, the
+    /// default is total (S-036). Any interface mix is measured per-interface
+    /// by Traffic; the source only chooses the aggregation.
+    private(set) var flankSource: FlankSource = .total
+    /// Split source: the two interfaces the flanks break out (top by current
+    /// speed, displayed name-ordered so rows never swap positions).
+    private(set) var flankRows: [InterfaceSpeed] = []
+    /// Cumulative bytes across non-hidden interfaces, minus the reset
+    /// baseline: since boot until a reset, then since that reset (S-037).
+    private(set) var totalsIn: Double = 0
+    private(set) var totalsOut: Double = 0
+    /// When the totals were last zeroed (nil = counting since boot).
+    private(set) var totalsResetDate: Date?
+    /// The kernel counters at the last reset (persisted). Raw totals below
+    /// the baseline mean the kernel reset (reboot, interface reattach) —
+    /// the baseline re-anchors there so the display never goes negative.
+    @ObservationIgnored private var totalsBaselineIn: Double = 0
+    @ObservationIgnored private var totalsBaselineOut: Double = 0
+    @ObservationIgnored private var rawTotalsIn: Double = 0
+    @ObservationIgnored private var rawTotalsOut: Double = 0
+    /// name → ip strings for the detail rows, refreshed on every poll.
+    private(set) var addresses: [String: [String]] = [:]
+    /// Public IP and region from a geo-IP fetch; refreshed when the network
+    /// changes and when the card opens. `publicIPLoading` tracks the fetch.
+    private(set) var region: GeoLocation?
+    /// The last copied value, shown as "Copied" feedback for a moment.
+    private(set) var copied: String?
+    /// Collapsed island strip size for the current screen (set by the window
+    /// controller; the view and hit-testing read it).
+    private(set) var islandHeight: CGFloat = 0
+    /// Last 60 one-second samples for the card graph (oldest first).
+    private(set) var history: [SpeedSample] = []
+    /// Card expansion. `collapsing` hides card content before the shrink.
+    private(set) var expanded = false
+    private(set) var collapsing = false
+    /// The staged pull-out reveal: false while the shape is still growing
+    /// out of the notch band, true once the content blooms (spring scale +
+    /// fade) — the content follows the shape, it never rides the resize.
+    private(set) var cardRevealed = false
+    /// The staged-collapse completion, so a collapse in flight is visible to
+    /// the state machine (re-entry is rejected while it runs).
+    private var collapseTask: Task<Void, Never>?
+    /// The card-content bloom timer (Motion.revealDelay after expand).
+    @ObservationIgnored private var revealTask: Task<Void, Never>?
+    /// Pointer over the collapsed flanks: the island material shows.
+    private(set) var hovered = false
+    /// A fullscreen app covers the notch screen: the island hides.
+    private(set) var fullscreen = false
+    /// No notch on this screen: the island renders as a floating capsule.
+    private(set) var pill = false
+    /// How far the right flank sits past the notch's right edge to clear the
+    /// status-item run (points; 0 = hug the notch). The window widens to
+    /// match; the freed gap keeps the icons visible and clickable.
+    private(set) var dodgeRight: CGFloat = 0
+    /// True when no status-item run could be measured right of the notch —
+    /// a secondary-display menu bar clones the primary's icons and neither
+    /// AX nor CGWindowList exposes the clones. Both speed clusters then sit
+    /// LEFT of the cutout so the cloned icons stay visible and clickable
+    /// with no dodge at all.
+    private(set) var leftOnly = true
+    /// True while macOS's "show hidden menu bar items" toggle is expanded on
+    /// the island's screen. The collapsed speeds step aside, like the app
+    /// menu does, so the expanded status icons stay legible and clickable.
+    private(set) var menuBarOverflowExpanded = false
+
+    func setMenuBarOverflowExpanded(_ value: Bool) {
+        guard menuBarOverflowExpanded != value else { return }
+        menuBarOverflowExpanded = value
+    }
+
+    /// The frontmost app's menu run overlaps the island's left flank
+    /// (S-034): the speeds yield until the run clears — same surface
+    /// treatment as the overflow expand, the flanks render nothing.
+    private(set) var flanksSuppressed = false
+
+    func setFlanksSuppressed(_ value: Bool) {
+        guard flanksSuppressed != value else { return }
+        flanksSuppressed = value
+    }
+
+    init() {
+        // Persisted choice; a snapshot run can force a mode via the env.
+        if let forced = ProcessInfo.processInfo.environment["APP_FLANK_MODE"],
+           let forced = FlankSource(rawValue: forced) {
+            flankSource = forced
+        } else {
+            flankSource = FlankSource(
+                rawValue: UserDefaults.standard.string(forKey: "flankSource") ?? "") ?? .total
+        }
+        // The totals reset baseline survives relaunch; reboots re-baseline
+        // automatically because the kernel counters restart near zero.
+        totalsBaselineIn = UserDefaults.standard.double(forKey: "totalsBaselineIn")
+        totalsBaselineOut = UserDefaults.standard.double(forKey: "totalsBaselineOut")
+        totalsResetDate = UserDefaults.standard.object(forKey: "totalsResetDate") as? Date
+    }
+
+    /// Zeroes the displayed totals: the current kernel counters become the
+    /// new baseline (persisted, so a reset survives relaunch; a reboot's
+    /// counter reset re-anchors automatically, S-037).
+    func resetTotals() {
+        totalsBaselineIn = rawTotalsIn
+        totalsBaselineOut = rawTotalsOut
+        totalsResetDate = Date()
+        totalsIn = 0
+        totalsOut = 0
+        UserDefaults.standard.set(totalsBaselineIn, forKey: "totalsBaselineIn")
+        UserDefaults.standard.set(totalsBaselineOut, forKey: "totalsBaselineOut")
+        UserDefaults.standard.set(totalsResetDate, forKey: "totalsResetDate")
+    }
+
+    func setFlankSource(_ value: FlankSource) {
+        guard flankSource != value else { return }
+        flankSource = value
+        UserDefaults.standard.set(value.rawValue, forKey: "flankSource")
+        // The next 1 Hz sample applies the new aggregation.
+    }
+
+    func setDodgeRight(_ value: CGFloat) {
+        guard dodgeRight != value else { return }
+        dodgeRight = value
+    }
+
+    func setLeftOnly(_ value: Bool) {
+        guard leftOnly != value else { return }
+        leftOnly = value
+    }
+
+    /// Reserved width of the hover region slot: nonzero once a region is
+    /// known — the panel frame always includes it so hover growth is a pure
+    /// in-window shape animation (no window moves).
+    var regionSlotWidth: CGFloat {
+        guard let region, !region.notchText.isEmpty else { return 0 }
+        return Island.regionSlotWidth
+    }
+    /// Called when the fullscreen verdict flips; the controller orders the
+    /// panel out and back.
+    var onFullscreenChange: ((Bool) -> Void)?
+    /// Called by the view on toggle; the window controller resizes the panel.
+    var onExpandedChange: ((Bool) -> Void)?
+    /// Fired exactly when the staged collapse lands (the flanks swap in):
+    /// the controller snaps the panel from the notch band to the strip in
+    /// the same run-loop turn, so no frame ever shows the black shape at
+    /// the strip.
+    var onCollapseLanded: (() -> Void)?
+    /// Called whenever the region mutates; the window controller re-syncs
+    /// the panel frame with the reserved region slot.
+    var onRegionChange: (() -> Void)?
+
+    /// Badge text for a detail row: VPN (tunnel prefixes), Wi-Fi (any
+    /// CoreWLAN interface — macOS can carry several, e.g. a USB wireless
+    /// adapter), or Ethernet.
+    func typeLabel(for speed: InterfaceSpeed) -> String {
+        if speed.isVPN { return "VPN" }
+        if wifiInterfaceNames.contains(speed.name) { return "Wi-Fi" }
+        return "Ethernet"
+    }
+
+    @ObservationIgnored private var wifiInterfaceNames: Set<String> {
+        Set(CWWiFiClient.shared().interfaces()?.compactMap(\.interfaceName) ?? [])
+    }
+
+    /// First IP to show for an interface, IPv4 preferred; nil when unknown.
+    func ipText(for name: String) -> String? {
+        addresses[name]?.first
+    }
+
+    /// Click, hotkey, and accessibility action all land here.
+    func toggleExpanded() {
+        setExpanded(!expanded)
+    }
+
+    func setExpanded(_ value: Bool) {
+        guard expanded != value else { return }
+        if value { refreshPublicIPIfNeeded() }
+        revealTask?.cancel()
+        revealTask = nil
+        guard value else {
+            // One-piece collapse: the shape starts shrinking NOW while the content
+            // fades on top of it; the flanks swap in when the shrink lands — never
+            // mid-flight, which re-laid-out the content and jittered (002).
+            guard !collapsing else { return }
+            collapsing = true
+            cardRevealed = false
+            onExpandedChange?(false)
+            collapseTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(Motion.collapseDuration))
+                // `expanded` is still true here — flipping it is this task's
+                // whole job (a mid-collapse re-expand is rejected by
+                // setExpanded's guard, so there is nothing else to await).
+                guard let self, self.collapsing else { return }
+                self.expanded = false
+                self.collapsing = false
+                self.onCollapseLanded?()
+            }
+            return
+        }
+        expanded = true
+        // Snapshot runs settle animations: the content is simply there. Live,
+        // it blooms out of the notch after the shape has mostly landed.
+        cardRevealed = Snapshot.isActive
+        onExpandedChange?(true)
+        guard !cardRevealed else { return }
+        revealTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Motion.revealDelay))
+            guard let self, !Task.isCancelled, self.expanded, !self.collapsing else { return }
+            self.cardRevealed = true
+        }
+    }
+
+    /// Pointer over the collapsed flanks: the island material shows.
+    func setHovered(_ value: Bool) {
+        guard hovered != value, !expanded, !Snapshot.isActive else { return }
+        hovered = value
+    }
+
+    /// Snapshot fixture: pins the hover state so the wing material renders.
+    /// `setHovered` is gated off in snapshot mode for determinism; this is
+    /// the only force path (mirrors the seed*ForSnapshot family).
+    func forceHoverForSnapshot() {
+        hovered = true
+    }
+
+    /// Pill fallback switches the collapsed material to a capsule; the
+    /// controller sets the matching strip height.
+    func setPill(_ value: Bool) {
+        guard pill != value else { return }
+        pill = value
+    }
+
+    func setIslandHeight(_ height: CGFloat) {
+        islandHeight = height
+    }
+
+    /// Public IPv4 for the card row: the geo fetch's own IP.
+    var publicIPText: String? { region?.ip }
+
+    /// Copies to the pasteboard and flashes "Copied" on the row.
+    func copy(_ value: String) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(value, forType: .string)
+        copied = value
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            if self?.copied == value { self?.copied = nil }
+        }
+    }
+
+    /// Fetches region + public IP when the card opens, at most once per
+    /// network per 15 s (failure cooldown). Best-effort.
+    func refreshPublicIPIfNeeded() {
+        refreshRegionIfNeeded()
+    }
+
+    /// The network signature: busiest interface + its IP. Changes whenever
+    /// the network — or its public exit — changes.
+    func networkSignature() -> String? {
+        guard let first = interfaces.first else { return nil }
+        return first.name + "/" + (ipText(for: first.name) ?? "noip")
+    }
+
+    func refreshRegionIfNeeded() {
+        refreshRegion(signature: networkSignature())
+    }
+
+    /// Region cache keyed by network signature. A cache hit publishes at
+    /// once; a miss fetches immediately when the network changed (user
+    /// action), with a 15 s cooldown when retrying the same network. A
+    /// failed fetch for a changed network clears the stale region — wrong
+    /// region is worse than no region (S-012).
+    /// Single region mutation point: fires `onRegionChange` so the window
+    /// controller can re-sync the frame with the reserved region slot.
+    private func setRegion(_ value: GeoLocation?) {
+        guard region != value else { return }
+        region = value
+        onRegionChange?()
+    }
+
+    func refreshRegion(signature: String?) {
+        guard !regionInFlight else { return }
+        guard networkSatisfied else {
+            // Offline: a stale region would read as truth.
+            if region != nil || regionSignature != nil {
+                setRegion(nil)
+                regionSignature = nil
+            }
+            return
+        }
+        guard let signature else {
+            // No network to geolocate: a stale region would read as truth.
+            if region != nil || regionSignature != nil {
+                setRegion(nil)
+                regionSignature = nil
+            }
+            return
+        }
+        guard signature != regionSignature else { return }
+        if let cached = regionCache[signature] {
+            setRegion(cached)
+            regionSignature = signature
+            return
+        }
+        let changedNetwork = regionSignature != nil || region != nil
+        guard changedNetwork || Date().timeIntervalSince(regionAttempt) > 15 else { return }
+        regionInFlight = true
+        regionAttempt = Date()
+        Task { [weak self] in
+            let location = try? await GeoIP.fetch()
+            guard let self else { return }
+            regionInFlight = false
+            guard let location else {
+                // Stale region for a changed network reads as truth; drop it.
+                if signature != self.regionSignature { self.setRegion(nil) }
+                return
+            }
+            self.regionCache[signature] = location
+            self.setRegion(location)
+            self.regionSignature = signature
+        }
+    }
+
+    /// Region cache keyed by network signature (internal for SelfTest).
+    @ObservationIgnored var regionCache: [String: GeoLocation] = [:]
+    /// Interfaces that have carried traffic this session: the stable row set.
+    @ObservationIgnored var everActive: Set<String> = []
+    /// True while a geo fetch is running.
+    private(set) var regionInFlight = false
+    /// Drives the public-row loading state and the offline region rule.
+    var publicIPLoading: Bool { regionInFlight }
+    /// Below Traffic.idleFloor the flanks dim their digits (S-016).
+    var isIdle: Bool { download + upload < Traffic.idleFloor }
+    /// NWPathMonitor verdict. False = disconnected: the region clears and
+    /// fetches stop until the network recovers. Observable because the Card
+    /// shows it as Connection (S-021); SelfTest also sets it directly.
+    var networkSatisfied = true
+    /// The signature the published region belongs to (internal for SelfTest).
+    @ObservationIgnored var regionSignature: String?
+    @ObservationIgnored private var regionAttempt: Date = .distantPast
+
+    @ObservationIgnored private var previous: [InterfaceCounters] = []
+    @ObservationIgnored private var lastSample: Date?
+
+    /// When the most recent 1 Hz sample was taken — the graph flows the
+    /// polyline left between samples from this date. Read-only view over
+    /// `lastSample`; the ring buffer itself stays encapsulated.
+    var lastSampleDateForGraph: Date? { lastSample }
+
+    /// Highest Speed in the rolling window, for the Card's Peak label
+    /// (S-021). The graph itself floors its own scale at 4 KB/s so idle
+    /// traffic still reads as a line; the label reports the true maximum.
+    var peakSpeed: Double {
+        history.reduce(0.0) { max($0, max($1.down, $1.up)) }
+    }
+    /// Hardware MAC of the active Interface (IOKit); nil for a tunnel that
+    /// has no link-layer address.
+    var macAddress: String? { hardwareMACs[interfaceName] }
+
+    /// First global-unicast IPv6 address, if this network has one.
+    var publicIPv6: String? { Traffic.publicIPv6(in: addresses) ?? snapshotIPv6 }
+
+    /// Snapshot-only fixture: this Mac has no global-unicast IPv6, so pin
+    /// one to make the long-address truncation reviewable.
+    @ObservationIgnored private(set) var snapshotIPv6: String?
+    @ObservationIgnored private var hardwareMACs: [String: String] = [:]
+
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var activity: NSObjectProtocol?
+
+    func start() {
+        guard timer == nil else { return }
+        hardwareMACs = Traffic.hardwareMACs() // stable for the session
+        // App Nap suspends timers of occluded apps; the island must keep
+        // sampling while hidden behind the notch or during fullscreen.
+        activity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiated, .idleSystemSleepDisabled],
+            reason: "NetIsland samples network counters at 1 Hz"
+        )
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sample() }
+        }
+        // .common: keep ticking while menus or other run-loop modes are active.
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+        // Offline: the region clears (no fetches while unsatisfied); on
+        // recovery the next poll refetches.
+        monitor.pathUpdateHandler = { @Sendable [weak self] path in
+            let satisfied = path.status == .satisfied
+            Task { @MainActor in self?.setNetworkSatisfied(satisfied) }
+        }
+        monitor.start(queue: DispatchQueue(label: "NetIsland.networkPath"))
+        sample()
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        monitor.cancel()
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
+        self.activity = nil
+    }
+
+    @ObservationIgnored private let monitor = NWPathMonitor()
+
+    func setNetworkSatisfied(_ satisfied: Bool) {
+        guard networkSatisfied != satisfied else { return }
+        networkSatisfied = satisfied
+        refreshRegionIfNeeded()
+    }
+
+    /// One poll. The first poll only records a baseline; every later one
+    /// publishes speeds for the busiest interface in the window.
+    func sample() {
+        let now = Traffic.counters()
+        defer { lastSample = Date() }
+        guard let last = lastSample else {
+            previous = now
+            return
+        }
+        let elapsed = Date().timeIntervalSince(last)
+        apply(previous: previous, now: now, elapsed: elapsed)
+        previous = now
+        refreshRegionIfNeeded()
+        publishFullscreen()
+    }
+
+    /// Fullscreen apps win the notch screen: the island must get out of the
+    /// way (no black bar over someone's video).
+    func publishFullscreen() {
+        let screen = NSScreen.screens.first { $0.safeAreaInsets.top > 0 }
+            ?? NSScreen.main
+        guard let screen else { return }
+        let covered = Fullscreen.coversScreen(
+            screen.frame,
+            primaryMaxY: NSScreen.screens[0].frame.maxY
+        )
+        guard covered != fullscreen else { return }
+        fullscreen = covered
+        onFullscreenChange?(covered)
+    }
+
+    /// Testable core of `sample`: two snapshots in, published state out.
+    func apply(previous: [InterfaceCounters], now: [InterfaceCounters], elapsed: TimeInterval) {
+        let speeds = Traffic.speeds(from: previous, to: now, elapsed: elapsed)
+        isReady = true
+        // Detail rows are STABLE: every non-hidden interface that has ever
+        // carried traffic joins the set and keeps its row (0.0 when idle);
+        // rows are ordered by interface name and never re-sorted by speed
+        // (user requirement: 按网口固定，不跳动).
+        for speed in speeds where !InterfaceSpeed.hidden(speed.name) && speed.totalPerSecond > 0 {
+            everActive.insert(speed.name)
+        }
+        var rows: [InterfaceSpeed] = []
+        for name in everActive.sorted() {
+            let speed = speeds.first { $0.name == name }
+                ?? InterfaceSpeed(name: name, bytesInPerSecond: 0, bytesOutPerSecond: 0)
+            rows.append(speed)
+        }
+        interfaces = Array(rows.prefix(8))
+        rawTotalsIn = Double(now.filter { !InterfaceSpeed.hidden($0.name) }.reduce(0) { $0 + $1.bytesIn })
+        rawTotalsOut = Double(now.filter { !InterfaceSpeed.hidden($0.name) }.reduce(0) { $0 + $1.bytesOut })
+        // The kernel counters reset on reboot or interface reattach: a raw
+        // total below the baseline re-anchors it, so the displayed total
+        // never goes negative (S-037).
+        if rawTotalsIn < totalsBaselineIn { totalsBaselineIn = rawTotalsIn }
+        if rawTotalsOut < totalsBaselineOut { totalsBaselineOut = rawTotalsOut }
+        totalsIn = max(0, rawTotalsIn - totalsBaselineIn)
+        totalsOut = max(0, rawTotalsOut - totalsBaselineOut)
+        addresses = Traffic.addresses()
+        // Split-source rows (S-036): top two by current speed, displayed
+        // name-ordered so the rows never swap positions.
+        flankRows = Array(speeds
+            .filter { !InterfaceSpeed.hidden($0.name) }
+            .sorted { a, b in
+                a.totalPerSecond != b.totalPerSecond
+                    ? a.totalPerSecond > b.totalPerSecond
+                    : a.name < b.name
+            }
+            .prefix(2))
+        guard let active = Traffic.active(in: speeds) else {
+            // Nothing moved on any interface: keep the interface name.
+            download = 0
+            upload = 0
+            recordSample(SpeedSample(down: 0, up: 0))
+            publishSystemIsland()
+            return
+        }
+        // Headline source by setting (S-036): total = the sum across all
+        // non-hidden interfaces (the default, most complete for any mix);
+        // active = the tunnel-aware busiest; split renders per-interface
+        // rows on the flanks while the card headline stays the total.
+        let headline = flankSource == .active
+            ? active
+            : (Traffic.total(in: speeds) ?? active)
+        download = headline.bytesInPerSecond
+        upload = headline.bytesOutPerSecond
+        interfaceName = active.name
+        recordSample(SpeedSample(down: download, up: upload))
+        publishSystemIsland()
+    }
+
+    /// Pushes the current snapshot into the system-island seam. A no-op
+    /// until the ActivityKit overlay is compiled in — see
+    /// ActivityKit/README.md.
+    func publishSystemIsland() {
+        let down = SpeedFormat.format(download)
+        let up = SpeedFormat.format(upload)
+        let unit = SpeedFormat.sharedUnit(down, up) ?? down.unit
+        SystemIslandHook.update?(down.value, up.value, unit, !networkSatisfied)
+    }
+
+    /// Graph buffer: one sample per poll, 60 kept, oldest drops first.
+    func recordSample(_ sample: SpeedSample) {
+        history.append(sample)
+        if history.count > 60 { history.removeFirst(history.count - 60) }
+    }
+
+    /// Snapshot-only fixture so the IPv6 row (and its middle truncation) is
+    /// reviewable on a machine with no global-unicast IPv6.
+    func seedIPv6ForSnapshot() {
+        snapshotIPv6 = "2409:8a1e:9734:5c70:e853:b48c:b498:cc56"
+    }
+
+    /// Snapshot/preview fixture: pins a region so the island and card show
+    /// the real layout. Only ever called from snapshot mode.
+    func seedRegionForSnapshot() {
+        let location = GeoLocation(ip: region?.ip ?? "203.0.113.9",
+                                   city: "Hong Kong", countryCode: "HK")
+        setRegion(location)
+        if let signature = networkSignature() {
+            regionCache[signature] = location
+            regionSignature = signature
+        }
+    }
+
+    /// Snapshot/preview fixture: a plausible minute of traffic that tapers to
+    /// idle at the end, so appending live samples doesn't draw a cliff.
+    /// Only ever called from snapshot mode.
+    func seedHistoryForSnapshot() {
+        history = (0..<60).map { i in
+            let wave = sin(Double(i) / 9)
+            let taper = i >= 55 ? Double(59 - i) / 5 : 1
+            return SpeedSample(down: (14_000_000 + wave * 6_000_000) * taper,
+                               up: (1_800_000 + cos(Double(i) / 7) * 900_000) * taper)
+        }
+    }
+}

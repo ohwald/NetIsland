@@ -1,0 +1,338 @@
+import AppKit
+import NetIslandKit
+import SwiftUI
+
+/// The expanded detail card. Content blocks land here story by story
+/// (S-007 graph ✓, S-008 rows ✓, S-009 totals ✓, S-010 IPs ✓,
+/// S-021 headline + sections ✓, S-022 MAC/IPv6 ✓, S-028 footer ✓).
+struct CardView: View {
+    let model: IslandModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xl) {
+            headline
+            speedSection
+            interfacesSection
+            addressesSection
+            Spacer(minLength: 0)
+            Divider().overlay(Surface.islandHairline)
+            footer
+        }
+        .padding(Island.cardPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .foregroundStyle(Surface.islandText)
+        .contentShape(.rect)
+        // Tap anywhere on the card collapses it; the copy buttons and footer
+        // buttons take priority over this gesture.
+        .onTapGesture { model.setExpanded(false) }
+    }
+
+    // MARK: Footer (S-028) — app commands on the only surface.
+
+    /// The island is the app's only surface: there is no main window or menu
+    /// bar to reach Settings or Quit from, so the Card carries both inline.
+    private var footer: some View {
+        HStack(spacing: Space.md) {
+            Button {
+                model.setExpanded(false)
+                _ = SettingsOpener.shared.openIfPossible()
+            } label: {
+                Label("Settings…", systemImage: "gearshape")
+            }
+            .help("Open Settings")
+            Spacer(minLength: 0)
+            Button {
+                NSApp.terminate(nil)
+            } label: {
+                Label("Quit", systemImage: "power")
+            }
+            .help("Quit NetIsland")
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 11, weight: .medium))
+        .foregroundStyle(Surface.islandSecondary)
+    }
+
+    // MARK: Headline (S-021) — the numbers a glance is for.
+
+    private var headline: some View {
+        let down = SpeedFormat.format(model.download)
+        let up = SpeedFormat.format(model.upload)
+        // The two directions anchor at opposite edges (user brief
+        // 2026-11-15): download leads, upload trails — a longer number
+        // grows into the middle instead of sliding the other cluster.
+        return HStack {
+            headlineValue("Download", arrow: "↓", down,
+                          direction: Palette.speed.down, bps: model.download,
+                          alignment: .leading)
+            Spacer(minLength: Space.sm)
+            headlineValue("Upload", arrow: "↑", up,
+                          direction: Palette.speed.up, bps: model.upload,
+                          alignment: .trailing)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit).")
+    }
+
+    /// The glance numbers. At the hot tier (≥ 1 MB/s) the digits go bold and
+    /// take the direction hue — the card speaks the same loudness language
+    /// as the menu bar flanks.
+    private func headlineValue(_ label: String, arrow: String,
+                               _ formatted: (value: String, unit: String),
+                               direction: SpeedTheme.Direction, bps: Double,
+                               alignment: HorizontalAlignment) -> some View {
+        let hot = SpeedTier.of(bps) == .hot
+        return VStack(alignment: alignment, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                Text(arrow)
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(direction.onIsland)
+                Text(formatted.value)
+                    .font(.system(size: 28, weight: hot ? .bold : .semibold).monospacedDigit())
+                    // Craft ③: optical sizing — large digits tighten (§15).
+                    .kerning(-0.6)
+                    .foregroundStyle(hot ? direction.onIsland : Surface.islandText)
+                Text(formatted.unit)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Surface.islandSecondary)
+            }
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(Surface.islandSecondary)
+        }
+    }
+
+    // MARK: Sections (S-021) — titled groups, each a VoiceOver heading.
+
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(Surface.islandSecondary)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var speedSection: some View {
+        let peak = SpeedFormat.format(model.peakSpeed)
+        return VStack(alignment: .leading, spacing: Space.sm) {
+            sectionHeader("Speed")
+            GraphLegend(peak: "\(peak.value) \(peak.unit)")
+            TrafficGraph(model: model)
+                .frame(height: 88)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var interfacesSection: some View {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            sectionHeader("Interfaces")
+            interfaceRows
+            connectionRow
+            totalRow("Total Download", model.totalsIn, arrow: "↓")
+            totalRow("Total Upload", model.totalsOut, arrow: "↑")
+            // S-037: the totals count since boot until reset; the reset
+            // anchors the baseline at the current kernel counters. When a
+            // reset exists, the window is stated beside the button.
+            HStack(spacing: Space.xs) {
+                Spacer()
+                if let reset = model.totalsResetDate {
+                    Text("since \(reset.formatted(date: .omitted, time: .shortened))")
+                        .font(.caption2)
+                        .foregroundStyle(Surface.islandSecondary)
+                }
+                Button {
+                    model.resetTotals()
+                } label: {
+                    Label("Reset", systemImage: "arrow.counterclockwise")
+                        .font(.caption)
+                        .foregroundStyle(Surface.islandSecondary)
+                }
+                .buttonStyle(.plain)
+                .help("Zero the totals (the kernel counters since boot become the new baseline)")
+            }
+        }
+    }
+
+    private var addressesSection: some View {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            sectionHeader("Addresses")
+            publicRow
+            regionRow
+            // S-022: both rows are omitted when there is no value — never a
+            // dash. The copy button truncates a long IPv6 in the middle but
+            // still copies the full literal.
+            if let mac = model.macAddress { addressRow("MAC Address", mac) }
+            if let ipv6 = model.publicIPv6 { addressRow("IPv6", ipv6) }
+        }
+    }
+
+    private func addressRow(_ label: String, _ value: String) -> some View {
+        HStack(spacing: Space.sm) {
+            Text(label).font(.caption).foregroundStyle(Surface.islandSecondary)
+            Spacer()
+            copyButton(value)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label) \(value)")
+        .accessibilityAction(named: "Copy") { model.copy(value) }
+    }
+
+    private var connectionRow: some View {
+        HStack(spacing: Space.sm) {
+            Text("Connection").font(.caption).foregroundStyle(Surface.islandSecondary)
+            Spacer()
+            Text(model.networkSatisfied ? "Connected" : "Disconnected")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(model.networkSatisfied ? Surface.islandText : Surface.warning)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func totalRow(_ label: String, _ bytes: Double, arrow: String) -> some View {
+        let text = SpeedFormat.format(bytes)
+        return HStack(spacing: Space.sm) {
+            Text(label).font(.caption).foregroundStyle(Surface.islandSecondary)
+            Spacer()
+            Text("\(arrow)\(text.value) \(text.unit.replacingOccurrences(of: "/s", with: ""))")
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .foregroundStyle(Surface.islandText)
+        }
+    }
+
+    /// One row per moving interface, busiest first.
+    private var interfaceRows: some View {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            ForEach(model.interfaces, id: \.name) { speed in
+                row(speed)
+            }
+        }
+    }
+
+    private func row(_ speed: InterfaceSpeed) -> some View {
+        let down = SpeedFormat.format(speed.bytesInPerSecond)
+        let up = SpeedFormat.format(speed.bytesOutPerSecond)
+        let shared = SpeedFormat.sharedUnit(down, up)
+        let dimmed = speed.totalPerSecond < Traffic.idleFloor
+        let valueInk: Color = dimmed ? Surface.islandSecondary : Surface.islandText
+        return HStack(spacing: Space.sm) {
+            Text(model.typeLabel(for: speed))
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(speed.isVPN ? Palette.accentText : Surface.islandSecondary)
+                .padding(.horizontal, Space.xs)
+                .background(Capsule().fill(Surface.islandHairline))
+            Text(speed.name)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(valueInk)
+            Spacer(minLength: Space.sm)
+            if let ip = model.ipText(for: speed.name) {
+                copyButton(ip)
+            } else {
+                Text("—")
+                    .font(.system(size: 11).monospacedDigit())
+                    .foregroundStyle(Surface.islandSecondary)
+                    .frame(maxWidth: 108, alignment: .trailing)
+            }
+            speedLabel(down: down, up: up, shared: shared)
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .foregroundStyle(valueInk)
+                .frame(minWidth: 124, alignment: .trailing)
+        }
+    }
+
+    /// Public IPv4: fetched when the card opens, "…" while loading, "—" when
+    /// the endpoint is unreachable.
+    private var publicRow: some View {
+        HStack(spacing: Space.sm) {
+            Text("Public")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Surface.islandSecondary)
+                .padding(.horizontal, Space.xs)
+                .background(Capsule().fill(Surface.islandHairline))
+            Text("IPv4")
+                .font(.system(size: 10))
+                .foregroundStyle(Surface.islandSecondary)
+            Spacer(minLength: Space.sm)
+            copyButton(model.publicIPText ?? (model.publicIPLoading ? "…" : "—"),
+                       loading: model.publicIPLoading)
+        }
+    }
+
+    /// Region row: city + country + flag, omitted entirely when unknown.
+    @ViewBuilder
+    private var regionRow: some View {
+        if let region = model.region {
+            HStack(spacing: Space.sm) {
+                Text("Region")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Surface.islandSecondary)
+                    .padding(.horizontal, Space.xs)
+                    .background(Capsule().fill(Surface.islandHairline))
+                Text(region.shortText)
+                    .font(.system(size: 11, weight: .medium))
+                Text(Self.flag(for: region.countryCode))
+                    .font(.system(size: 12))
+                Spacer(minLength: Space.sm)
+            }
+        }
+    }
+
+    /// Regional-indicator flag for an ISO code ("HK" → 🇭🇰); empty when the
+    /// code is not two ASCII letters.
+    static func flag(for countryCode: String) -> String {
+        let letters = countryCode.uppercased().unicodeScalars
+        guard letters.count == 2, letters.allSatisfy({ $0.value >= 65 && $0.value <= 90 }) else {
+            return ""
+        }
+        return String(String.UnicodeScalarView(letters.map {
+            Unicode.Scalar(0x1F1E6 + ($0.value - 65))!
+        }))
+    }
+
+    /// An IP rendered as a copy button: tap copies exactly the shown text and
+    /// flashes "Copied" in place.
+    private func copyButton(_ value: String, loading: Bool = false) -> some View {
+        let copied = model.copied == value
+        return Button {
+            if !loading { model.copy(value) }
+        } label: {
+            HStack(spacing: Space.xs) {
+                if copied {
+                    Text("Copied")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Palette.accentText)
+                } else {
+                    Text(loading ? "…" : value)
+                        .font(.system(size: 11).monospacedDigit())
+                        .foregroundStyle(Surface.islandSecondary)
+                    if !loading, value != "—" {
+                        Image(systemName: "doc.on.doc")
+                            .font(.system(size: 9))
+                            .foregroundStyle(Surface.islandSecondary)
+                    }
+                }
+            }
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .frame(maxWidth: 128, alignment: .trailing)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(value == "—")
+        .help(loading ? "Public IP is loading" : "Copy \(value)")
+        .accessibilityLabel(copied ? "Copied" : "Copy \(value)")
+    }
+
+    /// Direction glyphs take the speed theme's hue; the values keep the row's
+    /// ink (dimmed when idle). Arrows carry the direction — meaning never
+    /// rests on color alone (the label reads "↓184.2 ↑12.4").
+    private func speedLabel(down: (value: String, unit: String),
+                            up: (value: String, unit: String),
+                            shared: String?) -> some View {
+        HStack(spacing: 2) {
+            Text("↓").foregroundStyle(Palette.speed.down.onIsland)
+            Text(shared != nil ? down.value : "\(down.value) \(down.unit)")
+            Text("↑").foregroundStyle(Palette.speed.up.onIsland)
+                .padding(.leading, Space.xs)
+            Text(shared != nil ? "\(up.value) \(shared!)" : "\(up.value) \(up.unit)")
+        }
+    }
+}

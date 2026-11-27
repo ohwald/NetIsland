@@ -1,0 +1,6 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <!-- NetIsland glyph: black island silhouette with down (left) and up (right) arrows -->
+  <rect x="192" y="352" width="640" height="320" rx="80" fill="#000000"/>
+  <path d="M376 400 H440 V540 H512 L408 624 304 540 H376 Z" fill="#ffffff"/>
+  <path d="M584 624 V484 H512 L616 400 720 484 H648 V624 Z" fill="#ffffff"/>
+</svg>

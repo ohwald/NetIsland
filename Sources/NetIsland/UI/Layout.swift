@@ -1,0 +1,62 @@
+import CoreGraphics
+
+/// Fixed dimensions of the island and card. The notch's own size is never
+/// hard-coded — read it at runtime from `NSScreen.safeAreaInsets` and the
+/// screen frame (185×32 pt on a 14″, 220×38 pt on a 16″).
+/// Every value sits on the 4 pt grid. Never hard-code these in a view.
+enum Island {
+    /// Expanded card width.
+    static let cardWidth: CGFloat = 340
+    /// Expanded card height. Fixed in v1: the content blocks are known.
+    /// S-021 added a headline, three section headers, a Peak label, split
+    /// Totals rows and a Connection row; S-022 added MAC Address and IPv6
+    /// rows; S-028 added the Settings/Quit footer — the old 340 clipped
+    /// them all. The craft pass raised the row rhythm (sections 20, rows
+    /// 8), so the height grew with it.
+    static let cardHeight: CGFloat = 596
+    /// Card content never grows past this height; it scrolls beyond it.
+    static let cardMaxHeight: CGFloat = 600
+
+    /// Pill fallback (displays without a notch): capsule height and top
+    /// margin, sized to fit "↓18.6 ↑3.1 MB/s Hong Kong HK".
+    static let pillHeight: CGFloat = 28
+    static let pillTopMargin: CGFloat = 8
+    static let pillWidth: CGFloat = 200
+
+    /// Collapsed speed flanks: each cluster's width beside the notch
+    /// (fits "↓18.6 MB/s" and the trailing "↑12.3 KB/s" cluster at 11 pt).
+    /// The notch itself stays clear.
+    static let flankWidth: CGFloat = 84
+
+    /// Fixed-width fields inside a flank (2026-11-15, user brief): the
+    /// arrow+value PAIR and the unit each get a constant slot so a longer
+    /// number never slides the cluster. The pair is one glued field — the
+    /// arrow always hugs its digits — and the leftover width lands on the
+    /// cluster's OUTER edge, never at the ↓|↑ seam (a seam-side gap made
+    /// the ↑ arrow read as part of the download group). Widths are
+    /// MEASURED at the flank font (11 pt semibold monospacedDigit), not
+    /// estimated: "999.9" = 32.81, "↓" = 8.89, "MB/s" = 27.20 — the first
+    /// estimate (32/26) wrapped "120.3" mid-number. SpeedFormat's ≤ "999.9"
+    /// invariant keeps the fields clip-free.
+    static let flankPairWidth: CGFloat = 45
+    static let flankUnitWidth: CGFloat = 29
+
+    /// Hover region slot: extends the window leftward on hover so the flag
+    /// + country shows beside ↓ instead of replacing it (fits
+    /// "🇭🇰 HK" + padding at 11 pt).
+    static let regionSlotWidth: CGFloat = 56
+
+    /// Left-only mode: space kept clear between the ↑ cluster and the
+    /// cutout's left edge. Secondary-display menu bars clone the primary's
+    /// icons and the clones hug the cutout, but their frames are invisible
+    /// to AX and CGWindowList — this fixed clearance covers the leading
+    /// chevron so it stays visible and clickable.
+    static let cloneClearance: CGFloat = 60
+
+    /// Minimum gap between the frontmost app's menu run and the island's
+    /// left edge (S-034). A run that reaches past this yields the speeds.
+    static let menuClearance: CGFloat = 16
+
+    /// Horizontal padding of content inside the card.
+    static let cardPadding: CGFloat = 20
+}

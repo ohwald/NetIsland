@@ -1,0 +1,79 @@
+@preconcurrency import ActivityKit
+import Foundation
+
+/// App-side twin of the widget extension's ActivityAttributes: the system
+/// matches activities to the rendering extension by type name, and the
+/// ContentState travels as Codable JSON — the two declarations must stay
+/// field-identical (see ActivityKit/NetSpeedActivityWidget.swift).
+nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
+    struct ContentState: Codable, Hashable {
+        var down: String
+        var up: String
+        var unit: String
+        var offline: Bool
+    }
+    var interfaceName: String
+}
+
+/// App-side driver of the system Live Activity: requests it when the user
+/// enables the system island (macOS 27.3+ required), pushes each 1 Hz
+/// snapshot through SystemIslandHook.update, and ends it on quit or toggle.
+/// Compiled only by build.sh when the SDK supports Mac Live Activities.
+@MainActor @available(macOS 27.3, *)
+enum SystemIslandActivity {
+    private struct ActivityBox: @unchecked Sendable {
+        // Main-thread-only by design: the box exists so the update/end
+        // Tasks can hold the reference without a sending error.
+        let activity: Activity<LiveNetSpeedAttributes>?
+    }
+
+    private nonisolated(unsafe) static var activity: Activity<LiveNetSpeedAttributes>?
+
+    /// The ActivityKit overlay's install hook — see ActivityKit/README.md.
+    static func install() {
+        SystemIslandHook.activate = { activate() }
+        SystemIslandHook.update = { down, up, unit, offline in
+            update(down: down, up: up, unit: unit, offline: offline)
+        }
+        SystemIslandHook.deactivate = { deactivate() }
+        if UserDefaults.standard.bool(forKey: "systemIsland") { activate() }
+    }
+
+    private static func activate() {
+        guard activity == nil else { return }
+        let attributes = LiveNetSpeedAttributes(interfaceName: "—")
+        let state = LiveNetSpeedAttributes.ContentState(
+            down: "0.0", up: "0.0", unit: "K", offline: false
+        )
+        do {
+            activity = try Activity.request(
+                attributes: attributes,
+                content: .init(state: state, staleDate: nil)
+            )
+        } catch {
+            print("ISLAND activity request failed: \(error)")
+        }
+    }
+
+    private static func update(down: String, up: String, unit: String, offline: Bool) {
+        let box = ActivityBox(activity: activity)
+        Task { @MainActor in
+            guard let activity = box.activity else { return }
+            let state = LiveNetSpeedAttributes.ContentState(
+                down: down, up: up, unit: unit, offline: offline
+            )
+            await activity.update(
+                ActivityContent(state: state, staleDate: nil)
+            )
+        }
+    }
+
+    private static func deactivate() {
+        let box = ActivityBox(activity: activity)
+        Task { @MainActor in
+            guard let running = box.activity else { return }
+            await running.end(nil, dismissalPolicy: .immediate)
+        }
+        activity = nil
+    }
+}

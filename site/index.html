@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetIsland — 网速，就住在刘海里</title>
+<meta name="description" content="NetIsland 是 macOS 26+ 的刘海区常驻网速监控：一眼看到上传下载速度与所在城市，点击展开完整网络详情。开源、免费。">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="#top">
+    <img src="icon.svg" alt="" width="30" height="30">
+    <span>NetIsland</span>
+  </a>
+  <nav>
+    <a href="#features">功能</a>
+    <a href="#install">安装</a>
+    <a href="#privacy">隐私</a>
+    <a href="https://github.com/ohwald/NetIsland">GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">macOS 26+ · 开源 · 免费</p>
+      <h1>网速，就住在<br>刘海里。</h1>
+      <p class="lede">把上传/下载速度和所在城市常驻在 MacBook 的刘海区。一眼就够；想看细节，点一下展开完整网络卡片。</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/ohwald/NetIsland/releases/latest/download/NetIsland-0.1.dmg">下载 NetIsland 0.1 (.dmg)</a>
+        <a class="btn btn-ghost" href="https://github.com/ohwald/NetIsland">查看源码</a>
+      </div>
+      <p class="hint">需要 macOS 26.0 或更高版本 · 自签名构建（未公证）</p>
+    </div>
+
+    <div class="hero-visual" aria-hidden="true">
+      <div class="screen">
+        <div class="menubar">
+          <span class="bar-left"><span class="apple">&#63743;</span> Finder　文件　编辑　显示</span>
+          <span class="bar-right">100%　周六 11:28</span>
+        </div>
+        <div class="island">
+          <span class="speed"><b>↑</b> 1.2　<b>↓</b> 8.4 <em>MB/s</em></span>
+          <span class="region">Nanjing, CN</span>
+        </div>
+        <div class="card">
+          <div class="card-head"><span>网络详情</span><span class="badge">Wi-Fi</span></div>
+          <svg class="graph" viewBox="0 0 320 64" preserveAspectRatio="none">
+            <polyline class="line-down" points="0,52 20,48 40,50 60,38 80,42 100,22 120,30 140,18 160,26 180,12 200,20 220,10 240,16 260,8 280,14 300,6 320,12"/>
+            <polyline class="line-up" points="0,58 20,57 40,58 60,54 80,55 100,50 120,52 140,48 160,49 180,45 200,46 220,43 240,44 260,41 280,42 300,40 320,41"/>
+          </svg>
+          <div class="rows">
+            <div class="row"><span>Wi-Fi · en0</span><span>192.168.1.24</span></div>
+            <div class="row"><span>本次开机</span><span>2.41 GB ↓ / 386 MB ↑</span></div>
+          </div>
+        </div>
+        <div class="desktop-glow"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="section">
+    <h2>该有的，都在这一瞥里</h2>
+    <div class="grid">
+      <article class="feature">
+        <h3>常驻收起态</h3>
+        <p>等宽数字显示实时上下行速度与所在城市，空闲时自动安静，不占用本就拥挤的菜单栏空间。</p>
+      </article>
+      <article class="feature">
+        <h3>点开即详情</h3>
+        <p>约 60 秒实时曲线、每接口明细、开机累计流量、公网与私网 IPv4/IPv6，点击 IP 即可复制。</p>
+      </article>
+      <article class="feature">
+        <h3>键盘与外观</h3>
+        <p><kbd>⌥</kbd><kbd>⌘</kbd><kbd>N</kbd> 展开收起，<kbd>⌘</kbd><kbd>,</kbd> 打开设置；强调色与深浅外观随系统。</p>
+      </article>
+      <article class="feature">
+        <h3>懂你的屏幕</h3>
+        <p>刘海屏贴顶居中，无刘海屏回退为浮动胶囊；全屏自动隐藏，多显示器可手动选屏。</p>
+      </article>
+      <article class="feature">
+        <h3>菜单栏避让</h3>
+        <p>可选读取菜单栏图标位置，在图标撑开或展开时让出空间，速度不会被静默遮住。</p>
+      </article>
+      <article class="feature">
+        <h3>系统灵动岛</h3>
+        <p>macOS 27.3+ 可选把速度交给系统 Live Activity 渲染，使用系统原生的动画与边距。</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="install" class="section">
+    <h2>安装</h2>
+    <div class="two-col">
+      <div>
+        <ol class="steps">
+          <li>从 <a href="https://github.com/ohwald/NetIsland/releases/latest">Releases</a> 下载 <code>NetIsland-0.1.dmg</code>。</li>
+          <li>打开 dmg，把 <strong>NetIsland.app</strong> 拖进 <strong>Applications</strong>。</li>
+          <li>首次打开若被拦截，按右边处理一次即可。</li>
+        </ol>
+        <p class="build-note">也可以从源码构建：<code>git clone</code> 后运行 <code>./build.sh</code>，应用会安装到 <code>~/Applications/NetIsland.app</code>。详见仓库 README。</p>
+      </div>
+      <div class="callout">
+        <h3>关于 Gatekeeper</h3>
+        <p>本项目免费分发，dmg 使用本机自签名证书，<strong>未经过 Apple Developer ID 签名与公证</strong>。macOS 会提示"无法验证开发者"。</p>
+        <p>在 Finder 里 <strong>右键点击应用 → 打开 → 再点"打开"</strong>，之后就能正常双击启动。或者执行：</p>
+        <pre><code>xattr -cr /Applications/NetIsland.app</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="privacy" class="section">
+    <h2>隐私</h2>
+    <p class="section-lede">数据全部留在本机：无账号、无遥测、无第三方 SDK。</p>
+    <ul class="privacy-list">
+      <li><strong>网速与流量</strong>：通过 <code>sysctl NET_RT_IFLIST2</code> 和 <code>getifaddrs</code> 读取本机接口计数与地址。</li>
+      <li><strong>地区与公网 IP</strong>：联网时向 <code>https://ipwho.is/</code> 发一次无参数 HTTPS GET，仅隐式暴露公网 IP；结果按网络<strong>只缓存在内存</strong>，不落盘，离线时静默跳过。</li>
+      <li><strong>窗口信息</strong>：<code>CGWindowListCopyWindowInfo</code> 只读取窗口 bounds / layer / number，不读取标题或内容。</li>
+      <li><strong>辅助功能</strong>：仅当你开启"菜单栏图标避让"时才请求，用于读取菜单栏图标的位置。</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>NetIsland · MIT 许可 · <a href="https://github.com/ohwald/NetIsland">GitHub</a> · <a href="https://github.com/ohwald/NetIsland/releases/latest">下载</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,135 @@
+#!/bin/zsh
+# Builds NetIsland and installs it to ~/Applications/NetIsland.app.
+# Build products live in ~/Library/Developer/NetIsland, outside the repo
+# (and outside Dropbox or iCloud, which would try to sync them).
+#
+# Usage: ./build.sh            release build, install
+#        ./build.sh --debug    debug build, install
+#        ./build.sh --open     install, then quit the running copy and open the new one
+set -euo pipefail
+here=${0:A:h}
+name="NetIsland"
+scratch="$HOME/Library/Developer/$name/build"
+config=release
+[[ " $* " == *" --debug "* ]] && config=debug
+
+# Sign with a STABLE identity. An ad-hoc signature's cdhash changes on every
+# rebuild, and TCC keys the Accessibility grant to that cdhash — so each build
+# silently invalidates the grant and the person has to re-authorise. A local
+# self-signed certificate ("NetIsland Local Development", created by
+# tools/make_signing_identity.sh) keeps the same identity across rebuilds.
+# Override with SIGN_IDENTITY, e.g. an Apple Development certificate.
+identity="${SIGN_IDENTITY:-}"
+if [[ -z "$identity" ]]; then
+  identity=$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 -o '"Apple Development: [^"]*"' | tr -d '"' || true)
+fi
+if [[ -z "$identity" ]]; then
+  if security find-identity -v -p codesigning 2>/dev/null | grep -q '"NetIsland Local Development"'; then
+    identity="NetIsland Local Development"
+  fi
+fi
+[[ -n "$identity" ]] || identity=-
+
+# --- ActivityKit overlay (macOS 27.3+) -------------------------------------
+# System Live Activities: the menu bar / Dynamic Island surface rendered by
+# the system (WidgetKit + ActivityKit). On the 27.2 SDK ActivityKit types
+# are unavailable on macOS, so the overlay in ActivityKit/ compiles only
+# once the SDK supports Mac Live Activities (Xcode 27.3). See
+# ActivityKit/README.md for the upgrade checklist. Runs BEFORE swift build
+# so the copied files are compiled into this build.
+activity_dir="$here/ActivityKit"
+activity_src="$here/Sources/NetIsland/Activity"
+probe="$activity_dir/.probe.swift"
+cat > "$probe" <<'EOS'
+import ActivityKit
+@available(macOS 27.3, *) struct ProbeAttrs: ActivityAttributes {
+    struct ContentState: Codable, Hashable {}
+}
+EOS
+overlay_flags=()
+if swiftc -typecheck "$probe" >/dev/null 2>&1; then
+  mkdir -p "$activity_src"
+  cp -p "$activity_dir/NetSpeedAttributes.swift" "$activity_dir/NetSpeedActivityController.swift" "$activity_src/"
+  # The seam (SystemIslandSeam.swift) compiles the real facade only when
+  # the overlay is in — see ActivityKit/README.md step 2.
+  overlay_flags=(-Xswiftc -DACTIVITYKIT_OVERLAY)
+  echo "ActivityKit overlay compiled in"
+else
+  # Stale overlay files would break the 27.2 build.
+  rm -rf "$activity_src"
+fi
+rm -f "$probe"
+
+swift build -c $config --package-path "$here" --scratch-path "$scratch" ${overlay_flags[@]} 2>&1 | grep -E "error|warning|Build complete" | grep -v "^\[" || true
+
+bin="$scratch/$config/$name"
+[[ -x "$bin" ]] || { echo "build failed"; exit 1; }
+# swift build can report success while an edited file failed to compile. Catch that.
+stale=$(find "$here/Sources" -name '*.swift' -newer "$bin" -print -quit)
+if [[ -n "$stale" ]]; then
+  echo "build failed: binary is older than $stale"
+  swift build -c $config --package-path "$here" --scratch-path "$scratch" 2>&1 | grep -E "error" | head -20
+  exit 1
+fi
+
+# APP_OUT lets tools/make_dmg.sh assemble the .app into a staging folder
+# instead of ~/Applications, without duplicating any build logic.
+app="${APP_OUT:-$HOME/Applications/$name.app}"
+mkdir -p "${app:h}"
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp "$bin" "$app/Contents/MacOS/$name"
+sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
+# The icon: Icon/AppIcon.icon -> Resources/Assets.car + AppIcon.icns, rebuilt when it changed.
+if [[ -d "$here/Icon/AppIcon.icon" ]]; then
+  car="$here/Resources/Assets.car"
+  if [[ ! -f "$car" || -n "$(find "$here/Icon/AppIcon.icon" -newer "$car" | head -1)" ]]; then
+    "$here/tools/make_icon.sh"
+  fi
+  cp -X "$car" "$here/Resources/AppIcon.icns" "$app/Contents/Resources/"
+fi
+# The widget extension: carries the system Live Activity views. Built only
+# when the overlay is active (probe passed). Failures skip the appex —
+# the app itself still installs.
+if [[ -d "$activity_src" ]]; then
+  appex="$app/Contents/PlugIns/NetIslandActivity.appex"
+  objdir=$(mktemp -d)
+  ok=1
+  for sf in "$activity_src/NetSpeedAttributes.swift" "$activity_dir/NetSpeedActivityWidget.swift"; do
+    out="$objdir/$(basename "${sf%.swift}").o"
+    swiftc -parse-as-library -c "$sf" -o "$out" \
+      -framework SwiftUI -framework WidgetKit -framework ActivityKit 2>/dev/null
+    if [[ ! -f "$out" ]]; then
+      echo "appex compile failed: $sf — extension skipped"
+      ok=0
+      break
+    fi
+  done
+  if (( ok )); then
+    mkdir -p "$appex/Contents/MacOS"
+    swiftc -emit-library -Xlinker -bundle -o "$appex/Contents/MacOS/NetIslandActivity" \
+      "$objdir/NetSpeedAttributes.o" "$objdir/NetSpeedActivityWidget.o" \
+      -framework SwiftUI -framework WidgetKit -framework ActivityKit 2>/dev/null
+    if [[ ! -f "$appex/Contents/MacOS/NetIslandActivity" ]]; then
+      echo "appex link failed — extension skipped"
+      ok=0
+    fi
+  fi
+  if (( ok )); then
+    sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" "$activity_dir/NetIslandActivity-Info.plist" \
+      > "$appex/Contents/Info.plist"
+    codesign --force --sign "$identity" "$appex" 2>/dev/null || true
+  else
+    rm -rf "$appex"
+  fi
+  rm -rf "$objdir"
+fi
+xattr -cr "$app"
+codesign --force --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
+echo "installed $app (signed: ${identity})"
+
+if [[ " $* " == *" --open "* ]]; then
+  osascript -e "quit app \"$name\"" 2>/dev/null || true
+  sleep 0.5
+  open "$app"
+fi
