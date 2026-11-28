@@ -5,6 +5,15 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'README*.md'
+      - 'tools/check-*'
+      - '.github/workflows/deploy-pages.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'README*.md'
+      - 'tools/check-*'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
@@ -18,7 +27,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/check-site.js
+      - run: node tools/check-i18n.js
+      - run: node tools/check-browser.mjs --axe
+        env:
+          CHROME_BIN: google-chrome
+
   deploy:
+    needs: check
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
