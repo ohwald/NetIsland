@@ -1,107 +1,107 @@
 # NetIsland
 
-MacBook 刘海区的常驻网速监控。收起态一眼看到上传/下载速度和所在城市，点击展开完整网络详情。
+A small macOS app that keeps upload and download speeds in the MacBook notch. Click the strip to open a card with a live graph, per-interface detail and traffic totals.
 
-- 官网：<https://ohwald.github.io/NetIsland/>
-- 下载：<https://github.com/ohwald/NetIsland/releases/latest>
+[中文说明](README.zh-CN.md) · [Website](https://ohwald.github.io/NetIsland/) · [Download](https://github.com/ohwald/NetIsland/releases/latest)
 
-## 界面一览
+## Screenshots
 
-截图使用示例网络数据（RFC 5737 / 3849 文档保留地址），不含任何真实 IP、MAC 或位置。
+The captures use RFC 5737 / 3849 documentation addresses. No real IP, MAC address or location appears in them.
 
-**灵动岛 · compact 态**
+**Dynamic Island · compact**
 
-![灵动岛 compact 态：纯黑胶囊中速度分列摄像头开孔两侧](site/shots/island-compact.png)
+![Compact Dynamic Island: speeds flanking the camera hole](site/shots/island-compact.png)
 
-**灵动岛 · 展开态**
+**Dynamic Island · expanded**
 
-![灵动岛展开态：黑色卡片显示应用名、地区与实时曲线](site/shots/island-expanded.png)
+![Expanded Dynamic Island: black card with app name, region and graph](site/shots/island-expanded.png)
 
-**没有灵动岛的 Mac · 菜单栏实时活动**
+**Macs without a Dynamic Island**
 
-![普通 Mac 菜单栏：右侧的深色实时活动小胶囊](site/shots/menubar-activity.png)
+![Menu bar Live Activity pill on a Mac without a Dynamic Island](site/shots/menubar-activity.png)
 
-> 以上三张为**规格示意图**，依据 Apple 支持文档与 macOS 27.3 灵动岛视觉规格（Tech Talk 111467、HIG）绘制：纯黑无描边胶囊、与屏幕居中、顶部留间隙、摄像头开孔偏右、菜单栏连续、展开态带柔和投影。本机为 macOS 27.2.1，系统 Live Activity 需 27.3+ 才激活，因此不是系统实拍；速度、地区与地址均为示例数据。
+> These three are spec illustrations, not system captures. They follow Apple's support documentation and the macOS 27.3 Dynamic Island visual spec (Tech Talk 111467, HIG): a pure black capsule with no stroke, centred on the display, a gap below the top edge, an off-centre camera hole, a continuous menu bar, and a soft shadow on the expanded card. This machine runs macOS 27.2.1; system Live Activities need 27.3 or later. Speeds, region and addresses are examples.
 
-**收起态（app 真实渲染）**
+**Collapsed state (real app rendering)**
 
-![刘海收起态：黑色岛显示实时速度与地区](site/shots/island.png)
+![Collapsed island showing live speeds and region](site/shots/island.png)
 
-**详情卡片**
+**Detail card**
 
-![详情卡片：实时曲线、接口明细、累计流量与地址](site/shots/card.png)
+![Detail card: graph, interfaces, totals and addresses](site/shots/card.png)
 
-**设置（浅色 / 深色）**
+**Settings (light / dark)**
 
-| 浅色 | 深色 |
+| Light | Dark |
 | :---: | :---: |
-| ![浅色设置](site/shots/settings-light.png) | ![深色设置](site/shots/settings-dark.png) |
+| ![Settings in light mode](site/shots/settings-light.png) | ![Settings in dark mode](site/shots/settings-dark.png) |
 
-## 系统要求
+## Requirements
 
-- macOS 26.0 或更高版本
-- 带刘海的 MacBook（无刘海屏会自动回退为浮动胶囊）
-- 从源码构建需要 Xcode 26+ / Swift 6.2（`xcrun actool` 用于生成应用图标）
+- macOS 26.0 or later
+- A MacBook with a notch; on a notchless display the island falls back to a floating capsule
+- Building from source needs Xcode 26+ / Swift 6.2 (`xcrun actool` generates the icon)
 
-## 安装（dmg）
+## Install
 
-1. 从 [Releases](https://github.com/ohwald/NetIsland/releases/latest) 下载 `NetIsland-0.1.dmg`。
-2. 打开 dmg，把 `NetIsland.app` 拖进 `Applications`。
-3. 首次打开若被 Gatekeeper 拦截，按下方说明处理一次。
+1. Download `NetIsland-0.1.dmg` from [Releases](https://github.com/ohwald/NetIsland/releases/latest).
+2. Open the dmg and drag `NetIsland.app` into `Applications`.
+3. Gatekeeper will block the first launch; see below.
 
-### 关于签名
+### Signing
 
-本项目的 dmg 使用本机自签名证书打包，**没有经过 Apple Developer ID 签名与公证**。macOS 会提示"无法打开，因为无法验证开发者"。两种处理方式：
+The dmg is signed with a local self-signed certificate. It is **not signed with an Apple Developer ID and not notarized**, so macOS says it cannot verify the developer. Two ways past that:
 
-- 在 Finder 中**右键点击** `NetIsland.app` → **打开** → 在弹窗里再点"打开"（只需一次）；
-- 或在终端执行 `xattr -cr /Applications/NetIsland.app`。
+- Right-click `NetIsland.app` in Finder, choose **Open**, then confirm **Open** once.
+- Or run `xattr -cr /Applications/NetIsland.app`.
 
-之后即可正常双击启动。这是免费分发的 macOS 应用的常见限制；若需要双击即装，需要 Apple Developer 账号做签名与公证。
+After that the app launches normally. Notarization needs an Apple Developer account.
 
-## 功能
+## What it does
 
-- 刘海收起态常驻：`↑x.x ↓x.x` 自动单位 + 城市/国家，等宽数字，空闲时安静。
-- 点击展开详情卡片：约 60 秒实时上下行曲线、每接口明细（类型/IP/速度）、本次开机累计流量、公网与私网 IPv4/IPv6（点击复制）、一键重置累计。
-- 快捷键 `⌥⌘N` 展开/收起，`⌘,` 打开设置。
-- 设置项：速度显示口径（全部接口 / 分接口 / 跟随活跃接口）、刘海屏或主屏胶囊、强调色与深浅外观、菜单栏图标避让。
-- 换网自动刷新地区（联网时）、全屏自动隐藏、多显示器手动选屏、屏幕变化自动重排。
-- macOS 27.3+ 可选把速度显示到系统灵动岛（Live Activity）。
+- Collapsed strip: `↑x.x ↓x.x` with automatic units and the current region, in tabular figures. Quiet when idle.
+- Detail card: a 60-second graph, per-interface rows (type, IP, speed), totals since boot, public and private IPv4/IPv6 (click to copy), and a reset for the totals.
+- `⌥⌘N` expands and collapses; `⌘,` opens Settings.
+- Settings: speed source (all interfaces / split / active), notch or main display, accent and appearance, menu bar icon dodging.
+- Region refreshes when the network changes. Hides in full screen, follows display changes, and lets you pick a display.
+- On macOS 27.3+ the speeds can go to a system Live Activity.
 
-## 权限与隐私
+## Privacy
 
-数据全部留在本机：无账号、无遥测、无第三方 SDK。
+Everything stays on this Mac. There is no account and no analytics; the app ships no third-party SDK.
 
-- **网速与累计流量**：`sysctl NET_RT_IFLIST2` 与 `getifaddrs` 读取本机网络接口计数与地址。
-- **地区与公网 IP**：联网时向 `https://ipwho.is/` 发起一次无参数的 HTTPS GET，仅隐式暴露公网 IP；结果按当前网络**仅缓存在内存中**，不落盘，失败或离线时静默跳过。
-- **窗口位置**：`CGWindowListCopyWindowInfo` 只读取窗口 bounds / layer / number，不读取标题或内容。
-- **辅助功能**：仅在开启"菜单栏图标避让 / 图标展开时隐藏速度"时才请求，用于读取菜单栏图标的位置（frame），不会读取其他内容。
+- **Speeds and totals**: `sysctl NET_RT_IFLIST2` and `getifaddrs` read this Mac's interface counters and addresses.
+- **Region and public IP**: one parameter-free HTTPS GET to `https://ipwho.is/` while online. The result is cached in memory only, keyed by network; it is never written to disk, and offline the lookup is skipped.
+- **Windows**: `CGWindowListCopyWindowInfo` reads bounds, layer and number. It does not read titles or content.
+- **Accessibility**: requested only when you turn on menu bar icon dodging, and used only to read icon frames.
 
-## 从源码构建
+## Build from source
 
 ```sh
 git clone https://github.com/ohwald/NetIsland.git
 cd NetIsland
-./build.sh          # 构建并安装到 ~/Applications/NetIsland.app
-./build.sh --open   # 安装后重启应用
+./build.sh          # builds and installs to ~/Applications/NetIsland.app
+./build.sh --open   # installs, then relaunches
 ```
 
-`build.sh` 用 `swift build -c release` 编译，组装 `.app`（图标由 `tools/make_icon.sh` 从 `Icon/AppIcon.icon` 自动生成），并做本地代码签名。设置 `SIGN_IDENTITY` 可指定签名证书；未指定时自动探测，找不到则用 ad-hoc 签名。
+`build.sh` compiles with `swift build -c release`, assembles the `.app` (the icon is generated from `Icon/AppIcon.icon` by `tools/make_icon.sh`), and signs it locally. Set `SIGN_IDENTITY` to pick a certificate; without one it probes for a local identity and falls back to an ad-hoc signature.
 
-打 dmg：
+To build the dmg:
 
 ```sh
-tools/make_dmg.sh   # 产出 dist/NetIsland-<版本>.dmg
+tools/make_dmg.sh   # writes dist/NetIsland-<version>.dmg
 ```
 
-## 开发
+## Develop
 
 ```sh
 swift test --disable-sandbox --scratch-path ~/Library/Developer/NetIsland/test-build
 tools/selftest.sh
+node tools/check-site.js
 ```
 
-`NetIslandKit` 是纯逻辑层（不依赖 SwiftUI / AppKit），单测覆盖流量增量、格式化、几何与菜单栏避让判定；`NetIsland` 是应用层。`ActivityKit/` 是 macOS 27.3+ 系统灵动岛的可选 overlay，由 `build.sh` 探测 SDK 后决定是否编入，详见该目录 README。
+`NetIslandKit` holds the logic with no SwiftUI or AppKit dependency; its tests cover counters, formatting, geometry and menu bar dodging. `NetIsland` is the app layer. `ActivityKit/` is an optional overlay for the macOS 27.3+ system island; `build.sh` probes the SDK and only compiles it in when the Mac Live Activity API is available.
 
-## 许可
+## License
 
 [MIT](LICENSE) © 2026 ohwald

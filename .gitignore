@@ -12,3 +12,17 @@ Resources/
 
 # build.sh-generated ActivityKit overlay copies (see ActivityKit/README.md)
 Sources/NetIsland/Activity/
+
+# Agent skills live in this checkout only. Restore with
+# `npx skills experimental_install` from skills-lock.json.
+# The skills CLI links them into each agent's project directory.
+.agents/
+.claude/
+.codebuddy/
+.devin/
+.hermes/
+.kiro/
+.lingma/
+.trae/
+.windsurf/
+.zcode/

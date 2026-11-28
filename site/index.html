@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NetIsland — 网速，就住在刘海里</title>
-<meta name="description" content="NetIsland 是 macOS 26+ 的刘海区常驻网速监控：一眼看到上传下载速度与所在城市，点击展开完整网络详情。开源、免费。">
+<title>NetIsland — network speed in the notch</title>
+<meta name="description" content="A small macOS 26+ app that keeps upload and download speeds in the MacBook notch. Click to open a full network card. Free and open source.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<script src="i18n.js" defer></script>
 </head>
 <body>
 <header class="site-header">
@@ -15,46 +16,47 @@
     <span>NetIsland</span>
   </a>
   <nav>
-    <a href="#features">功能</a>
-    <a href="#screenshots">截图</a>
-    <a href="#install">安装</a>
-    <a href="#privacy">隐私</a>
-    <a href="https://github.com/ohwald/NetIsland">GitHub</a>
+    <a href="#features" data-i18n="nav.features">Features</a>
+    <a href="#screenshots" data-i18n="nav.screenshots">Screenshots</a>
+    <a href="#install" data-i18n="nav.install">Install</a>
+    <a href="#privacy" data-i18n="nav.privacy">Privacy</a>
+    <a href="https://github.com/ohwald/NetIsland" data-i18n="nav.github">GitHub</a>
+    <button id="lang-toggle" class="lang-toggle" type="button" aria-label="Switch to Chinese">中文</button>
   </nav>
 </header>
 
 <main id="top">
   <section class="hero">
     <div class="hero-copy">
-      <p class="eyebrow">macOS 26+ · 开源 · 免费</p>
-      <h1>网速，就住在<br>刘海里。</h1>
-      <p class="lede">把上传/下载速度和所在城市常驻在 MacBook 的刘海区。一眼就够；想看细节，点一下展开完整网络卡片。</p>
+      <p class="eyebrow" data-i18n="hero.eyebrow">For macOS 26 and later</p>
+      <h1 data-i18n="hero.h1">Your network speed,<br>up in the notch.</h1>
+      <p class="lede" data-i18n="hero.lede">NetIsland keeps upload and download speeds in the MacBook notch, with your current region beside them. Click once for a full card with a live graph, per-interface detail and totals.</p>
       <div class="actions">
-        <a class="btn btn-primary" href="https://github.com/ohwald/NetIsland/releases/latest/download/NetIsland-0.1.dmg">下载 NetIsland 0.1 (.dmg)</a>
-        <a class="btn btn-ghost" href="https://github.com/ohwald/NetIsland">查看源码</a>
+        <a class="btn btn-primary" href="https://github.com/ohwald/NetIsland/releases/latest/download/NetIsland-0.1.dmg" data-i18n="hero.download">Download NetIsland 0.1 (.dmg)</a>
+        <a class="btn btn-ghost" href="https://github.com/ohwald/NetIsland" data-i18n="hero.source">View source</a>
       </div>
-      <p class="hint">需要 macOS 26.0 或更高版本 · 自签名构建（未公证）</p>
+      <p class="hint" data-i18n="hero.hint">Requires macOS 26.0 or later. Self-signed build, not notarized.</p>
     </div>
 
     <div class="hero-visual" aria-hidden="true">
       <div class="screen">
         <div class="menubar">
-          <span class="bar-left"><span class="apple">&#63743;</span> Finder　文件　编辑　显示</span>
-          <span class="bar-right">100%　周六 11:28</span>
+          <span class="bar-left" data-i18n="hero.bar.left"><span class="apple">&#63743;</span> Finder　File　Edit　View</span>
+          <span class="bar-right" data-i18n="hero.bar.right">100%　Sat 11:28</span>
         </div>
         <div class="island">
           <span class="speed"><b>↑</b> 1.2　<b>↓</b> 8.4 <em>MB/s</em></span>
-          <span class="region">Nanjing, CN</span>
+          <span class="region" data-i18n="hero.region">Hong Kong, HK</span>
         </div>
         <div class="card">
-          <div class="card-head"><span>网络详情</span><span class="badge">Wi-Fi</span></div>
+          <div class="card-head"><span data-i18n="hero.card.head">Network</span><span class="badge" data-i18n="hero.card.badge">Wi-Fi</span></div>
           <svg class="graph" viewBox="0 0 320 64" preserveAspectRatio="none">
             <polyline class="line-down" points="0,52 20,48 40,50 60,38 80,42 100,22 120,30 140,18 160,26 180,12 200,20 220,10 240,16 260,8 280,14 300,6 320,12"/>
             <polyline class="line-up" points="0,58 20,57 40,58 60,54 80,55 100,50 120,52 140,48 160,49 180,45 200,46 220,43 240,44 260,41 280,42 300,40 320,41"/>
           </svg>
           <div class="rows">
-            <div class="row"><span>Wi-Fi · en0</span><span>192.168.1.24</span></div>
-            <div class="row"><span>本次开机</span><span>2.41 GB ↓ / 386 MB ↑</span></div>
+            <div class="row"><span data-i18n="hero.row1">Wi-Fi · en0</span><span data-i18n="hero.row1.value">192.0.2.24</span></div>
+            <div class="row"><span data-i18n="hero.row2">Since boot</span><span data-i18n="hero.row2.value">2.41 GB ↓ / 386 MB ↑</span></div>
           </div>
         </div>
         <div class="desktop-glow"></div>
@@ -63,128 +65,128 @@
   </section>
 
   <section id="showcase" class="section showcase">
-    <h2>按 macOS 27.3 灵动岛规格呈现</h2>
-    <p class="section-lede">纯黑胶囊严格居中悬浮在菜单栏内，摄像头开孔偏右，上下行速度分列两侧；轻点展开为顶边锚定的黑色卡片。没有灵动岛的 Mac，实时活动则落在菜单栏右侧。</p>
+    <h2 data-i18n="showcase.h2">Drawn to the macOS 27.3 Dynamic Island spec</h2>
+    <p class="section-lede" data-i18n="showcase.lede">A pure black capsule sits centred in the menu bar with the camera hole offset to the right. Speeds flank the sensor; a tap expands a top-anchored card. On Macs without a Dynamic Island, the Live Activity sits at the right of the menu bar.</p>
 
     <figure class="scene">
-      <img src="shots/island-compact.png" alt="灵动岛 compact 态：纯黑胶囊中，下行 4.6 MB/s 与上行 1.2 MB/s 分列摄像头开孔两侧" width="1200" height="360" loading="lazy">
-      <figcaption>灵动岛 · compact 态：速度分列传感器两侧，单位缩短，一眼可读</figcaption>
+      <img src="shots/island-compact.png" alt="Dynamic Island compact state: downlink 4.6 MB/s and uplink 1.2 MB/s flanking the camera hole in a pure black capsule" width="1200" height="360" loading="lazy" data-i18n-alt="alt.showcase1">
+      <figcaption data-i18n="showcase.cap1">Compact — speeds flank the sensor, units shortened for a one-glance read</figcaption>
     </figure>
 
     <figure class="scene">
-      <img src="shots/island-expanded.png" alt="灵动岛展开态：黑色圆角卡片显示应用名、地区、实时曲线与上下行速度" width="1200" height="460" loading="lazy">
-      <figcaption>灵动岛 · 展开态：顶边锚定，曲线与明细在摄像头下方展开，带柔和投影</figcaption>
+      <img src="shots/island-expanded.png" alt="Dynamic Island expanded state: a black card with app name, region, live graph and speeds" width="1200" height="460" loading="lazy" data-i18n-alt="alt.showcase2">
+      <figcaption data-i18n="showcase.cap2">Expanded — top edge stays anchored; the graph and detail open below the camera</figcaption>
     </figure>
 
     <figure class="scene">
-      <img src="shots/menubar-activity.png" alt="普通 Mac 菜单栏：实时活动显示为右侧的一枚深色小胶囊，排在状态图标左边" width="1200" height="170" loading="lazy">
-      <figcaption>没有灵动岛的 Mac / 外接显示器 · 实时活动落在菜单栏右侧</figcaption>
+      <img src="shots/menubar-activity.png" alt="A Mac without a Dynamic Island: the Live Activity appears as a small dark pill at the right of the menu bar" width="1200" height="170" loading="lazy" data-i18n-alt="alt.showcase3">
+      <figcaption data-i18n="showcase.cap3">Macs without a Dynamic Island — the Live Activity sits at the right of the menu bar</figcaption>
     </figure>
 
-    <p class="scene-note">规格示意图：依据 Apple 支持文档与 macOS 27.3 灵动岛视觉规格（Tech Talk 111467、HIG）绘制 —— 纯黑无描边胶囊、与屏幕居中、顶部留间隙、摄像头开孔偏右、菜单栏连续、展开态带柔和投影。本机为 macOS 27.2.1，系统 Live Activity 需 27.3+ 才激活，因此不是系统实拍；速度、地区与地址均为示例数据。</p>
+    <p class="scene-note" data-i18n="showcase.note">Spec illustrations, not system captures. Drawn from Apple's support documentation and the macOS 27.3 Dynamic Island visual spec (Tech Talk 111467, HIG): pure black capsule with no stroke, centred on the display, a gap below the top edge, an off-centre camera hole, a continuous menu bar, and a soft shadow on the expanded card. This machine runs macOS 27.2.1; system Live Activities need 27.3 or later. Speeds, region and addresses are examples.</p>
   </section>
 
   <section id="features" class="section">
-    <h2>该有的，都在这一瞥里</h2>
+    <h2 data-i18n="features.h2">What it shows</h2>
     <div class="grid">
       <article class="feature">
-        <h3>常驻收起态</h3>
-        <p>等宽数字显示实时上下行速度与所在城市，空闲时自动安静，不占用本就拥挤的菜单栏空间。</p>
+        <h3 data-i18n="f1.h3">Collapsed</h3>
+        <p data-i18n="f1.p">Upload and download speeds in tabular figures, plus your region. Idles quietly when traffic stops.</p>
       </article>
       <article class="feature">
-        <h3>点开即详情</h3>
-        <p>约 60 秒实时曲线、每接口明细、开机累计流量、公网与私网 IPv4/IPv6，点击 IP 即可复制。</p>
+        <h3 data-i18n="f2.h3">Detail card</h3>
+        <p data-i18n="f2.p">A 60-second graph, per-interface speeds and IPs, totals since boot, and public and private IPv4/IPv6. Click an address to copy it.</p>
       </article>
       <article class="feature">
-        <h3>键盘与外观</h3>
-        <p><kbd>⌥</kbd><kbd>⌘</kbd><kbd>N</kbd> 展开收起，<kbd>⌘</kbd><kbd>,</kbd> 打开设置；强调色与深浅外观随系统。</p>
+        <h3 data-i18n="f3.h3">Keyboard</h3>
+        <p data-i18n="f3.p"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>N</kbd> expands or collapses. <kbd>⌘</kbd><kbd>,</kbd> opens Settings. The accent colour follows your system setting.</p>
       </article>
       <article class="feature">
-        <h3>懂你的屏幕</h3>
-        <p>刘海屏贴顶居中，无刘海屏回退为浮动胶囊；全屏自动隐藏，多显示器可手动选屏。</p>
+        <h3 data-i18n="f4.h3">Displays</h3>
+        <p data-i18n="f4.p">Pins to the notch on a MacBook, falls back to a floating capsule on a notchless screen. Hides in full screen; you pick the display.</p>
       </article>
       <article class="feature">
-        <h3>菜单栏避让</h3>
-        <p>可选读取菜单栏图标位置，在图标撑开或展开时让出空间，速度不会被静默遮住。</p>
+        <h3 data-i18n="f5.h3">Menu bar</h3>
+        <p data-i18n="f5.p">Optional: reads the position of menu bar icons so the speeds step aside when the icon row expands.</p>
       </article>
       <article class="feature">
-        <h3>系统灵动岛</h3>
-        <p>macOS 27.3+ 可选把速度交给系统 Live Activity 渲染，使用系统原生的动画与边距。</p>
+        <h3 data-i18n="f6.h3">System island</h3>
+        <p data-i18n="f6.p">On macOS 27.3 and later you can hand the speeds to a system Live Activity, with its own springs and margins.</p>
       </article>
     </div>
   </section>
 
   <section id="screenshots" class="section">
-    <h2>界面一览</h2>
-    <p class="section-lede">截图使用示例网络数据（RFC 5737 / 3849 文档保留地址），不含任何真实 IP、MAC 或位置。</p>
+    <h2 data-i18n="screenshots.h2">Screenshots</h2>
+    <p class="section-lede" data-i18n="screenshots.lede">Captures use RFC 5737 / 3849 documentation addresses. No real IP, MAC address or location appears in them.</p>
 
     <div class="shot-strip">
-      <img src="shots/island.png" alt="刘海收起态：黑色岛显示实时下行/上行速度与所在地区" width="568" height="64" loading="lazy">
+      <img src="shots/island.png" alt="Collapsed state: the black island showing live speeds and region" width="568" height="64" loading="lazy" data-i18n-alt="alt.strip">
       <div class="shot-strip-copy">
-        <h3>刘海收起态</h3>
-        <p>黑色岛贴顶常驻，等宽数字显示实时速度与地区；空闲时安静，点击即展开。</p>
+        <h3 data-i18n="strip.h3">Collapsed state</h3>
+        <p data-i18n="strip.p">The black island sits at the top of the screen with the live speeds and region. It stays quiet when idle.</p>
       </div>
     </div>
 
     <div class="shot-grid">
       <figure class="shot">
-        <div class="shot-frame"><img src="shots/card.png" alt="详情卡片：实时曲线、每接口明细、累计流量、公网与私网地址" loading="lazy"></div>
+        <div class="shot-frame"><img src="shots/card.png" alt="Detail card: live graph, per-interface rows, totals and addresses" loading="lazy" data-i18n-alt="alt.card"></div>
         <figcaption>
-          <h3>详情卡片</h3>
-          <p>约 60 秒上下行曲线、每接口速度与 IP、开机累计流量、公网与私网地址，点击即可复制。</p>
+          <h3 data-i18n="shot1.h3">Detail card</h3>
+          <p data-i18n="shot1.p">A 60-second graph, per-interface speeds and IPs, totals since boot, and public and private addresses. Click to copy.</p>
         </figcaption>
       </figure>
       <figure class="shot">
-        <div class="shot-frame"><img src="shots/settings-light.png" alt="浅色模式设置窗口" loading="lazy"></div>
+        <div class="shot-frame"><img src="shots/settings-light.png" alt="Settings window in light mode" loading="lazy" data-i18n-alt="alt.settings.light"></div>
         <figcaption>
-          <h3>设置 · 浅色</h3>
-          <p>菜单栏避让、速度口径、显示屏幕、强调色与速度配色，一个窗口就能调完。</p>
+          <h3 data-i18n="shot2.h3">Settings · Light</h3>
+          <p data-i18n="shot2.p">Menu bar dodging, speed source, display choice, accent and speed colours.</p>
         </figcaption>
       </figure>
       <figure class="shot">
-        <div class="shot-frame"><img src="shots/settings-dark.png" alt="深色模式设置窗口" loading="lazy"></div>
+        <div class="shot-frame"><img src="shots/settings-dark.png" alt="Settings window in dark mode" loading="lazy" data-i18n-alt="alt.settings.dark"></div>
         <figcaption>
-          <h3>设置 · 深色</h3>
-          <p>跟随系统深浅外观，原生控件与系统强调色，不做自定义皮肤。</p>
+          <h3 data-i18n="shot3.h3">Settings · Dark</h3>
+          <p data-i18n="shot3.p">Follows the system appearance. Native controls, no custom skin.</p>
         </figcaption>
       </figure>
     </div>
   </section>
 
   <section id="install" class="section">
-    <h2>安装</h2>
+    <h2 data-i18n="install.h2">Install</h2>
     <div class="two-col">
       <div>
         <ol class="steps">
-          <li>从 <a href="https://github.com/ohwald/NetIsland/releases/latest">Releases</a> 下载 <code>NetIsland-0.1.dmg</code>。</li>
-          <li>打开 dmg，把 <strong>NetIsland.app</strong> 拖进 <strong>Applications</strong>。</li>
-          <li>首次打开若被拦截，按右边处理一次即可。</li>
+          <li data-i18n="install.step1">Download <code>NetIsland-0.1.dmg</code> from <a href="https://github.com/ohwald/NetIsland/releases/latest">Releases</a>.</li>
+          <li data-i18n="install.step2">Open the dmg and drag <strong>NetIsland.app</strong> into <strong>Applications</strong>.</li>
+          <li data-i18n="install.step3">If Gatekeeper blocks the first launch, follow the note on the right once.</li>
         </ol>
-        <p class="build-note">也可以从源码构建：<code>git clone</code> 后运行 <code>./build.sh</code>，应用会安装到 <code>~/Applications/NetIsland.app</code>。详见仓库 README。</p>
+        <p class="build-note" data-i18n="install.buildnote">Or build from source: <code>git clone</code> then <code>./build.sh</code>, which installs to <code>~/Applications/NetIsland.app</code>. See the README.</p>
       </div>
       <div class="callout">
-        <h3>关于 Gatekeeper</h3>
-        <p>本项目免费分发，dmg 使用本机自签名证书，<strong>未经过 Apple Developer ID 签名与公证</strong>。macOS 会提示"无法验证开发者"。</p>
-        <p>在 Finder 里 <strong>右键点击应用 → 打开 → 再点"打开"</strong>，之后就能正常双击启动。或者执行：</p>
+        <h3 data-i18n="install.callout.h3">About Gatekeeper</h3>
+        <p data-i18n="install.callout.p1">NetIsland is free. The dmg is signed with a local self-signed certificate and <strong>has not been signed with a Developer ID or notarized</strong>. macOS will say it cannot verify the developer.</p>
+        <p data-i18n="install.callout.p2">Right-click the app in Finder, choose <strong>Open</strong>, then confirm <strong>Open</strong> once. After that it launches normally. Or run:</p>
         <pre><code>xattr -cr /Applications/NetIsland.app</code></pre>
       </div>
     </div>
   </section>
 
   <section id="privacy" class="section">
-    <h2>隐私</h2>
-    <p class="section-lede">数据全部留在本机：无账号、无遥测、无第三方 SDK。</p>
+    <h2 data-i18n="privacy.h2">Privacy</h2>
+    <p class="section-lede" data-i18n="privacy.lede">Everything stays on this Mac. There is no account and no analytics; the app ships no third-party SDK.</p>
     <ul class="privacy-list">
-      <li><strong>网速与流量</strong>：通过 <code>sysctl NET_RT_IFLIST2</code> 和 <code>getifaddrs</code> 读取本机接口计数与地址。</li>
-      <li><strong>地区与公网 IP</strong>：联网时向 <code>https://ipwho.is/</code> 发一次无参数 HTTPS GET，仅隐式暴露公网 IP；结果按网络<strong>只缓存在内存</strong>，不落盘，离线时静默跳过。</li>
-      <li><strong>窗口信息</strong>：<code>CGWindowListCopyWindowInfo</code> 只读取窗口 bounds / layer / number，不读取标题或内容。</li>
-      <li><strong>辅助功能</strong>：仅当你开启"菜单栏图标避让"时才请求，用于读取菜单栏图标的位置。</li>
+      <li data-i18n="privacy.li1"><strong>Speeds and totals</strong>: read from <code>sysctl NET_RT_IFLIST2</code> and <code>getifaddrs</code> on this Mac's interfaces.</li>
+      <li data-i18n="privacy.li2"><strong>Region and public IP</strong>: one parameter-free HTTPS GET to <code>https://ipwho.is/</code> while online. The result is <strong>cached in memory only</strong>, keyed by network; it is never written to disk, and offline the lookup is skipped.</li>
+      <li data-i18n="privacy.li3"><strong>Windows</strong>: <code>CGWindowListCopyWindowInfo</code> reads bounds, layer and number. It does not read titles or content.</li>
+      <li data-i18n="privacy.li4"><strong>Accessibility</strong>: requested only if you turn on menu bar icon dodging, and used only to read icon frames.</li>
     </ul>
   </section>
 </main>
 
 <footer>
-  <p>NetIsland · MIT 许可 · <a href="https://github.com/ohwald/NetIsland">GitHub</a> · <a href="https://github.com/ohwald/NetIsland/releases/latest">下载</a></p>
+  <p data-i18n="footer">NetIsland · MIT · <a href="https://github.com/ohwald/NetIsland">GitHub</a> · <a href="https://github.com/ohwald/NetIsland/releases/latest">Download</a></p>
 </footer>
 </body>
 </html>
