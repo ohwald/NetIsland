@@ -85,7 +85,9 @@ const pass = name => console.log(`PASS ${name}`);
 const check = (name, cond, detail) => cond ? pass(name) : fail(name, detail);
 
 // --- 1. i18n alignment -------------------------------------------------------
+const i18nSrc = fs.readFileSync(path.join(site, 'i18n.js'), 'utf8');
 const pageKeys = [...html.matchAll(/data-i18n(?:-alt)?="([^"]+)"/g)].map(m => m[1]);
+const srcKeys = [...html.matchAll(/data-i18n-src="([^"]+)"/g)].map(m => m[1]);
 const enKeys = new Set([...Object.keys(EN), 'meta.title', 'meta.description']);
 const zhKeys = new Set([...Object.keys(ZH), 'meta.title', 'meta.description']);
 check('every page string has an English entry', pageKeys.every(k => enKeys.has(k)),
@@ -96,8 +98,34 @@ const usedKeys = new Set([...pageKeys, 'meta.title', 'meta.description']);
 const unused = [...enKeys].filter(k => !usedKeys.has(k));
 check('no unused dictionary keys', unused.length === 0, unused.join(', '));
 
+// Swap-able illustration sources: declared per language and present on disk.
+{
+  const grabTable = name => {
+    const start = i18nSrc.indexOf(`${name} = {`);
+    if (start < 0) return null;
+    let i = i18nSrc.indexOf('{', start), depth = 0, inStr = null;
+    for (; i < i18nSrc.length; i++) {
+      const c = i18nSrc[i];
+      if (inStr) { if (c === '\\') i++; else if (c === inStr) inStr = null; continue; }
+      if (c === '\'' || c === '"' || c === '`') inStr = c;
+      else if (c === '{') depth++;
+      else if (c === '}') { depth--; if (depth === 0) break; }
+    }
+    return vm.runInNewContext(`(${i18nSrc.slice(i18nSrc.indexOf('{', start), i + 1)})`);
+  };
+  const SRC = grabTable('SRC');
+  const enSrc = SRC && SRC.en, zhSrc = SRC && SRC.zh;
+  const declared = srcKeys.length > 0 && !!enSrc && !!zhSrc
+    && srcKeys.every(k => k in enSrc) && srcKeys.every(k => k in zhSrc);
+  check('illustration swap table covers every data-i18n-src', declared,
+    `page keys: ${srcKeys.join(', ')}`);
+  const missing = [];
+  if (enSrc) for (const k of srcKeys) if (!fs.existsSync(path.join(site, enSrc[k]))) missing.push(enSrc[k]);
+  if (zhSrc) for (const k of srcKeys) if (!fs.existsSync(path.join(site, zhSrc[k]))) missing.push(zhSrc[k]);
+  check('swapped illustration files exist', missing.length === 0, missing.join(', '));
+}
+
 // --- 2. English is the default ----------------------------------------------
-const i18nSrc = fs.readFileSync(path.join(site, 'i18n.js'), 'utf8');
 check('HTML defaults to lang="en"', /<html lang="en">/.test(html));
 check('script starts in English', /var lang = 'en'/.test(i18nSrc));
 check('language is opt-in, not inferred from the browser',

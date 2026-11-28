@@ -181,6 +181,21 @@
 
   var DICT = { en: EN, zh: ZH };
 
+  // The spec illustrations carry a drawn menu bar, so the Chinese page gets
+  // the Chinese-menu-bar variants (shots/zh/, drawn by the same script).
+  var SRC = {
+    en: {
+      'img.showcase1': 'shots/island-compact.png',
+      'img.showcase2': 'shots/island-expanded.png',
+      'img.showcase3': 'shots/menubar-activity.png'
+    },
+    zh: {
+      'img.showcase1': 'shots/zh/island-compact.png',
+      'img.showcase2': 'shots/zh/island-expanded.png',
+      'img.showcase3': 'shots/zh/menubar-activity.png'
+    }
+  };
+
   function apply(lang) {
     var d = DICT[lang] || EN;
     var isZh = lang === 'zh';
@@ -196,6 +211,11 @@
     document.querySelectorAll('[data-i18n-alt]').forEach(function (el) {
       var v = d[el.getAttribute('data-i18n-alt')];
       if (v !== undefined) el.setAttribute('alt', v);
+    });
+    var src = SRC[lang] || SRC.en;
+    document.querySelectorAll('[data-i18n-src]').forEach(function (el) {
+      var v = src[el.getAttribute('data-i18n-src')];
+      if (v !== undefined) el.setAttribute('src', v);
     });
 
     var skip = document.querySelector('.skip-link');

@@ -10,15 +10,15 @@ MacBook 刘海区的常驻网速监控。收起态一眼看到上传/下载速�
 
 #### 灵动岛 · compact 态
 
-![灵动岛 compact 态：纯黑胶囊中速度分列摄像头开孔两侧](site/shots/island-compact.png)
+![灵动岛 compact 态：纯黑胶囊中速度分列摄像头开孔两侧](site/shots/zh/island-compact.png)
 
 #### 灵动岛 · 展开态
 
-![灵动岛展开态：黑色卡片显示应用名、地区与实时曲线](site/shots/island-expanded.png)
+![灵动岛展开态：黑色卡片显示应用名、地区与实时曲线](site/shots/zh/island-expanded.png)
 
 #### 没有灵动岛的 Mac · 菜单栏实时活动
 
-![普通 Mac 菜单栏：右侧的深色实时活动小胶囊](site/shots/menubar-activity.png)
+![普通 Mac 菜单栏：右侧的深色实时活动小胶囊](site/shots/zh/menubar-activity.png)
 
 > 以上三张为规格示意图，依据 Apple 支持文档与 macOS 27.3 灵动岛视觉规格（Tech Talk 111467、HIG）绘制。胶囊为纯黑无描边、与屏幕居中、顶部留间隙；摄像头开孔偏右，菜单栏保持连续，展开态带柔和投影。本机为 macOS 27.2.1，系统 Live Activity 需 27.3+ 才激活，因此不是系统实拍；速度、地区与地址均为示例数据。
 

@@ -46,7 +46,14 @@ console.log(`serving ${siteDir} at ${base}`);
 const userDataDir = mkdtempSync(join(tmpdir(), 'ni-chrome-'));
 const chrome = spawn(CHROME, [
   '--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + userDataDir,
-  '--no-first-run', '--no-default-browser-check', '--disable-gpu', 'about:blank',
+  '--no-first-run', '--no-default-browser-check', '--disable-gpu',
+  // Chrome >= 158 fails to initialise its own child-process sandbox inside
+  // nested-sandbox environments, which leaves every page target dead; the
+  // renderer sandbox is not doing useful work for a throwaway profile.
+  '--no-sandbox',
+  // Chrome >= 111 silently drops DevTools websocket traffic whose Origin
+  // header is not whitelisted; the built-in client always sends one.
+  '--remote-allow-origins=*', 'about:blank',
 ], { stdio: ['ignore', 'ignore', 'pipe'] });
 
 const wsUrl = await new Promise((resolve, reject) => {
@@ -60,7 +67,11 @@ const wsUrl = await new Promise((resolve, reject) => {
   chrome.on('exit', () => { clearTimeout(timer); reject(new Error('chrome exited early:\n' + buf)); });
 });
 
-const ws = new WebSocket(wsUrl);
+// Open a tab and connect straight to its target-level socket: browser-level
+// attach with flattened sessions proved flaky on current Chrome builds.
+const debugPort = new URL(wsUrl).port;
+const tab = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json();
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
 await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
 
 let nextId = 1;
@@ -75,58 +86,56 @@ ws.onmessage = e => {
   } else if (msg.method) {
     for (let i = eventWaiters.length - 1; i >= 0; i--) {
       const w = eventWaiters[i];
-      if (w.method === msg.method && (!w.sessionId || w.sessionId === msg.sessionId)) {
+      if (w.method === msg.method) {
         eventWaiters.splice(i, 1);
         w.resolve(msg.params);
       }
     }
   }
 };
-function send(method, params = {}, sessionId) {
+function send(method, params = {}) {
   const id = nextId++;
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
-    ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+    ws.send(JSON.stringify({ id, method, params }));
   });
 }
-function waitEvent(method, sessionId, timeout = 15000) {
+function waitEvent(method, timeout = 15000) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`timeout waiting for ${method}`)), timeout);
-    eventWaiters.push({ method, sessionId, resolve: p => { clearTimeout(timer); resolve(p); } });
+    eventWaiters.push({ method, resolve: p => { clearTimeout(timer); resolve(p); } });
   });
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
-const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
-await send('Page.enable', {}, sessionId);
+await send('Page.enable');
 
 async function goto(url, { fresh = false } = {}) {
   if (fresh) {
-    const loaded0 = waitEvent('Page.loadEventFired', sessionId);
-    await send('Page.navigate', { url }, sessionId);
+    const loaded0 = waitEvent('Page.loadEventFired');
+    await send('Page.navigate', { url });
     await loaded0;
     await evalJs(`try { localStorage.clear() } catch (e) {}`);
   }
-  const loaded = waitEvent('Page.loadEventFired', sessionId);
-  await send('Page.navigate', { url }, sessionId);
+  const loaded = waitEvent('Page.loadEventFired');
+  await send('Page.navigate', { url });
   await loaded;
   await sleep(120); // let i18n.js settle
 }
 async function evalJs(expression) {
-  const r = await send('Runtime.evaluate', { expression, returnByValue: true }, sessionId);
+  const r = await send('Runtime.evaluate', { expression, returnByValue: true });
   if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + ' ' + JSON.stringify(r.exceptionDetails.exception?.description || ''));
   return r.result.value;
 }
 async function setViewport(width, height) {
   await send('Emulation.setDeviceMetricsOverride',
-    { width, height, deviceScaleFactor: 1, mobile: width < 500 }, sessionId);
+    { width, height, deviceScaleFactor: 1, mobile: width < 500 });
 }
 let scheme = 'dark';
 async function setScheme(value) {
   scheme = value;
   await send('Emulation.setEmulatedMedia',
-    { features: [{ name: 'prefers-color-scheme', value }] }, sessionId);
+    { features: [{ name: 'prefers-color-scheme', value }] });
 }
 
 const OVERFLOW_JS = `(() => {
@@ -176,8 +185,8 @@ for (const [width, height] of SIZES) {
 {
   await setViewport(1440, 900);
   await goto(base + '/', { fresh: true });
-  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }, sessionId);
-  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }, sessionId);
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
   await sleep(80);
   const active = await evalJs(`(() => { const el = document.activeElement;
     return el ? (el.className || el.tagName) : 'none'; })()`);
@@ -187,12 +196,12 @@ for (const [width, height] of SIZES) {
 // prefers-reduced-motion is honoured.
 {
   await send('Emulation.setEmulatedMedia',
-    { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, sessionId);
+    { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await goto(base + '/');
   const ok = await evalJs(`matchMedia('(prefers-reduced-motion: reduce)').matches
     && getComputedStyle(document.documentElement)['scroll-behavior'] === 'auto'`);
   check('reduced motion: smooth scrolling is disabled', !!ok);
-  await send('Emulation.setEmulatedMedia', { features: [] }, sessionId);
+  await send('Emulation.setEmulatedMedia', { features: [] });
 }
 
 // axe-core, pinned and vendored.
@@ -208,7 +217,7 @@ if (process.argv.includes('--axe')) {
     })()`,
     returnByValue: true,
     awaitPromise: true,
-  }, sessionId);
+  });
   if (r.exceptionDetails) fail('axe-core failed to run', r.exceptionDetails.text);
   else {
     const v = r.result.value;
