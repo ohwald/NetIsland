@@ -158,7 +158,14 @@ kbd {
 .brand img { border-radius: var(--radius-sm); }
 
 .site-header nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.4rem; font-size: .92rem; }
-.site-header nav a { display: inline-block; color: var(--muted); padding: .45rem .1rem; }
+.site-header nav a {
+  display: inline-block;
+  color: var(--muted);
+  padding: .45rem .4rem;
+  white-space: nowrap;
+  min-width: 24px;
+  min-height: 24px;
+}
 .site-header nav a:hover { color: var(--text); text-decoration: none; }
 .lang-toggle {
   font: inherit;
