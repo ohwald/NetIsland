@@ -1,6 +1,6 @@
 # NetIsland
 
-[English](README.md) · [官网](https://ohwald.github.io/NetIsland/) · [下载](https://github.com/ohwald/NetIsland/releases/latest)
+[English](README.md) · [官网](https://ohwald.github.io/NetIsland/)
 
 MacBook 刘海区的常驻网速监控。收起态一眼看到上传/下载速度和所在地区，点击展开完整网络详情。
 
@@ -8,29 +8,29 @@ MacBook 刘海区的常驻网速监控。收起态一眼看到上传/下载速�
 
 截图使用 RFC 5737 / 3849 文档保留地址，不含任何真实 IP、MAC 或位置。
 
-**灵动岛 · compact 态**
+#### 灵动岛 · compact 态
 
 ![灵动岛 compact 态：纯黑胶囊中速度分列摄像头开孔两侧](site/shots/island-compact.png)
 
-**灵动岛 · 展开态**
+#### 灵动岛 · 展开态
 
 ![灵动岛展开态：黑色卡片显示应用名、地区与实时曲线](site/shots/island-expanded.png)
 
-**没有灵动岛的 Mac · 菜单栏实时活动**
+#### 没有灵动岛的 Mac · 菜单栏实时活动
 
 ![普通 Mac 菜单栏：右侧的深色实时活动小胶囊](site/shots/menubar-activity.png)
 
-> 以上三张为**规格示意图**，依据 Apple 支持文档与 macOS 27.3 灵动岛视觉规格（Tech Talk 111467、HIG）绘制：纯黑无描边胶囊、与屏幕居中、顶部留间隙、摄像头开孔偏右、菜单栏连续、展开态带柔和投影。本机为 macOS 27.2.1，系统 Live Activity 需 27.3+ 才激活，因此不是系统实拍；速度、地区与地址均为示例数据。
+> 以上三张为规格示意图，依据 Apple 支持文档与 macOS 27.3 灵动岛视觉规格（Tech Talk 111467、HIG）绘制。胶囊为纯黑无描边、与屏幕居中、顶部留间隙；摄像头开孔偏右，菜单栏保持连续，展开态带柔和投影。本机为 macOS 27.2.1，系统 Live Activity 需 27.3+ 才激活，因此不是系统实拍；速度、地区与地址均为示例数据。
 
-**收起态（app 真实渲染）**
+#### 收起态（app 真实渲染）
 
 ![刘海收起态：黑色岛显示实时速度与地区](site/shots/island.png)
 
-**详情卡片**
+#### 详情卡片
 
 ![详情卡片：实时曲线、接口明细、累计流量与地址](site/shots/card.png)
 
-**设置（浅色 / 深色）**
+#### 设置（浅色 / 深色）
 
 | 浅色 | 深色 |
 | :---: | :---: |
@@ -50,7 +50,7 @@ MacBook 刘海区的常驻网速监控。收起态一眼看到上传/下载速�
 
 ### 关于签名
 
-本项目的 dmg 使用本机自签名证书打包，**没有经过 Apple Developer ID 签名与公证**。macOS 会提示「无法打开，因为无法验证开发者」。两种处理方式：
+本项目的 dmg 使用本机自签名证书打包，没有 Developer ID 签名，也未做公证，macOS 会提示「无法打开，因为无法验证开发者」。两种处理方式：
 
 - 在 Finder 中**右键点击** `NetIsland.app` → **打开** → 在弹窗里再点「打开」（只需一次）；
 - 或在终端执行 `xattr -cr /Applications/NetIsland.app`。
@@ -59,7 +59,7 @@ MacBook 刘海区的常驻网速监控。收起态一眼看到上传/下载速�
 
 ## 功能
 
-- 刘海收起态常驻：`↑x.x ↓x.x` 自动单位 + 地区，等宽数字，空闲时安静。
+- 刘海收起态常驻：`↑x.x ↓x.x` 自动单位 + 地区，等宽数字；低于 1 KB/s 时数字变暗。
 - 点击展开详情卡片：约 60 秒实时上下行曲线、每接口明细（类型/IP/速度）、本次开机累计流量、公网与私网 IPv4/IPv6（点击复制）、一键重置累计。
 - 快捷键 `⌥⌘N` 展开/收起，`⌘,` 打开设置。
 - 设置项：速度显示口径（全部接口 / 分接口 / 跟随活跃接口）、刘海屏或主屏胶囊、强调色与深浅外观、菜单栏图标避让。
@@ -68,10 +68,10 @@ MacBook 刘海区的常驻网速监控。收起态一眼看到上传/下载速�
 
 ## 权限与隐私
 
-数据全部留在本机：没有账号，没有统计上报，也不带第三方 SDK。
+网速在本机计算。应用不需要账号、也不做统计上报，软件包没有第三方依赖。
 
 - **网速与累计流量**：`sysctl NET_RT_IFLIST2` 与 `getifaddrs` 读取本机网络接口计数与地址。
-- **地区与公网 IP**：联网时向 `https://ipwho.is/` 发起一次无参数的 HTTPS GET；结果按当前网络**仅缓存在内存中**，不落盘，失败或离线时静默跳过。
+- **地区与公网 IP**：联网时向 `https://ipwho.is/` 发起一次无参数的 HTTPS GET；结果按当前网络缓存在内存中，不写盘，失败或离线时不发起请求。
 - **窗口位置**：`CGWindowListCopyWindowInfo` 只读取窗口 bounds / layer / number，不读取标题或内容。
 - **辅助功能**：仅在开启「菜单栏图标避让」时才请求，用于读取菜单栏图标的位置（frame）。
 
@@ -97,7 +97,9 @@ tools/make_dmg.sh   # 产出 dist/NetIsland-<版本>.dmg
 ```sh
 swift test --disable-sandbox --scratch-path ~/Library/Developer/NetIsland/test-build
 tools/selftest.sh
-node tools/check-site.js
+node tools/check-site.js       # 网站文案与设计规则检查
+node tools/check-i18n.js       # 语言切换
+node tools/check-browser.mjs   # 布局、点击目标、减少动态（--axe 加跑 axe-core）
 ```
 
 `NetIslandKit` 是纯逻辑层（不依赖 SwiftUI / AppKit），单测覆盖流量增量、格式化、几何与菜单栏避让判定；`NetIsland` 是应用层。`ActivityKit/` 是 macOS 27.3+ 系统灵动岛的可选 overlay，由 `build.sh` 探测 SDK 后决定是否编入，详见该目录 README。
