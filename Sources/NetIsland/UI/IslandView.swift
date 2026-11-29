@@ -189,8 +189,10 @@ struct IslandView: View {
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { model.setExpanded(true) } // default action = AXPress
-        .animation(Motion.hoverGrow(reduceMotion: reduceMotion), value: model.hovered)
-        .animation(Motion.quick, value: model.dodgeRight)
+        .animation(animating ? Motion.hoverGrow(reduceMotion: reduceMotion) : nil,
+                   value: model.hovered)
+        .animation(animating ? Motion.quick(reduceMotion: reduceMotion) : nil,
+                   value: model.dodgeRight)
     }
 
     /// One speed cluster. `leading` = sits at the notch's right edge with the
@@ -296,6 +298,7 @@ struct IslandView: View {
                     .foregroundStyle(dimmed ? mutedInk(materialized: false)
                                      : (hot ? direction.adaptive : Surface.islandText))
                     .contentTransition(animating ? .numericText() : .identity)
+                    .animation(animating ? Motion.numberRoll : nil, value: formatted.value)
                 Text(formatted.unit).foregroundStyle(mutedInk(materialized: false))
             }
         }

@@ -64,7 +64,7 @@ final class IslandModel {
     /// fade) — the content follows the shape, it never rides the resize.
     private(set) var cardRevealed = false
     /// The staged-collapse completion, so a collapse in flight is visible to
-    /// the state machine (re-entry is rejected while it runs).
+    /// the state machine (a re-open cancels it and reverses).
     private var collapseTask: Task<Void, Never>?
     /// The card-content bloom timer (Motion.revealDelay after expand).
     @ObservationIgnored private var revealTask: Task<Void, Never>?
@@ -207,11 +207,15 @@ final class IslandModel {
 
     /// Click, hotkey, and accessibility action all land here.
     func toggleExpanded() {
-        setExpanded(!expanded)
+        // A collapse in flight is logically collapsed: toggling re-opens
+        // (reversal), it never sends a second collapse into the guard.
+        setExpanded(!(expanded && !collapsing))
     }
 
     func setExpanded(_ value: Bool) {
-        guard expanded != value else { return }
+        // Re-open mid-collapse is a REVERSAL, not a no-op: `expanded` stays
+        // true through the flight, so the equality guard must let it through.
+        guard expanded != value || (value && collapsing) else { return }
         if value { refreshPublicIPIfNeeded() }
         revealTask?.cancel()
         revealTask = nil
@@ -226,8 +230,8 @@ final class IslandModel {
             collapseTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(Motion.collapseDuration))
                 // `expanded` is still true here — flipping it is this task's
-                // whole job (a mid-collapse re-expand is rejected by
-                // setExpanded's guard, so there is nothing else to await).
+                // whole job; a reversal sets `collapsing` false first, so the
+                // guard below kills a cancelled landing.
                 guard let self, self.collapsing else { return }
                 self.expanded = false
                 self.collapsing = false
@@ -235,10 +239,19 @@ final class IslandModel {
             }
             return
         }
+        // Reversal: cancel the staged landing so the flanks never swap in and
+        // the panel never snaps to the strip; the shape re-springs from its
+        // current frame (resize retargets from panel.frame).
+        collapseTask?.cancel()
+        collapseTask = nil
+        let reversing = collapsing
+        collapsing = false
         expanded = true
-        // Snapshot runs settle animations: the content is simply there. Live,
-        // it blooms out of the notch after the shape has mostly landed.
-        cardRevealed = Snapshot.isActive
+        // Reversal: the content is fading out ON the shrinking shape; fade it
+        // back in on the re-growing shape (dismissFade's reverse) — the
+        // one-piece language, never a second bloom. Fresh expand stages the
+        // bloom as before; snapshots settle instantly.
+        if reversing { cardRevealed = true } else { cardRevealed = Snapshot.isActive }
         onExpandedChange?(true)
         guard !cardRevealed else { return }
         revealTask = Task { [weak self] in
@@ -282,7 +295,7 @@ final class IslandModel {
         pasteboard.setString(value, forType: .string)
         copied = value
         Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1.5))
+            try? await Task.sleep(for: .seconds(Motion.copiedHold))
             if self?.copied == value { self?.copied = nil }
         }
     }

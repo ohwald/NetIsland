@@ -53,12 +53,18 @@ tokens, never raw colors, radii, or durations.
 ## Motion.swift — motion
 - Every animation goes through `Motion`; Reduce Motion must disable each
   one (`Motion.expand(reduceMotion:)`, `appear(reduceMotion:)` return nil).
-- Island/card shape changes animate **width, never opacity**; expand is
-  critically damped (a click carries no momentum — damping 1.0, response
-  0.35); collapse is staged: content fade → `dismissShrink` 0.25 s → order
-  out at 0.65 s.
-- Hover materializes the island: a 0.12 s opacity cross-fade (`Motion.hover`)
-  — materialize, don't slide.
+- Island/card shape changes animate **width, never opacity**. Expand is the
+  signature pull-out spring (`Motion.springResponse` 0.4,
+  `Motion.springDamping` 0.82 — soft bounce, user-requested), shared by the
+  AppKit window spring and the SwiftUI content bloom so both read as one
+  motion. Collapse is one piece: the content fades ON the shrinking shape
+  (`Motion.dismissFade`, ease-out 0.15 s) while the window retracts into the
+  notch (`Motion.retractResponse` 0.3), all landed by
+  `Motion.collapseDuration` 0.35 s; the flanks swap in exactly then. A
+  re-open during the collapse reverses it from the current frame.
+- Hover materializes the island as a width WIPE, not a fade: the wing's
+  square edge stays glued to the notch housing while its width springs
+  0 → full (`Motion.hoverGrow`, response 0.3, shared island damping).
 - Speed digits roll via `.contentTransition(.numericText())` with
   `Motion.numberRoll`; units ("KB/s") never animate. Digits settle instantly
   in snapshot mode so captures are deterministic.
@@ -76,7 +82,7 @@ tokens, never raw colors, radii, or durations.
 - Pill fallback: `pillHeight 28`, `pillTopMargin 8`.
 - Every value on the 4 pt grid; change tokens here, not in views.
 
-## Overlay.swift — entrances
-- Overlays wait one frame, then animate opacity + scale + a few points of
-  travel with `Motion.appear(reduceMotion:)`. Never animate a view's first
-  layout.
+## Entrances
+- Views never animate their first layout. Inserted content (card rows,
+  feedback swaps) transitions with `Motion.appear(reduceMotion:)` —
+  ease-out 0.2 s — gated by the view's `animating` flag.

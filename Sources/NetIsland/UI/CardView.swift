@@ -7,6 +7,11 @@ import SwiftUI
 /// S-021 headline + sections ✓, S-022 MAC/IPv6 ✓, S-028 footer ✓).
 struct CardView: View {
     let model: IslandModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Live-animation gate, same contract as IslandView: Reduce Motion
+    /// turns motion off; snapshots settle instantly.
+    private var animating: Bool { !reduceMotion && !Snapshot.isActive }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xl) {
@@ -160,9 +165,19 @@ struct CardView: View {
             // S-022: both rows are omitted when there is no value — never a
             // dash. The copy button truncates a long IPv6 in the middle but
             // still copies the full literal.
-            if let mac = model.macAddress { addressRow("MAC Address", mac) }
-            if let ipv6 = model.publicIPv6 { addressRow("IPv6", ipv6) }
+            if let mac = model.macAddress {
+                addressRow("MAC Address", mac).transition(.opacity)
+            }
+            if let ipv6 = model.publicIPv6 {
+                addressRow("IPv6", ipv6).transition(.opacity)
+            }
         }
+        .animation(animating ? Motion.appear(reduceMotion: reduceMotion) : nil,
+                   value: model.macAddress)
+        .animation(animating ? Motion.appear(reduceMotion: reduceMotion) : nil,
+                   value: model.publicIPv6)
+        .animation(animating ? Motion.appear(reduceMotion: reduceMotion) : nil,
+                   value: model.region)
     }
 
     private func addressRow(_ label: String, _ value: String) -> some View {
@@ -202,9 +217,11 @@ struct CardView: View {
     private var interfaceRows: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
             ForEach(model.interfaces, id: \.name) { speed in
-                row(speed)
+                row(speed).transition(.opacity)
             }
         }
+        .animation(animating ? Motion.appear(reduceMotion: reduceMotion) : nil,
+                   value: model.interfaces.map(\.name))
     }
 
     private func row(_ speed: InterfaceSpeed) -> some View {
@@ -272,6 +289,7 @@ struct CardView: View {
                     .font(.system(size: 12))
                 Spacer(minLength: Space.sm)
             }
+            .transition(.opacity)
         }
     }
 
@@ -299,17 +317,23 @@ struct CardView: View {
                     Text("Copied")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(Palette.accentText)
+                        .transition(.opacity)
                 } else {
-                    Text(loading ? "…" : value)
-                        .font(.system(size: 11).monospacedDigit())
-                        .foregroundStyle(Surface.islandSecondary)
-                    if !loading, value != "—" {
-                        Image(systemName: "doc.on.doc")
-                            .font(.system(size: 9))
+                    Group {
+                        Text(loading ? "…" : value)
+                            .font(.system(size: 11).monospacedDigit())
                             .foregroundStyle(Surface.islandSecondary)
+                        if !loading, value != "—" {
+                            Image(systemName: "doc.on.doc")
+                                .font(.system(size: 9))
+                                .foregroundStyle(Surface.islandSecondary)
+                        }
                     }
+                    .transition(.opacity)
                 }
             }
+            .animation(animating ? Motion.quick(reduceMotion: reduceMotion) : nil,
+                       value: copied)
             .lineLimit(1)
             .truncationMode(.middle)
             .frame(maxWidth: 128, alignment: .trailing)

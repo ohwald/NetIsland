@@ -41,14 +41,14 @@ nonisolated enum Motion {
     /// island morphs like a Live Activity pill, it never slides or jumps.
     /// Under Reduce Motion the state flips with no animation.
     static func hoverGrow(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.8)
+        reduceMotion ? nil : .spring(response: 0.3, dampingFraction: springDamping)
     }
 
-    /// Presses and small flips.
-    static let quick: Animation? = .snappy(duration: 0.15)
-
-    /// Selection moving through a live list.
-    static let select: Animation? = .snappy(duration: 0.2)
+    /// Presses and small flips. Under Reduce Motion the state flips with
+    /// no animation.
+    static func quick(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .snappy(duration: 0.15)
+    }
 
     /// Speed digits roll: readable without smearing (AUDIT.md §2,
     /// occasional text changes 200–250 ms). The number rolls, the unit
@@ -56,8 +56,9 @@ nonisolated enum Motion {
     /// Apply as `.contentTransition(.numericText())` + `.animation(numberRoll, value:)`.
     static let numberRoll: Animation? = .snappy(duration: 0.25)
 
-    /// Views never animate their first layout: overlays wait one frame,
-    /// then use `appear`. Under Reduce Motion this is `nil`.
+    /// Inserted content (card rows, feedback swaps) fades in with `appear`
+    /// under the view's `animating` gate. Views never animate their first
+    /// layout. Under Reduce Motion this is `nil`.
     static func appear(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : .easeOut(duration: 0.2)
     }
@@ -66,4 +67,7 @@ nonisolated enum Motion {
     /// card-mounted hold (model) share this single duration, so the flanks
     /// swap in exactly as the shape lands.
     static let collapseDuration: TimeInterval = 0.35
+
+    /// How long the "Copied" flash holds before the value returns.
+    static let copiedHold: TimeInterval = 1.5
 }

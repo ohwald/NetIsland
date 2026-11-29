@@ -296,6 +296,22 @@ enum SelfTest {
                 try? await Task.sleep(for: .seconds(0.05)) }
             check("hotkey action collapses the card", model.expanded == wasExpanded)
 
+            // 005: a re-open during the collapse flight reverses it — the input is
+            // never dropped and the landing never fires.
+            model.setExpanded(true)
+            for _ in 0..<20 { guard model.cardRevealed else { break }
+                try? await Task.sleep(for: .seconds(0.05)) }
+            model.setExpanded(false)
+            check("collapse in flight", model.collapsing)
+            model.toggleExpanded()
+            check("re-open mid-collapse reverses the collapse",
+                  model.expanded && !model.collapsing && model.cardRevealed)
+            try? await Task.sleep(for: .seconds(Motion.collapseDuration + 0.1))
+            check("cancelled collapse never lands", model.expanded && !model.collapsing)
+            model.setExpanded(false)
+            for _ in 0..<20 { guard model.expanded else { break }
+                try? await Task.sleep(for: .seconds(0.05)) }
+
             // S-022: IOKit reports the stable hardware address as six
             // lowercase hex pairs (getifaddrs' AF_LINK placeholder is not it).
             let macs = Traffic.hardwareMACs()

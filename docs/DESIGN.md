@@ -33,10 +33,12 @@ No other menus in v1: the island is not a menu-bar extra; there is no status ite
 
 ## Feeling
 **Calm glance.** The flanks are silent native text: no animation, one 1 Hz
-value change with a numeric roll only. Hover materializes the island
-(a 0.12 s cross-fade — materialize, don't slide). The card is the only
-animated moment (critically damped spring expand, staged quiet collapse).
-No loops, no pulses, nothing that costs battery.
+value change with a numeric roll only. Hover materializes the island as a
+width wipe out of the notch (spring, response 0.3). The card pull-out is
+the signature animated moment (spring response 0.4, damping 0.82, staged
+content bloom); collapse retracts as one piece in 0.35 s. The graph flows
+continuously while the card is open. No loops or pulses in the collapsed
+state, nothing that costs battery.
 
 ## System island (Live Activities) — S-038, decided 2026-11-30
 

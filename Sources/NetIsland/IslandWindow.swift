@@ -361,6 +361,7 @@ final class IslandWindowController: NSObject {
         guard let panel, let screen = (panel.screen ?? Self.notchScreen) else { return }
         let springLikeOld = Snapshot.isActive
             || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            || !panel.isVisible
         if model.pill {
             // Notchless: no notch to anchor at — plain spring between frames.
             let target = expanded
@@ -748,8 +749,10 @@ final class IslandWindowController: NSObject {
         guard let panel else { return }
         if hidden {
             frameSpring.stop()
-            if model.expanded { model.setExpanded(false) }
+            // Order out FIRST: resize() snaps a hidden panel instead of
+            // springing it — no display-link flight on an invisible window.
             panel.orderOut(nil)
+            if model.expanded { model.setExpanded(false) }
         } else {
             panel.orderFrontRegardless()
         }
