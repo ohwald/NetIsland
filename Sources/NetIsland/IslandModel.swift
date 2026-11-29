@@ -72,6 +72,10 @@ final class IslandModel {
     private(set) var hovered = false
     /// A fullscreen app covers the notch screen: the island hides.
     private(set) var fullscreen = false
+    /// The system Live Activity owns the collapsed readout (S-038): the
+    /// model keeps sampling and the card still opens, but the flanks render
+    /// nothing — one readout, never two. Written by the Settings toggle.
+    private(set) var systemIslandActive = false
     /// No notch on this screen: the island renders as a floating capsule.
     private(set) var pill = false
     /// How far the right flank sits past the notch's right edge to clear the
@@ -88,6 +92,14 @@ final class IslandModel {
     /// the island's screen. The collapsed speeds step aside, like the app
     /// menu does, so the expanded status icons stay legible and clickable.
     private(set) var menuBarOverflowExpanded = false
+
+    /// S-038: the system-island toggle reaches the model at once (no
+    /// relaunch): the flanks yield to the system's pill, the card stays.
+    func setSystemIslandActive(_ value: Bool) {
+        guard systemIslandActive != value else { return }
+        systemIslandActive = value
+        onSystemIslandChange?(value)
+    }
 
     func setMenuBarOverflowExpanded(_ value: Bool) {
         guard menuBarOverflowExpanded != value else { return }
@@ -171,6 +183,9 @@ final class IslandModel {
     /// Called whenever the region mutates; the window controller re-syncs
     /// the panel frame with the reserved region slot.
     var onRegionChange: (() -> Void)?
+    /// Called when the system-island toggle flips; the controller makes the
+    /// collapsed panel click-through (or takes the mouse back).
+    var onSystemIslandChange: ((Bool) -> Void)?
 
     /// Badge text for a detail row: VPN (tunnel prefixes), Wi-Fi (any
     /// CoreWLAN interface — macOS can carry several, e.g. a USB wireless
@@ -524,14 +539,25 @@ final class IslandModel {
         publishSystemIsland()
     }
 
+    /// Last payload pushed through the seam — change-only updates: the
+    /// widget re-renders only when a value actually changed (HIG; battery).
+    @ObservationIgnored private var lastSystemPayload: (down: String, up: String,
+                                                       unit: String, offline: Bool)?
+
     /// Pushes the current snapshot into the system-island seam. A no-op
     /// until the ActivityKit overlay is compiled in — see
-    /// ActivityKit/README.md.
+    /// ActivityKit/README.md. Unchanged payloads never cross the seam.
     func publishSystemIsland() {
         let down = SpeedFormat.format(download)
         let up = SpeedFormat.format(upload)
         let unit = SpeedFormat.sharedUnit(down, up) ?? down.unit
-        SystemIslandHook.update?(down.value, up.value, unit, !networkSatisfied)
+        let payload = (down: down.value, up: up.value, unit: unit,
+                       offline: !networkSatisfied)
+        if let last = lastSystemPayload,
+           last.down == payload.down, last.up == payload.up,
+           last.unit == payload.unit, last.offline == payload.offline { return }
+        lastSystemPayload = payload
+        SystemIslandHook.update?(payload.down, payload.up, payload.unit, payload.offline)
     }
 
     /// Graph buffer: one sample per poll, 60 kept, oldest drops first.

@@ -390,6 +390,47 @@ enum SelfTest {
             check("Settings opener is wired for the Card footer",
                   SettingsOpener.shared.open != nil)
 
+            // S-038: the system-island toggle reaches the model and the
+            // panel's pass-through at once; the seam dedupes unchanged
+            // payloads. Restore the person's persisted choice afterwards.
+            let savedSystemIsland = UserDefaults.standard.object(forKey: "systemIsland")
+            var seamCalls = 0
+            let savedUpdate = SystemIslandHook.update
+            SystemIslandHook.update = { _, _, _, _ in seamCalls += 1 }
+            model.publishSystemIsland()
+            let afterFirst = seamCalls
+            model.publishSystemIsland()
+            check("system-island update is change-only (S-038)",
+                  seamCalls == afterFirst, "calls \(afterFirst)->\(seamCalls)")
+            model.apply(previous: idleNow, now: busy, elapsed: 1)
+            check("changed speeds cross the seam (S-038)", seamCalls > afterFirst)
+            SystemIslandHook.update = savedUpdate
+            model.setSystemIslandActive(true)
+            check("system-island toggle reaches the model (S-038)",
+                  model.systemIslandActive)
+            if let container = IslandWindowController.shared.panel?.contentView
+                as? GapPassThroughContainer {
+                check("collapsed panel is click-through in system mode (S-038)",
+                      container.passThroughAll)
+                model.setExpanded(true)
+                check("expanded card takes the mouse back (S-038)",
+                      !container.passThroughAll)
+                model.setExpanded(false)
+                for _ in 0..<20 { guard model.expanded else { break }
+                    try? await Task.sleep(for: .seconds(0.05)) }
+            }
+            model.setSystemIslandActive(false)
+            if let container = IslandWindowController.shared.panel?.contentView
+                as? GapPassThroughContainer {
+                check("toggle off restores the flanks' clicks (S-038)",
+                      !container.passThroughAll && !model.systemIslandActive)
+            }
+            if let savedSystemIsland {
+                UserDefaults.standard.set(savedSystemIsland, forKey: "systemIsland")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "systemIsland")
+            }
+
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
         }

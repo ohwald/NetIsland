@@ -35,6 +35,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // step 2, wired 2026-11-16).
         NetIslandActivityOverlay.install()
         SystemIslandHook.activate?()
+        // S-038: restore the persisted choice — the flanks yield to the
+        // system readout from launch, not only after a Settings visit.
+        IslandWindowController.shared.model.setSystemIslandActive(
+            UserDefaults.standard.bool(forKey: "systemIsland"))
         IslandWindowController.shared.show()
         HotKey.register()
         Snapshot.runIfRequested()

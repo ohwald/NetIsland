@@ -44,19 +44,28 @@ these files cannot even type-check there — that is why they live outside
    apps' Live Activities appear in the Mac menu bar; the iOS API exists
    since 16.2), not via a Mac-side request. Our Mac app must use the Mac
    API, which is genuinely 27.3 — do not lower the gate.
-5. If the extension does not load (principal-class lookup with a manual
-   `@main` build is unproven [U]), try adding
-   `NSExtensionPrincipalClass` = `NetSpeedActivityBundle` to the appex
-   Info.plist and re-sign.
+5. Extension entry FIXED 2026-11-30: the old `-emit-library -bundle` link
+   produced a Mach-O bundle with no `_main` — pluginkit never discovered
+   it (verified: Tailscale's registered .appex is an executable with
+   LC_MAIN). Now `@main WidgetBundle` + `-emit-executable` +
+   `NSExtensionPrincipalClass` = `NetIslandActivity.NetSpeedActivityBundle`
+   in the appex Info.plist. First check on a 27.3 machine:
+   `pluginkit -m -A -i com.nux.netisland.activity` must list it.
 6. Both copies of the payload struct (this folder's
    NetSpeedActivityAttributesPayload and the widget's
    LiveNetSpeedAttributes.ContentState) must stay field-identical.
 
-## Known trade-offs
-- The system island renders our content with system-owned springs and
-  margins — the HIG-authentic look. Our NSPanel island keeps running
-  alongside it; consider a setting to hide the NSPanel island while the
-  Live Activity is active (not implemented).
-- Battery: `activity.update` at 1 Hz mirrors the sampler. If Energy impact
-  shows up, throttle updates to change-only (the payload already changes
-  only when values change).
+## Known trade-offs (decided — docs/DESIGN.md "System island")
+- Dual-track: the NSPanel island stays the primary surface (26.0+ cover,
+  full card interactions, no 8 h limit). The system activity is an
+  enhancement behind the Settings toggle, never a replacement.
+- One readout: while the toggle is on, the collapsed flanks render
+  nothing AND the panel is click-through (`passThroughAll`) — the system
+  pill and the icons behind stay clickable. The expanded card always
+  takes the mouse back (S-038, implemented 2026-11-30).
+- Battery: `publishSystemIsland` is change-only — identical payloads
+  never cross the seam. If Energy impact still shows up on 27.3,
+  throttle further.
+- 8 h activity limit: no keep-alive re-request for now; when the system
+  ends the activity the NSPanel readout is the fallback story. Revisit
+  after beta testing.

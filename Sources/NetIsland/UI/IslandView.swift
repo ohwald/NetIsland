@@ -19,7 +19,7 @@ struct IslandView: View {
             if model.expanded {
                 expandedContent
             } else if model.isReady && !model.menuBarOverflowExpanded
-                        && !model.flanksSuppressed {
+                        && !model.flanksSuppressed && !model.systemIslandActive {
                 if model.flankSource == .split {
                     splitFlanks
                 } else {

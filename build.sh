@@ -105,7 +105,11 @@ if [[ -d "$activity_src" ]]; then
   done
   if (( ok )); then
     mkdir -p "$appex/Contents/MacOS"
-    swiftc -emit-library -Xlinker -bundle -o "$appex/Contents/MacOS/NetIslandActivity" \
+    # -emit-executable, NOT -emit-library -bundle: WidgetBundle's @main must
+    # become a real _main entry (LC_MAIN). A Mach-O bundle has none, and
+    # pluginkit never discovers the extension (verified against Tailscale's
+    # registered .appex, 2026-11-30).
+    swiftc -emit-executable -o "$appex/Contents/MacOS/NetIslandActivity" \
       "$objdir/NetSpeedAttributes.o" "$objdir/NetSpeedActivityWidget.o" \
       -framework SwiftUI -framework WidgetKit -framework ActivityKit 2>/dev/null
     if [[ ! -f "$appex/Contents/MacOS/NetIslandActivity" ]]; then

@@ -125,8 +125,13 @@ private final class SpringFrameAnimator {
 final class GapPassThroughContainer: NSView {
     /// The gap's x range in this view's coordinates.
     var gapRange: Range<CGFloat> = 0..<0
+    /// S-038: the system Live Activity owns the collapsed readout — the
+    /// whole panel is dead to the mouse so the system pill and the icons
+    /// behind stay clickable. The card (expanded) resets this.
+    var passThroughAll = false
 
     override func hitTest(_ point: NSPoint) -> NSView? {
+        if passThroughAll { return nil }
         let local = convert(point, from: superview)
         if gapRange.contains(local.x) { return nil }
         return super.hitTest(point)
@@ -256,6 +261,9 @@ final class IslandWindowController: NSObject {
         }
         model.onFullscreenChange = { [weak self] hidden in
             MainActor.assumeIsolated { self?.setFullscreen(hidden) }
+        }
+        model.onSystemIslandChange = { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncSystemIslandPassThrough() }
         }
         let dodgeTimer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshDodge() }
@@ -415,6 +423,7 @@ final class IslandWindowController: NSObject {
             updateGapRange()
             disarmCardDismissal()
         }
+        syncSystemIslandPassThrough()
     }
 
     // MARK: Card dismissal (2026-11-15 user request)
@@ -621,6 +630,15 @@ final class IslandWindowController: NSObject {
         guard let container = panel?.contentView as? GapPassThroughContainer else { return }
         container.gapRange = Self.gapRange(width: container.bounds.width,
                                            dodgeRight: model.dodgeRight)
+    }
+
+    /// S-038: while the system Live Activity owns the collapsed readout the
+    /// panel renders nothing and must not eat clicks either — the system
+    /// pill and any icons behind stay clickable. The expanded card always
+    /// takes the mouse back.
+    private func syncSystemIslandPassThrough() {
+        guard let container = panel?.contentView as? GapPassThroughContainer else { return }
+        container.passThroughAll = model.systemIslandActive && !model.expanded
     }
 
     /// Measures the status-item run beside the notch and widens the window so

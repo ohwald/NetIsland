@@ -37,3 +37,55 @@ value change with a numeric roll only. Hover materializes the island
 (a 0.12 s cross-fade — materialize, don't slide). The card is the only
 animated moment (critically damped spring expand, staged quiet collapse).
 No loops, no pulses, nothing that costs battery.
+
+## System island (Live Activities) — S-038, decided 2026-11-30
+
+背景：macOS 27.3 起系统原生托管第三方 Live Activities —— 多数 Mac 显示为
+菜单栏 pill，OLED MacBook Pro 渲染进真·灵动岛（系统弹簧、系统边距）。
+我们的 NSPanel 岛是同一视觉语言的自绘实现。调研与证据：
+`docs/research/system-island-adaptation.md`（含来源链接与本机实测）。
+
+### 决策 1：双轨并存，NSPanel 岛仍是主表面
+- 判断依据：系统 Live Activity 有硬限制 —— 单活动 ≤ 8h、数据 ≤ 4KB、
+  widget 进程无网络、宿主门禁 macOS 27.3；而本 app 支持 26.0+，卡片承载
+  图表/明细/复制等全部交互，系统 compact/expanded 放不下。
+- 取舍：接受"两套渲染代码"的维护成本，换取全机型覆盖与完整交互；
+  系统岛是增强（Settings 开关，默认关），不是替代。不做"到期自动
+  re-request 保活"——8h 后活动消失由 NSPanel 兜底更符合"calm glance"，
+  保活等 beta 实测 request 行为后再议。
+
+### 决策 2：一个读数，绝不同时两个
+- 背景：macpip 的开发者忠告 —— 菜单栏 app 自家读数旁再挂系统 pill 是
+  重复入口。
+- 实现：开关打开时收起态双翼渲染空（`systemIslandActive`），且整个
+  panel 对鼠标透明（`passThroughAll`）—— 系统 pill 和其背后的图标保持
+  可点。展开卡片永远收回鼠标：卡片是系统岛没有的能力，⌥⌘N 与
+  Settings/Quit 入口不丢。
+- 取舍：不 orderOut 整个 panel —— 那会连卡片、热键展开、快照一起丢；
+  渲染空 + 点击穿透保留全部既有能力，代价只是多一个状态位。
+
+### 决策 3：开关即开即生效
+- 背景：原实现只写 UserDefaults，重启才生效 —— 违反 Craft（即时响应）。
+- 实现：Toggle onChange → seam activate/deactivate + model 状态位；
+  启动时从 store 恢复。seam 的 activate 不再读 store（避免读到旧值）。
+
+### 决策 4：change-only 更新
+- 判断依据：HIG "只在内容真正变化时更新"；品类第一卸载原因是常驻
+  动画/耗电。1 Hz 采样不变，但相同 payload 不跨 seam、不触发 widget
+  重绘。Mac 本地 update 节流无文档 [U]，beta 实测 Energy 后再定是否
+  进一步降频。
+
+### 决策 5：扩展入口走系统正门
+- 背景：手工组装的 .appex（Mach-O bundle，无 _main）从未被 pluginkit
+  发现（本机实测；对照 Tailscale 已注册扩展：MH_EXECUTE + LC_MAIN）。
+- 实现：`@main WidgetBundle` + `-emit-executable` 链接 +
+  `NSExtensionPrincipalClass` 兜底 + `LSMinimumSystemVersion 27.3`。
+- 取舍：保留 build.sh 手工组装（无 Xcode 工程是本仓库的约定），不引入
+  xcodebuild；若 beta 实测系统仍拒绝托管自签扩展，再评估 Apple
+  Development 证书（见调研的分水岭测试）。
+
+### 不做（明确出界）
+- 不降低 27.3 运行时门禁（27.2 菜单栏的第三方 pill 来自 iPhone
+  Mirroring，Mac API 确实 27.3 才有）。
+- 不在系统 pill 里塞图表/明细 —— compact 保持 ↓/↑ 两簇，expanded 保持
+  接口名一行；深度交互留在自家卡片（HIG：expanded 至多一个交互元素）。

@@ -18,10 +18,14 @@
 	<string>__BUILD__</string>
 	<key>CFBundleVersion</key>
 	<string>__BUILD__</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>27.3</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
+		<key>NSExtensionPrincipalClass</key>
+		<string>NetIslandActivity.NetSpeedActivityBundle</string>
 	</dict>
 </dict>
 </plist>

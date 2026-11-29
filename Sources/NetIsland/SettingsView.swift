@@ -94,9 +94,14 @@ struct SystemIslandSettings: View {
     @AppStorage("systemIsland") private var systemIsland = false
 
     var body: some View {
-        if #available(macOS 27.3, *) {
-            Toggle("Show speeds in the system island", isOn: $systemIsland)
-        }
+        Toggle("Show speeds in the system island", isOn: $systemIsland)
+            .onChange(of: systemIsland) { _, on in
+                // S-038: immediate, no relaunch — the seam requests/ends the
+                // Live Activity and the collapsed flanks yield at once.
+                IslandWindowController.shared.model.setSystemIslandActive(on)
+                if on { SystemIslandHook.activate?() }
+                else { SystemIslandHook.deactivate?() }
+            }
     }
 }
 

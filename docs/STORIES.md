@@ -632,6 +632,28 @@ Status: done — raw totals below the baseline (reboot, Wi-Fi off/on, adapter
 unplug: the kernel resets those counters) re-anchor the baseline so the
 display never goes negative; the reset button sits under the totals rows.
 
+## M14 System island (Live Activities) — 2026-11-30
+
+### S-038 System-island toggle: immediate, one readout, change-only
+As the user on macOS 27.3+, I can turn on "Show speeds in the system
+island" and the system's menu-bar pill / Dynamic Island takes over the
+collapsed readout at once — our flanks go quiet and click-through, the
+card still opens (click-through panel, ⌥⌘N, Card footer). Turning it off
+restores the flanks immediately. Design decisions and trade-offs:
+docs/DESIGN.md "System island"; research: docs/research/system-island-adaptation.md.
+Depends: S-001
+Acceptance:
+- [self] The toggle reaches the model without relaunch; the collapsed
+  panel is click-through while active and takes the mouse back for the
+  card; unchanged payloads never cross the seam (6 new checks).
+- [beta] On macOS 27.3: pluginkit enumerates the extension; the pill
+  renders; Energy impact of change-only updates stays Low.
+- [hardware] On an OLED MacBook Pro: the activity renders in the real
+  Dynamic Island.
+Status: code done 2026-11-30 — extension entry fixed (@main WidgetBundle,
+executable link, principal class); hosting verification waits for a
+27.3 beta machine (this Mac runs 27.2.1).
+
 ## Final manual checklist (v1 code-complete, 2026-11-06)
 
 All 30 stories are done. Every acceptance line that can be automated is

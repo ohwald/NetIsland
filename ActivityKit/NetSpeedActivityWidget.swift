@@ -21,9 +21,21 @@ struct LiveNetSpeedAttributes: ActivityAttributes {
     var interfaceName: String
 }
 
-// On Mac a Live Activity widget is a plain Widget whose body is the
-// ActivityConfiguration — no @main WidgetBundle (the system discovers the
-// Widget-conforming type in the extension bundle; Tech Talk 111467 3:20).
+// The extension's entry point: WidgetBundle's @main synthesizes the _main
+// the system's pluginkit loader needs (verified against Tailscale's
+// registered .appex — a bare Widget type emits no _main and the extension
+// is never discovered). The bundle lists the Live Activity widget; the
+// system renders its ActivityConfiguration in the menu bar / island.
+@main
+@available(macOS 27.3, *)
+struct NetSpeedActivityBundle: WidgetBundle {
+    var body: some Widget {
+        NetSpeedLiveActivity()
+    }
+}
+
+// On Mac a Live Activity widget's body is the ActivityConfiguration
+// (Tech Talk 111467 3:20).
 @available(macOS 27.3, *)
 struct NetSpeedLiveActivity: Widget {
     private func cluster(_ arrow: String, _ value: String, _ unit: String) -> some View {
