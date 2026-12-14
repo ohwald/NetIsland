@@ -28,6 +28,8 @@ final class IslandModel {
     /// default is total (S-036). Any interface mix is measured per-interface
     /// by Traffic; the source only chooses the aggregation.
     private(set) var flankSource: FlankSource = .total
+    /// Card note: "all-interfaces" or "vpn-session" for the current total.
+    private(set) var totalModeLabel: String = "all-interfaces"
     /// Split source: the two interfaces the flanks break out (top by current
     /// speed, displayed name-ordered so rows never swap positions).
     private(set) var flankRows: [InterfaceSpeed] = []
@@ -120,6 +122,19 @@ final class IslandModel {
         totalsResetDate = UserDefaults.standard.object(forKey: "totalsResetDate") as? Date
     }
 
+    /// When "Reset totals daily" is on, zero at local midnight if we have
+    /// not already reset today. Uses totalsResetDate as the day marker.
+    func maybeResetTotalsDaily() {
+        guard UserDefaults.standard.bool(forKey: "resetTotalsDaily") else { return }
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        if let reset = totalsResetDate, cal.isDate(reset, inSameDayAs: today) {
+            return
+        }
+        // First launch of the day (or never reset): anchor at current counters.
+        resetTotals()
+    }
+
     /// Zeroes the displayed totals: the current kernel counters become the
     /// new baseline (persisted, so a reset survives relaunch; a reboot's
     /// counter reset re-anchors automatically, S-037).
@@ -176,9 +191,9 @@ final class IslandModel {
     /// CoreWLAN interface — macOS can carry several, e.g. a USB wireless
     /// adapter), or Ethernet.
     func typeLabel(for speed: InterfaceSpeed) -> String {
-        if speed.isVPN { return "VPN" }
-        if wifiInterfaceNames.contains(speed.name) { return "Wi-Fi" }
-        return "Ethernet"
+        if speed.isVPN { return String(localized: "VPN") }
+        if wifiInterfaceNames.contains(speed.name) { return String(localized: "Wi-Fi") }
+        return String(localized: "Ethernet")
     }
 
     @ObservationIgnored private var wifiInterfaceNames: Set<String> {
@@ -408,8 +423,10 @@ final class IslandModel {
         hardwareMACs = Traffic.hardwareMACs() // stable for the session
         // App Nap suspends timers of occluded apps; the island must keep
         // sampling while hidden behind the notch or during fullscreen.
+        // userInitiatedAllowingIdleSystemSleep blocks App Nap only — the Mac
+        // may still idle-sleep (unlike idleSystemSleepDisabled).
         activity = ProcessInfo.processInfo.beginActivity(
-            options: [.userInitiated, .idleSystemSleepDisabled],
+            options: [.userInitiatedAllowingIdleSystemSleep],
             reason: "NetIsland samples network counters at 1 Hz"
         )
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
@@ -493,8 +510,12 @@ final class IslandModel {
             rows.append(speed)
         }
         interfaces = Array(rows.prefix(8))
-        rawTotalsIn = Double(now.filter { !InterfaceSpeed.hidden($0.name) }.reduce(0) { $0 + $1.bytesIn })
-        rawTotalsOut = Double(now.filter { !InterfaceSpeed.hidden($0.name) }.reduce(0) { $0 + $1.bytesOut })
+        // Cumulative uses the same VPN-aware set as Traffic.total so a
+        // full-tunnel session does not double-count encapsulated bytes.
+        let countedNames = Traffic.countedNames(in: speeds)
+        totalModeLabel = Traffic.totalModeLabel(in: speeds)
+        rawTotalsIn = Double(now.filter { countedNames.contains($0.name) }.reduce(0) { $0 + $1.bytesIn })
+        rawTotalsOut = Double(now.filter { countedNames.contains($0.name) }.reduce(0) { $0 + $1.bytesOut })
         // The kernel counters reset on reboot or interface reattach: a raw
         // total below the baseline re-anchors it, so the displayed total
         // never goes negative (S-037).
@@ -502,6 +523,7 @@ final class IslandModel {
         if rawTotalsOut < totalsBaselineOut { totalsBaselineOut = rawTotalsOut }
         totalsIn = max(0, rawTotalsIn - totalsBaselineIn)
         totalsOut = max(0, rawTotalsOut - totalsBaselineOut)
+        maybeResetTotalsDaily()
         addresses = Traffic.addresses()
         // Split-source rows (S-036): top two by current speed, displayed
         // name-ordered so the rows never swap positions.

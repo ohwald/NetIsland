@@ -95,6 +95,7 @@ struct TrafficTests {
     @Test func totalSumsVisibleInterfacesAndSkipsHidden() {
         // S-036 default flank source: a mixed setup reads as one total; the
         // hidden interfaces (loopback, AirDrop) never leak into the sum.
+        // utun5 is below the tunnel floor, so it does not trigger VPN mode.
         let speeds = [
             InterfaceSpeed(name: "en0", bytesInPerSecond: 100, bytesOutPerSecond: 50),
             InterfaceSpeed(name: "en1", bytesInPerSecond: 4_000, bytesOutPerSecond: 400),
@@ -105,6 +106,26 @@ struct TrafficTests {
         #expect(total?.bytesInPerSecond == 4_130)
         #expect(total?.bytesOutPerSecond == 470)
         #expect(Traffic.total(in: []) == nil)
+    }
+
+    @Test func totalExcludesPhysicalWhenQualifyingVPN() {
+        // Active VPN session: physical NIC carries encapsulated copy — do not
+        // add tunnel + physical. Count VPN interfaces only.
+        let speeds = [
+            InterfaceSpeed(name: "en0", bytesInPerSecond: 400_000, bytesOutPerSecond: 20_000),
+            InterfaceSpeed(name: "utun6", bytesInPerSecond: 300_000, bytesOutPerSecond: 18_000),
+        ]
+        #expect(Traffic.hasQualifyingTunnel(in: speeds))
+        let total = Traffic.total(in: speeds)
+        #expect(total?.bytesInPerSecond == 300_000)
+        #expect(total?.bytesOutPerSecond == 18_000)
+        #expect(Traffic.totalModeLabel(in: speeds) == "vpn-session")
+    }
+
+    @Test func bitsFormatUsesMbps() {
+        #expect(SpeedFormat.format(1_000_000, unit: .bits) == ("8.0", "Mbps"))
+        #expect(SpeedFormat.format(125_000, unit: .bits) == ("1.0", "Mbps"))
+        #expect(SpeedFormat.format(0, unit: .bits) == ("0.0", "Kbps"))
     }
 
     @Test func idleTunnelYieldsToBusierPhysical() {

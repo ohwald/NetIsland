@@ -83,6 +83,13 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/$name"
 sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
+# Localized UI strings (en + zh-Hans).
+if [[ -d "$here/Resources" ]]; then
+  for lproj in "$here/Resources"/*.lproj; do
+    [[ -d "$lproj" ]] || continue
+    cp -R "$lproj" "$app/Contents/Resources/"
+  done
+fi
 # The icon: Icon/AppIcon.icon -> Resources/Assets.car + AppIcon.icns, rebuilt when it changed.
 if [[ -d "$here/Icon/AppIcon.icon" ]]; then
   car="$here/Resources/Assets.car"

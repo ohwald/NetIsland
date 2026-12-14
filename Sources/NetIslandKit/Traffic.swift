@@ -42,16 +42,50 @@ public struct InterfaceSpeed: Sendable, Equatable {
 }
 
 extension Traffic {
-    /// Sum across all non-hidden interfaces (S-036 default flank source):
-    /// a mixed setup — wired plus wireless, several wireless, tunnels —
-    /// reads as one total; the per-interface breakdown lives in the card.
+    /// Sum across non-hidden interfaces (S-036 default flank source), without
+    /// double-counting an active VPN session. When a qualifying tunnel is
+    /// present (same rules as `active`), physical NICs are excluded so
+    /// encapsulated bytes are not added on top of the tunnel.
     public static func total(in speeds: [InterfaceSpeed]) -> InterfaceSpeed? {
-        let visible = speeds.filter { !InterfaceSpeed.hidden($0.name) }
-        guard !visible.isEmpty else { return nil }
+        let counted = countedForTotal(in: speeds)
+        guard !counted.isEmpty else { return nil }
         return InterfaceSpeed(
             name: "all",
-            bytesInPerSecond: visible.reduce(0) { $0 + $1.bytesInPerSecond },
-            bytesOutPerSecond: visible.reduce(0) { $0 + $1.bytesOutPerSecond })
+            bytesInPerSecond: counted.reduce(0) { $0 + $1.bytesInPerSecond },
+            bytesOutPerSecond: counted.reduce(0) { $0 + $1.bytesOutPerSecond })
+    }
+
+    /// Interfaces that contribute to a non-double-counting total / cumulative.
+    /// When a qualifying VPN tunnel is active, only VPN interfaces are counted.
+    public static func countedForTotal(in speeds: [InterfaceSpeed]) -> [InterfaceSpeed] {
+        let visible = speeds.filter { !InterfaceSpeed.hidden($0.name) }
+        guard !visible.isEmpty else { return [] }
+        guard hasQualifyingTunnel(in: visible) else { return visible }
+        return visible.filter(\.isVPN)
+    }
+
+    /// Names of interfaces currently counted toward total (for cumulative counters).
+    public static func countedNames(in speeds: [InterfaceSpeed]) -> Set<String> {
+        Set(countedForTotal(in: speeds).map(\.name))
+    }
+
+    /// True when an active VPN session would win over the busiest interface
+    /// under the same dominance rules as `active`.
+    public static func hasQualifyingTunnel(in speeds: [InterfaceSpeed]) -> Bool {
+        let visible = speeds.filter { !InterfaceSpeed.hidden($0.name) }
+        guard let busiest = visible.max(by: { $0.totalPerSecond < $1.totalPerSecond }) else {
+            return false
+        }
+        let movingTunnels = visible.filter { $0.isVPN && $0.totalPerSecond > tunnelTrafficFloor }
+        guard let tunnel = movingTunnels.max(by: { $0.totalPerSecond < $1.totalPerSecond }) else {
+            return false
+        }
+        return tunnel.totalPerSecond >= busiest.totalPerSecond * tunnelDominance
+    }
+
+    /// Short label for the card: which total mode is in effect right now.
+    public static func totalModeLabel(in speeds: [InterfaceSpeed]) -> String {
+        hasQualifyingTunnel(in: speeds) ? "vpn-session" : "all-interfaces"
     }
 }
 

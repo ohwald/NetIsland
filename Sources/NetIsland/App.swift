@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import NetIslandKit
 
 // NetIsland — the island panel is an NSPanel (IslandWindow.swift), not a
 // SwiftUI scene; the only scene is Settings (Command-Comma).
@@ -25,11 +26,21 @@ struct NetIslandApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Started from a terminal, the process is not a foreground app yet.
-        // The island itself never activates (nonactivating panel).
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate()
-        UserDefaults.standard.register(defaults: ["dodgeIcons": true, "systemIsland": false])
+        // LSUIElement agent: no Dock icon. accessory avoids stealing focus
+        // from the frontmost app at launch (unlike .regular + activate).
+        // Snapshot/self-test keep .regular so automation windows behave.
+        if Snapshot.isActive || SelfTest.requested {
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate()
+        } else {
+            NSApp.setActivationPolicy(.accessory)
+        }
+        UserDefaults.standard.register(defaults: [
+            "dodgeIcons": true,
+            "systemIsland": false,
+            "speedUnit": SpeedUnit.bytes.rawValue,
+            "resetTotalsDaily": false,
+        ])
         // ActivityKit overlay (Xcode 27.3+): the seam no-ops at runtime on
         // older systems — the pill appears when the OS catches up (README
         // step 2, wired 2026-11-16).

@@ -37,16 +37,16 @@ struct CardView: View {
                 model.setExpanded(false)
                 _ = SettingsOpener.shared.openIfPossible()
             } label: {
-                Label("Settings…", systemImage: "gearshape")
+                Label(String(localized: "Settings…"), systemImage: "gearshape")
             }
-            .help("Open Settings")
+            .help(String(localized: "Open Settings"))
             Spacer(minLength: 0)
             Button {
                 NSApp.terminate(nil)
             } label: {
-                Label("Quit", systemImage: "power")
+                Label(String(localized: "Quit"), systemImage: "power")
             }
-            .help("Quit NetIsland")
+            .help(String(localized: "Quit NetIsland"))
         }
         .buttonStyle(.plain)
         .font(.system(size: 11, weight: .medium))
@@ -62,11 +62,11 @@ struct CardView: View {
         // 2026-11-15): download leads, upload trails — a longer number
         // grows into the middle instead of sliding the other cluster.
         return HStack {
-            headlineValue("Download", arrow: "↓", down,
+            headlineValue(String(localized: "Download"), arrow: "↓", down,
                           direction: Palette.speed.down, bps: model.download,
                           alignment: .leading)
             Spacer(minLength: Space.sm)
-            headlineValue("Upload", arrow: "↑", up,
+            headlineValue(String(localized: "Upload"), arrow: "↑", up,
                           direction: Palette.speed.up, bps: model.upload,
                           alignment: .trailing)
         }
@@ -104,6 +104,21 @@ struct CardView: View {
 
     // MARK: Sections (S-021) — titled groups, each a VoiceOver heading.
 
+    /// Notes which total counting mode is active (VPN-aware).
+    private var totalModeCaption: String {
+        switch model.flankSource {
+        case .active:
+            return String(localized: "Counting: follow active interface")
+        case .split:
+            return String(localized: "Counting: split by interface (headline is total)")
+        case .total:
+            if model.totalModeLabel == "vpn-session" {
+                return String(localized: "Counting: VPN session (physical NICs excluded)")
+            }
+            return String(localized: "Counting: all interfaces")
+        }
+    }
+
     private func sectionHeader(_ title: String) -> some View {
         Text(title)
             .font(.system(size: 11, weight: .semibold))
@@ -114,7 +129,7 @@ struct CardView: View {
     private var speedSection: some View {
         let peak = SpeedFormat.format(model.peakSpeed)
         return VStack(alignment: .leading, spacing: Space.sm) {
-            sectionHeader("Speed")
+            sectionHeader(String(localized: "Speed"))
             GraphLegend(peak: "\(peak.value) \(peak.unit)")
             TrafficGraph(model: model)
                 .frame(height: 88)
@@ -124,11 +139,14 @@ struct CardView: View {
 
     private var interfacesSection: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
-            sectionHeader("Interfaces")
+            sectionHeader(String(localized: "Interfaces"))
+            Text(totalModeCaption)
+                .font(.caption2)
+                .foregroundStyle(Surface.islandSecondary)
             interfaceRows
             connectionRow
-            totalRow("Total Download", model.totalsIn, arrow: "↓")
-            totalRow("Total Upload", model.totalsOut, arrow: "↑")
+            totalRow(String(localized: "Total Download"), model.totalsIn, arrow: "↓")
+            totalRow(String(localized: "Total Upload"), model.totalsOut, arrow: "↑")
             // S-037: the totals count since boot until reset; the reset
             // anchors the baseline at the current kernel counters. When a
             // reset exists, the window is stated beside the button.
@@ -142,7 +160,7 @@ struct CardView: View {
                 Button {
                     model.resetTotals()
                 } label: {
-                    Label("Reset", systemImage: "arrow.counterclockwise")
+                    Label(String(localized: "Reset"), systemImage: "arrow.counterclockwise")
                         .font(.caption)
                         .foregroundStyle(Surface.islandSecondary)
                 }
@@ -154,14 +172,14 @@ struct CardView: View {
 
     private var addressesSection: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
-            sectionHeader("Addresses")
+            sectionHeader(String(localized: "Addresses"))
             publicRow
             regionRow
             // S-022: both rows are omitted when there is no value — never a
             // dash. The copy button truncates a long IPv6 in the middle but
             // still copies the full literal.
-            if let mac = model.macAddress { addressRow("MAC Address", mac) }
-            if let ipv6 = model.publicIPv6 { addressRow("IPv6", ipv6) }
+            if let mac = model.macAddress { addressRow(String(localized: "MAC Address"), mac) }
+            if let ipv6 = model.publicIPv6 { addressRow(String(localized: "IPv6"), ipv6) }
         }
     }
 
@@ -178,9 +196,9 @@ struct CardView: View {
 
     private var connectionRow: some View {
         HStack(spacing: Space.sm) {
-            Text("Connection").font(.caption).foregroundStyle(Surface.islandSecondary)
+            Text(String(localized: "Connection")).font(.caption).foregroundStyle(Surface.islandSecondary)
             Spacer()
-            Text(model.networkSatisfied ? "Connected" : "Disconnected")
+            Text(model.networkSatisfied ? String(localized: "Connected") : String(localized: "Disconnected"))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(model.networkSatisfied ? Surface.islandText : Surface.warning)
         }
@@ -242,7 +260,7 @@ struct CardView: View {
     /// the endpoint is unreachable.
     private var publicRow: some View {
         HStack(spacing: Space.sm) {
-            Text("Public")
+            Text(String(localized: "Public"))
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(Surface.islandSecondary)
                 .padding(.horizontal, Space.xs)
@@ -261,7 +279,7 @@ struct CardView: View {
     private var regionRow: some View {
         if let region = model.region {
             HStack(spacing: Space.sm) {
-                Text("Region")
+                Text(String(localized: "Region"))
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(Surface.islandSecondary)
                     .padding(.horizontal, Space.xs)
@@ -296,7 +314,7 @@ struct CardView: View {
         } label: {
             HStack(spacing: Space.xs) {
                 if copied {
-                    Text("Copied")
+                    Text(String(localized: "Copied"))
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(Palette.accentText)
                 } else {

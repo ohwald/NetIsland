@@ -1,4 +1,5 @@
 import SwiftUI
+import NetIslandKit
 
 /// The Settings window (Command-Comma). NetIsland v1 has one topic:
 /// appearance. The form sizes to its content, so the window grows to fit and
@@ -6,25 +7,64 @@ import SwiftUI
 struct SettingsView: View {
     var body: some View {
         Form {
-            Section("Menu bar") {
+            Section {
                 DodgeSettings()
+            } header: {
+                Text("Menu bar")
             }
-            Section("Display") {
+            Section {
                 DisplaySettings()
+            } header: {
+                Text("Display")
+            }
+            Section {
+                GeneralSettings()
+            } header: {
+                Text("General")
             }
             if #available(macOS 27.3, *) {
-                Section("System island") {
+                Section {
                     SystemIslandSettings()
+                } header: {
+                    Text("System island")
                 }
             }
-            Section("Appearance") {
+            Section {
                 AppearanceSettings()
+            } header: {
+                Text("Appearance")
             }
         }
         .formStyle(.grouped)
         .fitsContent()
         .frame(width: 520)
         .noInitialFocus()
+    }
+}
+
+/// Launch at login, speed units, and daily totals reset.
+struct GeneralSettings: View {
+    @AppStorage("speedUnit") private var speedUnit = SpeedUnit.bytes.rawValue
+    @AppStorage("resetTotalsDaily") private var resetTotalsDaily = false
+    @State private var launchAtLogin = LaunchAtLogin.isEnabled
+
+    var body: some View {
+        Toggle("Launch at login", isOn: Binding(
+            get: { launchAtLogin },
+            set: { newValue in
+                if LaunchAtLogin.setEnabled(newValue) {
+                    launchAtLogin = newValue
+                } else {
+                    launchAtLogin = LaunchAtLogin.isEnabled
+                }
+            }
+        ))
+        Picker("Speed units", selection: $speedUnit) {
+            Text("Bytes (KB/s, MB/s)").tag(SpeedUnit.bytes.rawValue)
+            Text("Bits (Mbps)").tag(SpeedUnit.bits.rawValue)
+        }
+        Toggle("Reset totals daily", isOn: $resetTotalsDaily)
+            .help("Zero cumulative download/upload at local midnight")
     }
 }
 

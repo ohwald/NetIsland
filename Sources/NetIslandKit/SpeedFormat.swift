@@ -1,25 +1,43 @@
 import Foundation
 
+/// Persisted speed display unit: bytes (KB/s…) or bits (Mbps…).
+public enum SpeedUnit: String, Sendable {
+    case bytes
+    case bits
+
+    public static var current: SpeedUnit {
+        SpeedUnit(rawValue: UserDefaults.standard.string(forKey: "speedUnit") ?? "") ?? .bytes
+    }
+}
+
 /// Formats bytes-per-second for the island: auto-scaled units, one decimal.
-/// Suffixes switch at 1000 (KB/s → MB/s → GB/s → TB/s); the value never
-/// rounds up into the next unit (999.95 KB/s shows as 1.0 MB/s).
+/// Suffixes switch at 1000 (KB/s → MB/s → GB/s → TB/s, or Kbps → Mbps → …);
+/// the value never rounds up into the next unit (999.95 KB/s shows as 1.0 MB/s).
 public enum SpeedFormat {
-    public static let units = ["KB/s", "MB/s", "GB/s", "TB/s"]
+    public static let byteUnits = ["KB/s", "MB/s", "GB/s", "TB/s"]
+    public static let bitUnits = ["Kbps", "Mbps", "Gbps", "Tbps"]
+
+    /// Back-compat alias used by older call sites / comments.
+    public static var units: [String] { byteUnits }
+
+    /// Formats a bytes-per-second rate using the persisted `speedUnit`
+    /// preference (bytes by default). Negative input reads as zero.
+    public static func format(_ bytesPerSecond: Double) -> (value: String, unit: String) {
+        format(bytesPerSecond, unit: SpeedUnit.current)
+    }
 
     /// 0 → ("0.0", "KB/s"); 1_000_000 → ("1.0", "MB/s");
-    /// 18_400_000 → ("18.4", "MB/s"); 1.2 GB/s → ("1.2", "GB/s").
-    /// Negative input reads as zero.
-    public static func format(_ bytesPerSecond: Double) -> (value: String, unit: String) {
+    /// bits mode: 1_000_000 B/s → ("8.0", "Mbps").
+    public static func format(_ bytesPerSecond: Double, unit: SpeedUnit) -> (value: String, unit: String) {
+        let units = unit == .bits ? bitUnits : byteUnits
         var value = max(0, bytesPerSecond)
-        // -1 = bytes; the first division lands in units[0] (KB/s).
+        if unit == .bits { value *= 8 }
+        // -1 = base unit before first named suffix; first division lands in units[0].
         var index = -1
-        // Move up while the value would print as 1000.0 or more. Comparing
-        // the rounded tenth is safe against double noise at 999.95.
         while index < units.count - 1, round(value * 10) >= 10000 {
             value /= 1000
             index += 1
         }
-        // Values under 1000 B/s never went through the loop: land them in KB/s.
         if index < 0 {
             value /= 1000
             index = 0
