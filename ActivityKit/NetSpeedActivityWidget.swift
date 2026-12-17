@@ -48,17 +48,12 @@ struct NetSpeedLiveActivity: Widget {
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LiveNetSpeedAttributes.self) { context in
-            // Menu bar presentation (macOS 27.3+).
-            HStack(spacing: 8) {
-                if context.state.offline {
-                    Text("⚠ Offline")
-                } else {
-                    cluster("↓", context.state.down, context.state.unit)
-                    cluster("↑", context.state.up, context.state.unit)
-                }
-            }
-            .font(.system(size: 11, weight: .semibold))
-            .padding(.horizontal, 6)
+            // Menu bar presentation (macOS 27.3+). Kept EMPTY on purpose:
+            // the system renders BOTH surfaces when both are configured,
+            // which drew the speed twice (menu bar text + island pill,
+            // 2026-12-17). The island pill is the product choice, so this
+            // body is a 1x1 clear view — invisible, but a real view.
+            Color.clear.frame(width: 1, height: 1)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
