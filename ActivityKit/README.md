@@ -55,6 +55,40 @@ these files cannot even type-check there — that is why they live outside
    NetSpeedActivityAttributesPayload and the widget's
    LiveNetSpeedAttributes.ContentState) must stay field-identical.
 
+## 27.3 machine verification (2026-12-17)
+
+Four gates discovered live, in the order the system applies them:
+
+1. **pkd rejects unsandboxed plug-ins** — "Ignoring mis-configured plugin:
+   plug-ins must be sandboxed". The appex signs with
+   `NetIslandActivity-entitlements.plist` (`app-sandbox`). FIXED.
+2. **The appex is not a plain executable.** Xcode links app extensions
+   through `-Xlinker -e _NSExtensionMain`; without it `WidgetBundle.main()`
+   returns on 26+ and the process dies before serving descriptors
+   (CodexBar issue 1095), and `NSExtensionPrincipalClass` in the plist
+   crashes `_EXRunningExtension` (removed). Canonical checks:
+   `nm` shows `U _NSExtensionMain`; a bare run prints
+   "An XPC Service cannot be run directly.". FIXED.
+3. **`NSSupportsLiveActivities` must also sit in the APPEX plist**, not
+   only the container app's — `Activity.request` throws
+   `unsupportedTarget` with that exact reason otherwise. ADDED.
+4. **UNRESOLVED — chronod's identity gate.** Descriptors are only cached
+   for extensions signed with an Apple-issued certificate; ours is
+   self-signed without a team ID, so chronod logs "purging instead because
+   we shouldn't cache it ... isApple? false", the extension stays in
+   `extensionsPendingDescriptorRefetch`, and `Activity.request` keeps
+   failing. Precedent: the limit-monitor recipe (two independent
+   experiments; positive controls Stats/Outlook/Happ) and CodexBar #533.
+   Unlock: sign in to Xcode with an Apple ID, create the free Apple
+   Development certificate — build.sh prefers it automatically — rebuild,
+   then re-grant Accessibility (the DR change re-keys TCC). The NSPanel
+   island is unaffected and remains the primary surface.
+
+Also note: 27.3 attributes a process launched from a terminal to the
+TERMINAL's TCC identity, so AX reads only answer under an `open` launch;
+`tools/selftest.sh` runs through `open` and reads
+`/tmp/NetIsland-selftest-result.txt`.
+
 ## Known trade-offs (decided — docs/DESIGN.md "System island")
 - Dual-track: the NSPanel island stays the primary surface (26.0+ cover,
   full card interactions, no 8 h limit). The system activity is an

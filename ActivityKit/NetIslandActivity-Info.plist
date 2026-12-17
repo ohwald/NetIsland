@@ -14,6 +14,13 @@
 	<string>NetIslandActivity</string>
 	<key>CFBundlePackageType</key>
 	<string>XPC!</string>
+	<!-- Activity.request throws unsupportedTarget ("Target does not
+	     include NSSupportsLiveActivities plist key") without these in the
+	     RENDERING extension's plist, not just the container app's. -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
 	<key>CFBundleShortVersionString</key>
 	<string>__BUILD__</string>
 	<key>CFBundleVersion</key>
@@ -24,8 +31,6 @@
 	<dict>
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
-		<key>NSExtensionPrincipalClass</key>
-		<string>NetIslandActivity.NetSpeedActivityBundle</string>
 	</dict>
 </dict>
 </plist>

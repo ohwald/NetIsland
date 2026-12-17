@@ -105,22 +105,33 @@ if [[ -d "$activity_src" ]]; then
   done
   if (( ok )); then
     mkdir -p "$appex/Contents/MacOS"
-    # -emit-executable, NOT -emit-library -bundle: WidgetBundle's @main must
-    # become a real _main entry (LC_MAIN). A Mach-O bundle has none, and
-    # pluginkit never discovers the extension (verified against Tailscale's
-    # registered .appex, 2026-11-30).
-    swiftc -emit-executable -o "$appex/Contents/MacOS/NetIslandActivity" \
+    # WidgetKit extensions are NOT plain executables: Xcode links them with
+    # the Foundation entry point _NSExtensionMain, which enters the XPC
+    # bootstrap. Without it WidgetBundle.main() returns on macOS 26+ and the
+    # process dies before serving descriptors (CodexBar issue 1095), and
+    # NSExtensionPrincipalClass in the plist crashes _EXRunningExtension.
+    # Canonical check: bare run prints "An XPC Service cannot be run
+    # directly." and nm shows `U _NSExtensionMain`.
+    swiftc -emit-executable -application-extension \
+      -o "$appex/Contents/MacOS/NetIslandActivity" \
       "$objdir/NetSpeedAttributes.o" "$objdir/NetSpeedActivityWidget.o" \
-      -framework SwiftUI -framework WidgetKit -framework ActivityKit 2>/dev/null
+      -framework SwiftUI -framework WidgetKit -framework ActivityKit \
+      -Xlinker -e -Xlinker _NSExtensionMain 2>/dev/null
     if [[ ! -f "$appex/Contents/MacOS/NetIslandActivity" ]]; then
       echo "appex link failed — extension skipped"
       ok=0
     fi
   fi
   if (( ok )); then
-    sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" "$activity_dir/NetIslandActivity-Info.plist" \
+    # Fixed version, not a timestamp: chronod caches descriptors per version
+    # and a churning number keeps the extension in a refetch loop.
+    sed -e "s/__BUILD__/1/" "$activity_dir/NetIslandActivity-Info.plist" \
       > "$appex/Contents/Info.plist"
-    codesign --force --sign "$identity" "$appex" 2>/dev/null || true
+    # pkd refuses unsandboxed plug-ins (27.3), so the appex carries the
+    # app-sandbox entitlement; the payload reaches the widget through
+    # ActivityContent, so no app group is needed.
+    codesign --force --entitlements "$activity_dir/NetIslandActivity-entitlements.plist" \
+      --sign "$identity" "$appex" 2>/dev/null || true
   else
     rm -rf "$appex"
   fi

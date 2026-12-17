@@ -50,6 +50,12 @@ enum SystemIslandActivity {
                 attributes: attributes,
                 content: .init(state: state, staleDate: nil)
             )
+        } catch let error as ActivityAuthorizationError {
+            // unsupportedTarget is opaque alone; the system's own reason and
+            // recovery text name the actual gate (27.3).
+            print("ISLAND activity request failed: \(error) — " +
+                "reason: \(error.failureReason ?? "none"), " +
+                "recovery: \(error.recoverySuggestion ?? "none")")
         } catch {
             print("ISLAND activity request failed: \(error)")
         }

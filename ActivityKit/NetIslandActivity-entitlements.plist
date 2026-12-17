@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- pkd refuses to register plug-ins without the app-sandbox
+	     entitlement: "Ignoring mis-configured plugin ...: plug-ins must
+	     be sandboxed" (seen live on macOS 27.3, 2026-12-17). Without it
+	     the extension never reaches pluginkit and Activity.request fails
+	     with unsupportedTarget. -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+</dict>
+</plist>
