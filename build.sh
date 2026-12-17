@@ -20,6 +20,17 @@ config=release
 # tools/make_signing_identity.sh) keeps the same identity across rebuilds.
 # Override with SIGN_IDENTITY, e.g. an Apple Development certificate.
 identity="${SIGN_IDENTITY:-}"
+# Remember the identity across builds: every switch re-keys TCC and costs
+# the person a fresh permission flow. security find-identity's output order
+# is not stable, so "first Apple Development match" flipped between teams
+# (seen live 27.3 with two identities installed).
+remember="$scratch/signing-identity"
+if [[ -z "$identity" && -f "$remember" ]]; then
+  remembered=$(cat "$remember" 2>/dev/null || true)
+  if [[ -n "$remembered" ]] && security find-identity -v -p codesigning 2>/dev/null | grep -qF "\"$remembered\""; then
+    identity="$remembered"
+  fi
+fi
 if [[ -z "$identity" ]]; then
   identity=$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 -o '"Apple Development: [^"]*"' | tr -d '"' || true)
 fi
@@ -27,6 +38,10 @@ if [[ -z "$identity" ]]; then
   if security find-identity -v -p codesigning 2>/dev/null | grep -q '"NetIsland Local Development"'; then
     identity="NetIsland Local Development"
   fi
+fi
+if [[ -n "$identity" && "$identity" != "-" ]]; then
+  mkdir -p "$(dirname "$remember")"
+  printf '%s' "$identity" > "$remember"
 fi
 [[ -n "$identity" ]] || identity=-
 
@@ -124,8 +139,11 @@ if [[ -d "$activity_src" ]]; then
   fi
   if (( ok )); then
     # Fixed version, not a timestamp: chronod caches descriptors per version
-    # and a churning number keeps the extension in a refetch loop.
-    sed -e "s/__BUILD__/1/" "$activity_dir/NetIslandActivity-Info.plist" \
+    # and a churning number keeps the extension in a refetch loop. Bump by
+    # hand whenever the appex's Info.plist content changes — chronod keys
+    # its record on the version and re-reads nothing on a same-version
+    # rebuild (seen live 27.3: stale record answered plist checks).
+    sed -e "s/__BUILD__/2/" "$activity_dir/NetIslandActivity-Info.plist" \
       > "$appex/Contents/Info.plist"
     # pkd refuses unsandboxed plug-ins (27.3), so the appex carries the
     # app-sandbox entitlement; the payload reaches the widget through

@@ -73,16 +73,16 @@ Four gates discovered live, in the order the system applies them:
    only the container app's — `Activity.request` throws
    `unsupportedTarget` with that exact reason otherwise. ADDED.
 4. **UNRESOLVED — chronod's identity gate.** Descriptors are only cached
-   for extensions signed with an Apple-issued certificate; ours is
-   self-signed without a team ID, so chronod logs "purging instead because
-   we shouldn't cache it ... isApple? false", the extension stays in
-   `extensionsPendingDescriptorRefetch`, and `Activity.request` keeps
-   failing. Precedent: the limit-monitor recipe (two independent
-   experiments; positive controls Stats/Outlook/Happ) and CodexBar #533.
-   Unlock: sign in to Xcode with an Apple ID, create the free Apple
-   Development certificate — build.sh prefers it automatically — rebuild,
-   then re-grant Accessibility (the DR change re-keys TCC). The NSPanel
-   island is unaffected and remains the primary surface.
+   for extensions whose signing satisfies chronod's `isApple` check; ours
+   logs "purging instead because we shouldn't cache it ... isApple? false",
+   and `Activity.request` keeps failing with `unsupportedTarget`.
+   LIVE-TESTED 2026-12-17: a free **Apple Development** certificate
+   (personal team, dev-signed, unsandboxed host) does NOT pass — the purge
+   happens identically. The controls that pass (Stats, Outlook, Happ) are
+   Developer ID + notarized, so plan on Developer ID + notarization for
+   this gate. Until then the system-island toggle stays decorative: the
+   request fails once per launch and the NSPanel island (the primary
+   surface) covers everything.
 
 Also note: 27.3 attributes a process launched from a terminal to the
 TERMINAL's TCC identity, so AX reads only answer under an `open` launch;

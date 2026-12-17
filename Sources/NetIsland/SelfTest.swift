@@ -379,6 +379,8 @@ enum SelfTest {
             #if canImport(ActivityKit)
             if #available(macOS 27.3, *) {
                 emit("ActivityKit areActivitiesEnabled = \(ActivityAuthorizationInfo().areActivitiesEnabled)")
+                emit("App plist NSSupportsLiveActivities = " +
+                    "\(Bundle.main.object(forInfoDictionaryKey: "NSSupportsLiveActivities") ?? "nil")")
             }
             #endif
             // S-031: the icon-run sources — per-app AX (26–27.1 primary;
