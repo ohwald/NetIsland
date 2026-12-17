@@ -1,10 +1,17 @@
 import AppKit
 import NetIslandKit
+#if canImport(ActivityKit)
+// Overlay-gated by build.sh (27.2 SDKs lack Mac ActivityKit types).
+import ActivityKit
+#endif
 
 /// Self-test for agents: exercises the app's real functions, prints PASS or
 /// FAIL per check, and quits with exit code 0 or 1.
-///   ~/Applications/NetIsland.app/Contents/MacOS/NetIsland --selftest
-/// (tools/selftest.sh does this.) Add a check for every story with logic.
+///   open ~/Applications/NetIsland.app --args --selftest
+/// (tools/selftest.sh does this.) macOS 27.3 attributes a process launched
+/// from a terminal to the TERMINAL's TCC identity, so the AX reads only
+/// answer under an `open` launch; the full log lands in
+/// /tmp/NetIsland-selftest-result.txt. Add a check for every story with logic.
 @MainActor
 enum SelfTest {
     static var requested: Bool { CommandLine.arguments.contains("--selftest") }
@@ -12,6 +19,15 @@ enum SelfTest {
     static var exitCode: Int32 = 0
     private static var failures = 0
     private static var count = 0
+    /// Every self-test line, mirrored to /tmp/NetIsland-selftest-result.txt
+    /// at the end: an `open` launch loses stdout, and tools/selftest.sh
+    /// reads its verdict from that file.
+    private static var log: [String] = []
+
+    private static func emit(_ line: String) {
+        print(line)
+        log.append(line)
+    }
 
     static func runIfRequested() {
         guard requested else { return }
@@ -224,7 +240,7 @@ enum SelfTest {
             if let fetched = try? await GeoIP.fetch() {
                 check("public IP fetch returns an address", !fetched.ip.isEmpty, fetched.ip)
             } else {
-                print("SKIP public IP fetch (endpoint unreachable)")
+                emit("SKIP public IP fetch (endpoint unreachable)")
             }
 
             // S-015: the global hotkey registered with the system.
@@ -320,7 +336,7 @@ enum SelfTest {
                       en0.split(separator: ":").count == 6 && en0 == en0.lowercased(),
                       en0)
             } else {
-                print("SKIP hardware MAC (no en0 in the IOKit registry)")
+                emit("SKIP hardware MAC (no en0 in the IOKit registry)")
             }
 
             // S-025: the Display picker writes into the same store the
@@ -354,8 +370,17 @@ enum SelfTest {
             } else {
                 UserDefaults.standard.removeObject(forKey: "avoidOverflowIcons")
             }
-            print("AX trusted (this process) = \(AXExtras.trusted)")
-            print("AX overflow identifiers (all displays) = \(AXExtras.overflowIdentifiers())")
+            emit("AX trusted (this process) = \(AXExtras.trusted)")
+            emit("AX trusted targets (27.3 scoped): " +
+                "MenuBarAgent = \(AXExtras.targetTrusted("com.apple.MenuBarAgent"))" +
+                ", controlcenter = \(AXExtras.targetTrusted("com.apple.controlcenter"))")
+            emit("AX overflow identifiers (all displays) = \(AXExtras.overflowIdentifiers())")
+            emit("AX grant probe: \(AXExtras.grantProbe())")
+            #if canImport(ActivityKit)
+            if #available(macOS 27.3, *) {
+                emit("ActivityKit areActivitiesEnabled = \(ActivityAuthorizationInfo().areActivitiesEnabled)")
+            }
+            #endif
             // S-031: the icon-run sources — per-app AX (26–27.1 primary;
             // on 27.2 only some third-party apps answer) merged with the
             // MenuBarAgent composite chain (27.2+ primary). With the grant
@@ -447,7 +472,7 @@ enum SelfTest {
                 UserDefaults.standard.removeObject(forKey: "systemIsland")
             }
 
-            print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
+            emit(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
         }
     }
@@ -455,7 +480,7 @@ enum SelfTest {
     private static func check(_ name: String, _ ok: Bool, _ detail: String = "") {
         count += 1
         if !ok { failures += 1 }
-        print(ok ? "PASS \(name)" : "FAIL \(name)\(detail.isEmpty ? "" : ": \(detail)")")
+        emit(ok ? "PASS \(name)" : "FAIL \(name)\(detail.isEmpty ? "" : ": \(detail)")")
     }
 
     /// Runs a shell command and returns its stdout (for system cross-checks).
@@ -474,6 +499,11 @@ enum SelfTest {
     /// an open sheet refuses terminate, and the run would wait forever.
     static func finish(code: Int32) {
         exitCode = code
+        // tools/selftest.sh reads its verdict from this file: an `open`
+        // launch loses stdout, so this is the only channel back.
+        try? log.joined(separator: "\n").write(
+            to: URL(fileURLWithPath: "/tmp/NetIsland-selftest-result.txt"),
+            atomically: true, encoding: .utf8)
         for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
         NSApp.terminate(nil)
     }

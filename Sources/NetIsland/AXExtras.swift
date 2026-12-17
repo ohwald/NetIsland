@@ -19,6 +19,36 @@ enum AXExtras {
     /// not depend on a particular AX tree answering.
     static var trusted: Bool { AXIsProcessTrusted() }
 
+    /// Per-target verdict under the 27.3 scoped model: a process-level
+    /// `trusted` can stay false while specific targets answer reads, and a
+    /// scoped grant ("Choose Apps") authorizes only the listed targets.
+    static func targetTrusted(_ bundleID: String) -> Bool {
+        AXIsProcessTrustedWithOptions(
+            ["AXTrustedCheckOptionTargetBundleIdentifier": bundleID] as CFDictionary)
+    }
+
+    /// 27.3 grant canaries: cross-app reads that must answer under a valid
+    /// grant regardless of where the system composes the menu bar. Status 0
+    /// means the grant works; a negative status means reads are refused.
+    static func grantProbe() -> String {
+        var out: [String] = []
+        if let front = NSWorkspace.shared.frontmostApplication {
+            let el = AXUIElementCreateApplication(front.processIdentifier)
+            var title: CFTypeRef?
+            let status = AXUIElementCopyAttributeValue(el, "AXTitle" as CFString, &title)
+            out.append("frontmost \(front.localizedName ?? "?") AXTitle status=\(status.rawValue)")
+        }
+        if let agent = NSWorkspace.shared.runningApplications.first(where: {
+            $0.bundleIdentifier == "com.apple.MenuBarAgent"
+        }) {
+            let el = AXUIElementCreateApplication(agent.processIdentifier)
+            var windows: CFTypeRef?
+            let status = AXUIElementCopyAttributeValue(el, "AXWindows" as CFString, &windows)
+            out.append("MenuBarAgent AXWindows status=\(status.rawValue)")
+        }
+        return out.joined(separator: "; ")
+    }
+
     /// Asks macOS once to grant Accessibility (system prompt). Call only
     /// from a user-initiated settings toggle, never at launch.
     static func requestAccessibility() {

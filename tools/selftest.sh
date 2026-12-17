@@ -1,8 +1,30 @@
 #!/bin/zsh
 # Runs the in-app self-test. Exit code 0 when every check passed.
+#
+# macOS 27.3: a process launched directly from a terminal inherits the
+# TERMINAL's TCC identity, so the AX reads answer with the terminal's
+# (usually ungranted) verdict and every AX check fails. Launch through
+# `open` instead — the app then owns its own TCC identity — and read the
+# results from the log file the app leaves at the end.
 set -u
-rm -rf ~/Library/Saved\ Application\ State/com.nux.netisland.savedState
+result=/tmp/NetIsland-selftest-result.txt
 # A stale instance would double every window the checks look at.
 pkill -x NetIsland 2>/dev/null || true
 sleep 0.5
-~/Applications/NetIsland.app/Contents/MacOS/NetIsland --selftest
+rm -rf ~/Library/Saved\ Application\ State/com.nux.netisland.savedState
+rm -f $result
+open ~/Applications/NetIsland.app --args --selftest
+# The app quits after writing the log; if it dies first, stop waiting and
+# report the missing log below.
+for i in {0..60}; do
+  [[ -f $result ]] && break
+  pgrep -x NetIsland >/dev/null || break
+  sleep 0.5
+done
+if [[ ! -f $result ]]; then
+  echo "SELFTEST FAIL: no result log (the app crashed before finishing, or never started)"
+  exit 1
+fi
+cat $result
+grep -q "^SELFTEST PASS" $result && exit 0
+exit 1
