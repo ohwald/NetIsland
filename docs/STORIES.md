@@ -671,23 +671,26 @@ Acceptance:
 Status: code done — MenuBarReadout (NSStatusItem + custom two-row view),
 Settings toggle `menuBarItem`, model publish on the 1 Hz tick.
 
-### S-040 System-island expanded view shows the island card
-As the user, clicking the menu bar Live Activity pill opens the system
-dropdown container showing the full island card — headline speeds, 60 s
-graph, interface rows, connection, totals, public IP / region / MAC /
-IPv6 — instead of an empty container.
+### S-040 System-island dropdown: stable compact readout
+As the user, the Live Activity pill in the menu bar keeps a FIXED width
+(the numbers never shift the row) and shows both directions (↓ and ↑);
+clicking it opens the system dropdown with the same readout instead of an
+empty container.
 Depends: S-038
 Acceptance:
 - [self] The activity snapshot carries the card payload (graph samples,
   rows, totals, peak) and stays change-only (1 new check; S-038 checks
   updated).
-- [manual] Click the pill in the menu bar: the expanded container shows
-  the card; the collapsed menu bar row shows no duplicate (the height
-  guard keeps it empty below 80 pt).
-Status: code done — ContentState carries the card payload (≤ 4 KB,
-graph as integer KB/s); the ActivityConfiguration first closure
-("Menu bar expanded content") renders MenuBarExpandedCard above 80 pt
-height and stays empty in the menu bar row.
+- [manual] The pill width is constant across idle/hot speeds; both arrows
+  visible.
+Status: delivered (2026-12-18) — compact slots mirror
+Island.flankPairWidth/flankUnitWidth (same 11 pt font), fixed width and
+both arrows verified on the live menu bar. PARKED: putting the full island
+card inside the dropdown is blocked — the first ActivityConfiguration
+closure renders both in the menu bar row and in the dropdown with no
+reliable way to tell the surfaces apart (a GeometryReader probe never
+fires for the menu bar row), so a card there renders clipped. Anatomy and
+re-entry conditions: ActivityKit/README.md "Menu-bar anatomy".
 
 ## Final manual checklist (v1 code-complete, 2026-11-06)
 

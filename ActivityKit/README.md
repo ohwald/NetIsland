@@ -91,17 +91,28 @@ TERMINAL's TCC identity, so AX reads only answer under an `open` launch;
 - Compact pill in the menu bar ← `dynamicIsland` closure's
   `compactLeading`/`compactTrailing`/`minimal` (the island closure IS
   consumed on non-island hardware).
-- Dropdown container ("click the activity for more detail") ← the FIRST
-  `ActivityConfiguration` closure — Tech Talk 111467 names the sample
-  `CurtainActivityMenuBarExpandedContent`. When that closure is non-empty
-  it ALSO renders as a menu bar row while collapsed (the duplicate-readout
-  bug in 2026-12); a `GeometryReader` height guard keeps the row empty
-  below 80 pt and renders the card only in the dropdown.
-- S-040: the first closure renders `MenuBarExpandedCard` (the island card:
-  headline, 60 s graph, interface rows, connection, totals, public IP /
-  region / MAC / IPv6) from the activity ContentState. The state carries
-  the whole card — graph samples travel as integer KB/s to fit the 4 KB
-  activity budget.
+- The FIRST `ActivityConfiguration` closure ("menu bar expanded content",
+  Tech Talk 111467 sample `CurtainActivityMenuBarExpandedContent`) renders
+  BOTH as a menu bar row while collapsed AND inside the dropdown container
+  that opens when the pill is clicked — one view, two surfaces, and no
+  reliable way to tell them apart: a GeometryReader height probe never
+  fires for the menu bar row (that render comes from the archived snapshot
+  without launching the extension), and the archived render itself is
+  cached, so a live view probe does not fire either.
+- Consequence (S-040 outcome): the first closure stays a COMPACT one-row
+  readout with the island's fixed-width fields (12/36/28 pt, value ≤
+  "999.9") — stable in the menu bar, and the dropdown shows the same line
+  instead of an empty shell. The full island card is NOT put in the first
+  closure: it would render clipped in the menu bar row. The card content
+  in the dropdown stays parked until a reliable expanded-context
+  discriminator appears (or a Dynamic Island MacBook, where the island
+  closure is consumed properly).
+- Mac compact-region gotcha: SEPARATE children in one compact region stack
+  VERTICALLY (the unit wrapped to a second line inside the pill). Keep the
+  whole side in ONE HStack child with fixed-width inner fields.
+- The card payload still travels in ContentState (`card`, OPTIONAL — a
+  required key makes pre-card archives fail to decode and the whole pill
+  render nothing; nil falls back to the compact readout).
 - `Activity.request` failures print the system's own failureReason and
   recoverySuggestion (the `unsupportedTarget` text names the real gate).
 
