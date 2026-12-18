@@ -48,12 +48,7 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
     var interfaceName: String
 }
 
-/// Fixed slots for the menu-bar readout. Mirror of
-/// Island.flankPairWidth/flankUnitWidth (UI/Layout.swift, the same 11 pt
-/// font: "999.9" = 32.8, "↓"/"↑" = 8.9, "MB/s" = 27.2) — the width never
-/// changes with the numbers, so the menu bar row stays put.
-private let readoutPairWidth: CGFloat = 45
-private let readoutUnitWidth: CGFloat = 29
+/// Fonts for the menu-bar readout (the same 11 pt the island flanks use).
 private let readoutValueFont = Font.system(size: 11, weight: .semibold)
 private let readoutUnitFont = Font.system(size: 11, weight: .medium)
 
@@ -85,7 +80,7 @@ struct NetSpeedLiveActivity: Widget {
             // and the dropdown shows the same line instead of an empty
             // shell. The full island card stays on the NSPanel (S-040 is
             // parked — see ActivityKit/README.md anatomy notes).
-            HStack(spacing: 3) {
+            HStack(spacing: 6) {
                 if context.state.offline {
                     Text("⚠ Offline")
                         .font(readoutValueFont).foregroundStyle(.secondary)
@@ -93,14 +88,17 @@ struct NetSpeedLiveActivity: Widget {
                     Text("↓").font(readoutValueFont)
                     Text(context.state.down)
                         .font(readoutValueFont).monospacedDigit()
-                        .frame(width: readoutPairWidth - 12, alignment: .trailing)
+                        .frame(width: 33, alignment: .trailing)
+                    // The mid gap: 14 pt in the collapsed menu bar row, and
+                    // it EXPANDS in the wide dropdown container, spreading
+                    // download to the left and upload to the right.
+                    Spacer(minLength: 14)
                     Text("↑").font(readoutValueFont)
                     Text(context.state.up)
                         .font(readoutValueFont).monospacedDigit()
-                        .frame(width: readoutPairWidth - 12, alignment: .trailing)
+                        .frame(width: 33, alignment: .leading)
                     Text(context.state.unit)
                         .font(readoutUnitFont).monospacedDigit()
-                        .frame(width: readoutUnitWidth, alignment: .leading)
                 }
             }
             .padding(.horizontal, 4)
