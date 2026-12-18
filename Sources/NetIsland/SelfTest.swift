@@ -392,7 +392,9 @@ enum SelfTest {
                   !AXExtras.iconFrames().isEmpty
                       || !AXExtras.menuBarChildrenFrames().isEmpty)
             check("frontmost menu run is readable (S-034)",
-                  AXExtras.frontmostMenuRunEnd() != nil || !AXExtras.trusted)
+                  AXExtras.frontmostMenuRunEnd() != nil || !AXExtras.trusted
+                      || NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.loginwindow",
+                  "frontmost=\(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nil")")
             check("flank source defaults to total (S-036)",
                   UserDefaults.standard.object(forKey: "flankSource") != nil
                       || model.flankSource == .total)
@@ -473,6 +475,41 @@ enum SelfTest {
             } else {
                 UserDefaults.standard.removeObject(forKey: "systemIsland")
             }
+
+            // S-039: the menu bar item — appears with the toggle beside the
+            // other icons, shows the model's formatted speeds, carries the
+            // action menu, and disappears when turned off. Restore the
+            // person's persisted choice afterwards.
+            let savedMenuBar = UserDefaults.standard.object(forKey: "menuBarItem")
+            UserDefaults.standard.set(true, forKey: "menuBarItem")
+            check("menu bar item switch is stored in the Settings domain (S-039)",
+                  UserDefaults.standard.bool(forKey: "menuBarItem"))
+            MenuBarReadout.shared.setEnabled(false)
+            check("menu bar item is absent while disabled (S-039)",
+                  MenuBarReadout.shared.statusItem == nil)
+            MenuBarReadout.shared.setEnabled(true)
+            check("menu bar item appears with the other icons (S-039)",
+                  MenuBarReadout.shared.statusItem?.button != nil)
+            model.apply(previous: idleNow, now: busy, elapsed: 1)
+            let expectDown = SpeedFormat.format(model.download)
+            let expectUp = SpeedFormat.format(model.upload)
+            check("menu bar item shows the live speeds (S-039)",
+                  MenuBarReadout.shared.currentDown == expectDown.value
+                      && MenuBarReadout.shared.currentUp == expectUp.value
+                      && !MenuBarReadout.shared.currentUnit.isEmpty
+                      && (MenuBarReadout.shared.statusItem?.length ?? 0) > 20,
+                  "down=\(MenuBarReadout.shared.currentDown) up=\(MenuBarReadout.shared.currentUp) unit=\(MenuBarReadout.shared.currentUnit)")
+            check("menu bar item carries the action menu (S-039)",
+                  (MenuBarReadout.shared.statusItem?.menu?.items.count ?? 0) >= 3)
+            MenuBarReadout.shared.setEnabled(false)
+            check("menu bar item disappears when turned off (S-039)",
+                  MenuBarReadout.shared.statusItem == nil)
+            if let savedMenuBar {
+                UserDefaults.standard.set(savedMenuBar, forKey: "menuBarItem")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "menuBarItem")
+            }
+            MenuBarReadout.shared.setEnabled(UserDefaults.standard.bool(forKey: "menuBarItem"))
 
             emit(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)

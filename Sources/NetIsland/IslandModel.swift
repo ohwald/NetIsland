@@ -536,6 +536,7 @@ final class IslandModel {
             upload = 0
             recordSample(SpeedSample(down: 0, up: 0))
             publishSystemIsland()
+            publishMenuBar()
             return
         }
         // Headline source by setting (S-036): total = the sum across all
@@ -550,6 +551,7 @@ final class IslandModel {
         interfaceName = active.name
         recordSample(SpeedSample(down: download, up: upload))
         publishSystemIsland()
+        publishMenuBar()
     }
 
     /// Last payload pushed through the seam — change-only updates: the
@@ -557,15 +559,28 @@ final class IslandModel {
     @ObservationIgnored private var lastSystemPayload: (down: String, up: String,
                                                        unit: String, offline: Bool)?
 
+    /// The formatted snapshot shared by both readout seams: the system
+    /// island's payload and the menu bar item (S-039).
+    private var speedPayload: (down: String, up: String, unit: String, offline: Bool) {
+        let down = SpeedFormat.format(download)
+        let up = SpeedFormat.format(upload)
+        let unit = SpeedFormat.sharedUnit(down, up) ?? down.unit
+        return (down.value, up.value, unit, !networkSatisfied)
+    }
+
+    /// Pushes the current snapshot into the menu bar item (S-039). A cheap
+    /// no-op while the item is off; identical payloads never redraw.
+    func publishMenuBar() {
+        let payload = speedPayload
+        MenuBarReadout.shared.update(down: payload.down, up: payload.up,
+                                     unit: payload.unit, offline: payload.offline)
+    }
+
     /// Pushes the current snapshot into the system-island seam. A no-op
     /// until the ActivityKit overlay is compiled in — see
     /// ActivityKit/README.md. Unchanged payloads never cross the seam.
     func publishSystemIsland() {
-        let down = SpeedFormat.format(download)
-        let up = SpeedFormat.format(upload)
-        let unit = SpeedFormat.sharedUnit(down, up) ?? down.unit
-        let payload = (down: down.value, up: up.value, unit: unit,
-                       offline: !networkSatisfied)
+        let payload = speedPayload
         if let last = lastSystemPayload,
            last.down == payload.down, last.up == payload.up,
            last.unit == payload.unit, last.offline == payload.offline { return }

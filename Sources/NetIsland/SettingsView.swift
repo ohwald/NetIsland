@@ -7,6 +7,7 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Menu bar") {
+                MenuBarItemSettings()
                 DodgeSettings()
             }
             Section("Display") {
@@ -105,6 +106,20 @@ struct SystemIslandSettings: View {
     }
 }
 
+/// S-039: an iStat-style two-row readout in the system status area beside
+/// the other icons (down over up), independent of the island readout.
+struct MenuBarItemSettings: View {
+    @AppStorage("menuBarItem") private var menuBarItem = false
+
+    var body: some View {
+        Toggle("Show speeds with the menu bar icons", isOn: $menuBarItem)
+            .onChange(of: menuBarItem) { _, on in
+                MenuBarReadout.shared.setEnabled(on)
+                if on { IslandWindowController.shared.model.publishMenuBar() }
+            }
+    }
+}
+
 /// Icon dodging needs the Accessibility grant; show its state and a button
 /// that opens the right pane, polling while the view is visible.
 struct DodgeSettings: View {
@@ -113,7 +128,7 @@ struct DodgeSettings: View {
     @State private var tick = 0
 
     var body: some View {
-        Section {
+        Group {
             Toggle("Dodge menu bar icons", isOn: $dodgeIcons)
             if dodgeIcons {
                 LabeledContent {

@@ -58,6 +58,18 @@ struct SpeedTheme: Identifiable, Hashable {
         let dark: UInt32
         /// Adaptive: for native menu-bar ink.
         var adaptive: Color { Color(light: light, dark: dark) }
+        /// NSColor twin of `adaptive` for AppKit-drawn surfaces (the menu
+        /// bar status item): resolves against the drawing appearance.
+        var adaptiveNSColor: NSColor {
+            NSColor(name: nil) { appearance in
+                switch appearance.bestMatch(from: [.aqua, .darkAqua,
+                                                   .accessibilityHighContrastAqua,
+                                                   .accessibilityHighContrastDarkAqua]) {
+                case .darkAqua, .accessibilityHighContrastDarkAqua: NSColor(hex: dark)
+                default: NSColor(hex: light)
+                }
+            }
+        }
         /// Fixed dark variant: for the always-black island surfaces.
         var onIsland: Color { Color(hex: dark) }
     }

@@ -654,6 +654,23 @@ Status: code done 2026-11-30 — extension entry fixed (@main WidgetBundle,
 executable link, principal class); hosting verification waits for a
 27.3 beta machine (this Mac runs 27.2.1).
 
+### S-039 Menu bar speed item (iStat-style)
+As the user, I can turn on "Show speeds with the menu bar icons" and get a
+compact two-row readout (↓ over ↑) in the system status area beside the
+other icons — alongside the island and the optional system-island pill,
+never instead of them. Clicking the item opens a small menu (Open Card
+⌥⌘N, Settings… ⌘,, Quit NetIsland ⌘Q).
+Depends: S-001
+Acceptance:
+- [self] Toggle on creates the status item and it shows the same formatted
+  values the model publishes; toggle off removes it; the item carries the
+  action menu (6 new checks).
+- [snap] Settings shows the toggle in the Menu bar section.
+- [manual] The readout renders legibly in light and dark menu bars; values
+  move at 1 Hz with the island.
+Status: code done — MenuBarReadout (NSStatusItem + custom two-row view),
+Settings toggle `menuBarItem`, model publish on the 1 Hz tick.
+
 ## Final manual checklist (v1 code-complete, 2026-11-06)
 
 All 30 stories are done. Every acceptance line that can be automated is

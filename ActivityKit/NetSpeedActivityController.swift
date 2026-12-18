@@ -28,7 +28,6 @@ enum SystemIslandActivity {
     }
 
     private nonisolated(unsafe) static var activity: Activity<LiveNetSpeedAttributes>?
-    private nonisolated(unsafe) static var retryTask: Task<Void, Never>?
 
     /// The ActivityKit overlay's install hook — see ActivityKit/README.md.
     static func install() {
@@ -54,11 +53,14 @@ enum SystemIslandActivity {
             )
         } catch let error as ActivityAuthorizationError {
             // unsupportedTarget is opaque alone; the system's own reason and
-            // recovery text name the actual gate (27.3).
+            // recovery text name the actual gate (27.3). No automatic
+            // retry: each request attempt makes the system flash a loading
+            // pill in the menu bar, and attempts do not open the gate —
+            // the cache warms on its own schedule. The Settings toggle
+            // (off/on) is the manual retry.
             print("ISLAND activity request failed: \(error) — " +
                 "reason: \(error.failureReason ?? "none"), " +
                 "recovery: \(error.recoverySuggestion ?? "none")")
-            scheduleActivationRetry()
         } catch {
             print("ISLAND activity request failed: \(error)")
         }
@@ -76,39 +78,6 @@ enum SystemIslandActivity {
         }
     }
 
-    /// After every rebuild chronod drops its renderer record and requests
-    /// fail until its async pipeline re-caches the descriptors — observed
-    /// to take tens of minutes. Keep asking while the toggle is on; the
-    /// pill comes alive the moment the gate opens, then updates at 1 Hz.
-    private static func scheduleActivationRetry() {
-        retryTask?.cancel()
-        retryTask = Task { @MainActor in
-            var attempts = 0
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(15))
-                if Task.isCancelled { return }
-                guard activity == nil else { return }
-                attempts += 1
-                do {
-                    let attributes = LiveNetSpeedAttributes(interfaceName: "—")
-                    let state = LiveNetSpeedAttributes.ContentState(
-                        down: "0.0", up: "0.0", unit: "K", offline: false
-                    )
-                    activity = try Activity.request(
-                        attributes: attributes,
-                        content: .init(state: state, staleDate: nil)
-                    )
-                    print("ISLAND activity request succeeded on retry \(attempts)")
-                    return
-                } catch {
-                    if attempts == 1 || attempts % 20 == 0 {
-                        print("ISLAND activity retry \(attempts) failed: \(error)")
-                    }
-                }
-            }
-        }
-    }
-
     private static func update(down: String, up: String, unit: String, offline: Bool) {
         let box = ActivityBox(activity: activity)
         Task { @MainActor in
@@ -123,8 +92,6 @@ enum SystemIslandActivity {
     }
 
     private static func deactivate() {
-        retryTask?.cancel()
-        retryTask = nil
         let box = ActivityBox(activity: activity)
         Task { @MainActor in
             guard let running = box.activity else { return }

@@ -40,6 +40,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         IslandWindowController.shared.model.setSystemIslandActive(
             UserDefaults.standard.bool(forKey: "systemIsland"))
         IslandWindowController.shared.show()
+        // S-039: the iStat-style status item beside the other menu bar icons.
+        // APP_MENUBAR_ITEM=1 forces it on for a run, like the other APP_* knobs.
+        MenuBarReadout.shared.setEnabled(
+            ProcessInfo.processInfo.environment["APP_MENUBAR_ITEM"].map { $0 == "1" }
+                ?? UserDefaults.standard.bool(forKey: "menuBarItem"))
         HotKey.register()
         Snapshot.runIfRequested()
         SelfTest.runIfRequested()
