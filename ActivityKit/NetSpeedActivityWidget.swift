@@ -21,12 +21,12 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
         var unit: String
     }
 
-    struct ContentState: Codable, Hashable {
-        var down: String
-        var up: String
-        var unit: String
-        var offline: Bool
-        // Card payload — graph samples are integer KB/s (4 KB budget).
+    /// The expanded dropdown card (S-040). OPTIONAL on purpose: WidgetKit
+    /// re-decodes archived activities with the CURRENT extension code, and
+    /// a required new key makes pre-card archives fail to decode — the
+    /// whole pill then renders nothing. An optional field decodes as nil
+    /// for those, and the views fall back to the compact readout.
+    struct Card: Codable, Hashable {
         var graphDown: [Int]
         var graphUp: [Int]
         var peak: String
@@ -38,6 +38,14 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
         var mac: String
         var ipv6: String
         var connected: Bool
+    }
+
+    struct ContentState: Codable, Hashable {
+        var down: String
+        var up: String
+        var unit: String
+        var offline: Bool
+        var card: Card?
     }
     var interfaceName: String
 }
@@ -76,7 +84,7 @@ struct NetSpeedLiveActivity: Widget {
             // Only the tall container gets the island card; the menu bar
             // row stays empty so the compact pill is the one readout there.
             GeometryReader { proxy in
-                if proxy.size.height > 80 {
+                if proxy.size.height > 40 {
                     MenuBarExpandedCard(state: context.state)
                 } else {
                     Color.clear.frame(width: 0, height: 0)
@@ -135,11 +143,26 @@ struct MenuBarExpandedCard: View {
     private let upHue = Color(red: 0xFF / 255, green: 0x9F / 255, blue: 0x0A / 255)
 
     var body: some View {
+        if let card = state.card {
+            cardBody(card)
+        } else {
+            // Archived pre-card state: compact readout, not an empty shell.
+            HStack(spacing: 8) {
+                Text("↓ \(state.down) \(state.unit)").monospacedDigit()
+                Text("↑ \(state.up) \(state.unit)")
+                    .foregroundStyle(dim).monospacedDigit()
+            }
+            .font(.system(size: 12, weight: .medium))
+            .padding(8)
+        }
+    }
+
+    private func cardBody(_ card: LiveNetSpeedAttributes.Card) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             headline
-            speedGraph
-            interfaces
-            addresses
+            speedGraph(card)
+            interfaces(card)
+            addresses(card)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -171,20 +194,20 @@ struct MenuBarExpandedCard: View {
         }
     }
 
-    private var speedGraph: some View {
+    private func speedGraph(_ card: LiveNetSpeedAttributes.Card) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Speed").font(.system(size: 11, weight: .semibold)).foregroundStyle(dim)
                 Spacer()
-                Text("Peak \(state.peak)  60 s")
+                Text("Peak \(card.peak)  60 s")
                     .font(.system(size: 10, weight: .medium)).foregroundStyle(dim)
             }
-            let maxValue = max(4, (state.graphDown + state.graphUp).max() ?? 0)
+            let maxValue = max(4, (card.graphDown + card.graphUp).max() ?? 0)
             GeometryReader { geo in
                 ZStack {
-                    curve(state.graphDown, maxValue: maxValue, in: geo.size)
+                    curve(card.graphDown, maxValue: maxValue, in: geo.size)
                         .stroke(downHue, lineWidth: 1.5)
-                    curve(state.graphUp, maxValue: maxValue, in: geo.size)
+                    curve(card.graphUp, maxValue: maxValue, in: geo.size)
                         .stroke(upHue, lineWidth: 1.5)
                 }
             }
@@ -205,13 +228,13 @@ struct MenuBarExpandedCard: View {
         return path
     }
 
-    private var interfaces: some View {
+    private func interfaces(_ card: LiveNetSpeedAttributes.Card) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionHeader("Interfaces")
-            if state.rows.isEmpty {
+            if card.rows.isEmpty {
                 Text("No active interfaces").font(.system(size: 11)).foregroundStyle(dim)
             }
-            ForEach(Array(state.rows.enumerated()), id: \.offset) { _, row in
+            ForEach(Array(card.rows.enumerated()), id: \.offset) { _, row in
                 HStack(spacing: 8) {
                     Text(row.badge)
                         .font(.system(size: 10, weight: .semibold))
@@ -232,12 +255,12 @@ struct MenuBarExpandedCard: View {
             HStack {
                 Text("Connection").font(.system(size: 11)).foregroundStyle(dim)
                 Spacer()
-                Text(state.connected ? "Connected" : "Disconnected")
+                Text(card.connected ? "Connected" : "Disconnected")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(state.connected ? ink : Color.orange)
+                    .foregroundStyle(card.connected ? ink : Color.orange)
             }
-            totalRow("Total Download", arrow: "↓", value: state.totalDown)
-            totalRow("Total Upload", arrow: "↑", value: state.totalUp)
+            totalRow("Total Download", arrow: "↓", value: card.totalDown)
+            totalRow("Total Upload", arrow: "↑", value: card.totalUp)
         }
     }
 
@@ -249,13 +272,13 @@ struct MenuBarExpandedCard: View {
         }
     }
 
-    private var addresses: some View {
+    private func addresses(_ card: LiveNetSpeedAttributes.Card) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionHeader("Addresses")
-            if !state.publicIP.isEmpty { addressRow("Public IPv4", state.publicIP) }
-            if !state.region.isEmpty { addressRow("Region", state.region) }
-            if !state.mac.isEmpty { addressRow("MAC Address", state.mac) }
-            if !state.ipv6.isEmpty { addressRow("IPv6", state.ipv6) }
+            if !card.publicIP.isEmpty { addressRow("Public IPv4", card.publicIP) }
+            if !card.region.isEmpty { addressRow("Region", card.region) }
+            if !card.mac.isEmpty { addressRow("MAC Address", card.mac) }
+            if !card.ipv6.isEmpty { addressRow("IPv6", card.ipv6) }
         }
     }
 

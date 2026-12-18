@@ -111,7 +111,7 @@ if [[ -d "$activity_src" ]]; then
   for sf in "$activity_src/NetSpeedAttributes.swift" "$activity_dir/NetSpeedActivityWidget.swift"; do
     out="$objdir/$(basename "${sf%.swift}").o"
     swiftc -parse-as-library -c "$sf" -o "$out" \
-      -framework SwiftUI -framework WidgetKit -framework ActivityKit 2>/dev/null
+      -framework SwiftUI -framework WidgetKit -framework ActivityKit 2>/dev/null || true
     if [[ ! -f "$out" ]]; then
       echo "appex compile failed: $sf — extension skipped"
       ok=0
@@ -131,7 +131,7 @@ if [[ -d "$activity_src" ]]; then
       -o "$appex/Contents/MacOS/NetIslandActivity" \
       "$objdir/NetSpeedAttributes.o" "$objdir/NetSpeedActivityWidget.o" \
       -framework SwiftUI -framework WidgetKit -framework ActivityKit \
-      -Xlinker -e -Xlinker _NSExtensionMain 2>/dev/null
+      -Xlinker -e -Xlinker _NSExtensionMain 2>/dev/null || true
     if [[ ! -f "$appex/Contents/MacOS/NetIslandActivity" ]]; then
       echo "appex link failed — extension skipped"
       ok=0

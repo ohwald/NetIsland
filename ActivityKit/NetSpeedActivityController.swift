@@ -8,6 +8,25 @@ import Foundation
 /// The state carries the whole island card (S-040): the compact pill reads
 /// down/up/unit; the expanded dropdown card reads the rest.
 nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
+    /// The expanded dropdown card (S-040). OPTIONAL on purpose: WidgetKit
+    /// re-decodes archived activities with the CURRENT extension code, and
+    /// a required new key makes pre-card archives fail to decode — the
+    /// whole pill then renders nothing. An optional field decodes as nil
+    /// for those, and the views fall back to the compact readout.
+    struct Card: Codable, Hashable {
+        var graphDown: [Int]
+        var graphUp: [Int]
+        var peak: String
+        var rows: [Row]
+        var totalDown: String
+        var totalUp: String
+        var publicIP: String
+        var region: String
+        var mac: String
+        var ipv6: String
+        var connected: Bool
+    }
+
     struct Row: Codable, Hashable {
         var name: String
         var badge: String
@@ -22,18 +41,7 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
         var up: String
         var unit: String
         var offline: Bool
-        // Card payload — graph samples are integer KB/s (4 KB budget).
-        var graphDown: [Int]
-        var graphUp: [Int]
-        var peak: String
-        var rows: [Row]
-        var totalDown: String
-        var totalUp: String
-        var publicIP: String
-        var region: String
-        var mac: String
-        var ipv6: String
-        var connected: Bool
+        var card: Card?
     }
     var interfaceName: String
 }
@@ -66,9 +74,7 @@ enum SystemIslandActivity {
         let attributes = LiveNetSpeedAttributes(interfaceName: "—")
         let state = LiveNetSpeedAttributes.ContentState(
             down: "0.0", up: "0.0", unit: "KB/s", offline: false,
-            graphDown: [], graphUp: [], peak: "0.0 KB/s", rows: [],
-            totalDown: "0 B", totalUp: "0 B",
-            publicIP: "", region: "", mac: "", ipv6: "", connected: true
+            card: nil
         )
         do {
             activity = try Activity.request(
@@ -111,21 +117,23 @@ enum SystemIslandActivity {
                 up: snapshot.up,
                 unit: snapshot.unit,
                 offline: snapshot.offline,
-                graphDown: snapshot.graphDown,
-                graphUp: snapshot.graphUp,
-                peak: snapshot.peak,
-                rows: snapshot.rows.map {
-                    LiveNetSpeedAttributes.Row(
-                        name: $0.name, badge: $0.badge, ip: $0.ip,
-                        down: $0.down, up: $0.up, unit: $0.unit)
-                },
-                totalDown: snapshot.totalDown,
-                totalUp: snapshot.totalUp,
-                publicIP: snapshot.publicIP,
-                region: snapshot.region,
-                mac: snapshot.mac,
-                ipv6: snapshot.ipv6,
-                connected: snapshot.connected
+                card: LiveNetSpeedAttributes.Card(
+                    graphDown: snapshot.graphDown,
+                    graphUp: snapshot.graphUp,
+                    peak: snapshot.peak,
+                    rows: snapshot.rows.map {
+                        LiveNetSpeedAttributes.Row(
+                            name: $0.name, badge: $0.badge, ip: $0.ip,
+                            down: $0.down, up: $0.up, unit: $0.unit)
+                    },
+                    totalDown: snapshot.totalDown,
+                    totalUp: snapshot.totalUp,
+                    publicIP: snapshot.publicIP,
+                    region: snapshot.region,
+                    mac: snapshot.mac,
+                    ipv6: snapshot.ipv6,
+                    connected: snapshot.connected
+                )
             )
             await activity.update(
                 ActivityContent(state: state, staleDate: nil)
