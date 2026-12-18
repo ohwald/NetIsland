@@ -440,8 +440,12 @@ enum SelfTest {
             // payloads. Restore the person's persisted choice afterwards.
             let savedSystemIsland = UserDefaults.standard.object(forKey: "systemIsland")
             var seamCalls = 0
+            var lastSnapshot: IslandCardSnapshot?
             let savedUpdate = SystemIslandHook.update
-            SystemIslandHook.update = { _, _, _, _ in seamCalls += 1 }
+            SystemIslandHook.update = { snapshot in
+                seamCalls += 1
+                lastSnapshot = snapshot
+            }
             model.publishSystemIsland()
             let afterFirst = seamCalls
             model.publishSystemIsland()
@@ -449,6 +453,12 @@ enum SelfTest {
                   seamCalls == afterFirst, "calls \(afterFirst)->\(seamCalls)")
             model.apply(previous: idleNow, now: busy, elapsed: 1)
             check("changed speeds cross the seam (S-038)", seamCalls > afterFirst)
+            check("system-island snapshot carries the expanded card (S-040)",
+                  (lastSnapshot?.graphDown.isEmpty == false)
+                      && (lastSnapshot?.rows.isEmpty == false)
+                      && (lastSnapshot?.totalDown.isEmpty == false)
+                      && (lastSnapshot?.peak.isEmpty == false),
+                  "graph=\(lastSnapshot?.graphDown.count ?? -1) rows=\(lastSnapshot?.rows.count ?? -1) total=\(lastSnapshot?.totalDown ?? "nil") peak=\(lastSnapshot?.peak ?? "nil")")
             SystemIslandHook.update = savedUpdate
             model.setSystemIslandActive(true)
             check("system-island toggle reaches the model (S-038)",

@@ -671,6 +671,24 @@ Acceptance:
 Status: code done — MenuBarReadout (NSStatusItem + custom two-row view),
 Settings toggle `menuBarItem`, model publish on the 1 Hz tick.
 
+### S-040 System-island expanded view shows the island card
+As the user, clicking the menu bar Live Activity pill opens the system
+dropdown container showing the full island card — headline speeds, 60 s
+graph, interface rows, connection, totals, public IP / region / MAC /
+IPv6 — instead of an empty container.
+Depends: S-038
+Acceptance:
+- [self] The activity snapshot carries the card payload (graph samples,
+  rows, totals, peak) and stays change-only (1 new check; S-038 checks
+  updated).
+- [manual] Click the pill in the menu bar: the expanded container shows
+  the card; the collapsed menu bar row shows no duplicate (the height
+  guard keeps it empty below 80 pt).
+Status: code done — ContentState carries the card payload (≤ 4 KB,
+graph as integer KB/s); the ActivityConfiguration first closure
+("Menu bar expanded content") renders MenuBarExpandedCard above 80 pt
+height and stays empty in the menu bar row.
+
 ## Final manual checklist (v1 code-complete, 2026-11-06)
 
 All 30 stories are done. Every acceptance line that can be automated is

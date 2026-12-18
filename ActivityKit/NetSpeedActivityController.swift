@@ -5,12 +5,35 @@ import Foundation
 /// matches activities to the rendering extension by type name, and the
 /// ContentState travels as Codable JSON — the two declarations must stay
 /// field-identical (see ActivityKit/NetSpeedActivityWidget.swift).
+/// The state carries the whole island card (S-040): the compact pill reads
+/// down/up/unit; the expanded dropdown card reads the rest.
 nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
+    struct Row: Codable, Hashable {
+        var name: String
+        var badge: String
+        var ip: String
+        var down: String
+        var up: String
+        var unit: String
+    }
+
     struct ContentState: Codable, Hashable {
         var down: String
         var up: String
         var unit: String
         var offline: Bool
+        // Card payload — graph samples are integer KB/s (4 KB budget).
+        var graphDown: [Int]
+        var graphUp: [Int]
+        var peak: String
+        var rows: [Row]
+        var totalDown: String
+        var totalUp: String
+        var publicIP: String
+        var region: String
+        var mac: String
+        var ipv6: String
+        var connected: Bool
     }
     var interfaceName: String
 }
@@ -32,9 +55,7 @@ enum SystemIslandActivity {
     /// The ActivityKit overlay's install hook — see ActivityKit/README.md.
     static func install() {
         SystemIslandHook.activate = { activate() }
-        SystemIslandHook.update = { down, up, unit, offline in
-            update(down: down, up: up, unit: unit, offline: offline)
-        }
+        SystemIslandHook.update = { snapshot in update(snapshot) }
         SystemIslandHook.deactivate = { deactivate() }
         if UserDefaults.standard.bool(forKey: "systemIsland") { activate() }
     }
@@ -44,7 +65,10 @@ enum SystemIslandActivity {
         endStaleActivities()
         let attributes = LiveNetSpeedAttributes(interfaceName: "—")
         let state = LiveNetSpeedAttributes.ContentState(
-            down: "0.0", up: "0.0", unit: "K", offline: false
+            down: "0.0", up: "0.0", unit: "KB/s", offline: false,
+            graphDown: [], graphUp: [], peak: "0.0 KB/s", rows: [],
+            totalDown: "0 B", totalUp: "0 B",
+            publicIP: "", region: "", mac: "", ipv6: "", connected: true
         )
         do {
             activity = try Activity.request(
@@ -78,12 +102,30 @@ enum SystemIslandActivity {
         }
     }
 
-    private static func update(down: String, up: String, unit: String, offline: Bool) {
+    private static func update(_ snapshot: IslandCardSnapshot) {
         let box = ActivityBox(activity: activity)
         Task { @MainActor in
             guard let activity = box.activity else { return }
             let state = LiveNetSpeedAttributes.ContentState(
-                down: down, up: up, unit: unit, offline: offline
+                down: snapshot.down,
+                up: snapshot.up,
+                unit: snapshot.unit,
+                offline: snapshot.offline,
+                graphDown: snapshot.graphDown,
+                graphUp: snapshot.graphUp,
+                peak: snapshot.peak,
+                rows: snapshot.rows.map {
+                    LiveNetSpeedAttributes.Row(
+                        name: $0.name, badge: $0.badge, ip: $0.ip,
+                        down: $0.down, up: $0.up, unit: $0.unit)
+                },
+                totalDown: snapshot.totalDown,
+                totalUp: snapshot.totalUp,
+                publicIP: snapshot.publicIP,
+                region: snapshot.region,
+                mac: snapshot.mac,
+                ipv6: snapshot.ipv6,
+                connected: snapshot.connected
             )
             await activity.update(
                 ActivityContent(state: state, staleDate: nil)

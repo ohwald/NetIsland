@@ -8,15 +8,36 @@ import WidgetKit
 /// Activities (Xcode 27.3+); on the 27.2 SDK this file cannot compile —
 /// ActivityKit types are explicitly unavailable on macOS there.
 ///
-/// Statics mirror the app-side payload struct: NetIslandKit's
-/// NetSpeedActivityAttributesPayload (kept in sync by hand — one file,
-/// three fields).
-struct LiveNetSpeedAttributes: ActivityAttributes {
+/// The payload mirrors the app-side struct: the ContentState travels as
+/// Codable JSON — the two declarations must stay field-identical (see
+/// ActivityKit/NetSpeedActivityController.swift).
+nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
+    struct Row: Codable, Hashable {
+        var name: String
+        var badge: String
+        var ip: String
+        var down: String
+        var up: String
+        var unit: String
+    }
+
     struct ContentState: Codable, Hashable {
         var down: String
         var up: String
         var unit: String
         var offline: Bool
+        // Card payload — graph samples are integer KB/s (4 KB budget).
+        var graphDown: [Int]
+        var graphUp: [Int]
+        var peak: String
+        var rows: [Row]
+        var totalDown: String
+        var totalUp: String
+        var publicIP: String
+        var region: String
+        var mac: String
+        var ipv6: String
+        var connected: Bool
     }
     var interfaceName: String
 }
@@ -48,12 +69,19 @@ struct NetSpeedLiveActivity: Widget {
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LiveNetSpeedAttributes.self) { context in
-            // Menu bar presentation (macOS 27.3+). Kept EMPTY on purpose:
-            // the system renders BOTH surfaces when both are configured,
-            // which drew the speed twice (menu bar text + island pill,
-            // 2026-12-17). The island pill is the product choice, so this
-            // body is a 1x1 clear view — invisible, but a real view.
-            Color.clear.frame(width: 1, height: 1)
+            // macOS 27.3 "menu bar expanded content": the system renders
+            // this closure as the menu bar item while collapsed AND in the
+            // dropdown container when the compact pill is clicked (Tech
+            // Talk 111467, `CurtainActivityMenuBarExpandedContent`).
+            // Only the tall container gets the island card; the menu bar
+            // row stays empty so the compact pill is the one readout there.
+            GeometryReader { proxy in
+                if proxy.size.height > 80 {
+                    MenuBarExpandedCard(state: context.state)
+                } else {
+                    Color.clear.frame(width: 0, height: 0)
+                }
+            }
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -88,5 +116,160 @@ struct NetSpeedLiveActivity: Widget {
                 Text(context.state.offline ? "⚠" : "⇅")
             }
         }
+    }
+}
+
+/// The island card, rebuilt for the system's menu-bar dropdown container
+/// (S-040). Self-contained: the extension cannot link the app's UI tokens,
+/// so the island's documented black-surface palette (Surfaces.swift, the
+/// "blend with the hardware notch" exception) is mirrored here, with the
+/// default speed-theme direction hues.
+@available(macOS 27.3, *)
+struct MenuBarExpandedCard: View {
+    let state: LiveNetSpeedAttributes.ContentState
+
+    private let ink = Color.white
+    private let dim = Color.white.opacity(0.55)
+    private let hairline = Color.white.opacity(0.12)
+    private let downHue = Color(red: 0x0A / 255, green: 0x84 / 255, blue: 0xFF / 255)
+    private let upHue = Color(red: 0xFF / 255, green: 0x9F / 255, blue: 0x0A / 255)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            headline
+            speedGraph
+            interfaces
+            addresses
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 20))
+        .foregroundStyle(ink)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private var headline: some View {
+        HStack(alignment: .top) {
+            cluster(arrow: "↓", value: state.down, unit: state.unit,
+                    title: "Download", tone: downHue, alignment: .leading)
+            Spacer(minLength: 8)
+            cluster(arrow: "↑", value: state.up, unit: state.unit,
+                    title: "Upload", tone: upHue, alignment: .trailing)
+        }
+    }
+
+    private func cluster(arrow: String, value: String, unit: String,
+                         title: String, tone: Color,
+                         alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(arrow).font(.system(size: 15, weight: .semibold)).foregroundStyle(tone)
+                Text(value).font(.system(size: 22, weight: .semibold).monospacedDigit())
+                Text(unit).font(.system(size: 11, weight: .medium)).foregroundStyle(dim)
+            }
+            Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(dim)
+        }
+    }
+
+    private var speedGraph: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Speed").font(.system(size: 11, weight: .semibold)).foregroundStyle(dim)
+                Spacer()
+                Text("Peak \(state.peak)  60 s")
+                    .font(.system(size: 10, weight: .medium)).foregroundStyle(dim)
+            }
+            let maxValue = max(4, (state.graphDown + state.graphUp).max() ?? 0)
+            GeometryReader { geo in
+                ZStack {
+                    curve(state.graphDown, maxValue: maxValue, in: geo.size)
+                        .stroke(downHue, lineWidth: 1.5)
+                    curve(state.graphUp, maxValue: maxValue, in: geo.size)
+                        .stroke(upHue, lineWidth: 1.5)
+                }
+            }
+            .frame(height: 64)
+        }
+    }
+
+    private func curve(_ values: [Int], maxValue: Int, in size: CGSize) -> Path {
+        var path = Path()
+        let count = values.count
+        guard count > 1, size.width > 0, size.height > 0 else { return path }
+        func point(_ i: Int, _ v: Int) -> CGPoint {
+            CGPoint(x: size.width * CGFloat(i) / CGFloat(count - 1),
+                    y: size.height * (1 - CGFloat(v) / CGFloat(maxValue)))
+        }
+        path.move(to: point(0, values[0]))
+        for i in 1..<count { path.addLine(to: point(i, values[i])) }
+        return path
+    }
+
+    private var interfaces: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionHeader("Interfaces")
+            if state.rows.isEmpty {
+                Text("No active interfaces").font(.system(size: 11)).foregroundStyle(dim)
+            }
+            ForEach(Array(state.rows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 8) {
+                    Text(row.badge)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(dim)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(hairline))
+                    Text(row.name).font(.system(size: 12, weight: .medium))
+                    if !row.ip.isEmpty {
+                        Text(row.ip).font(.system(size: 11).monospacedDigit())
+                            .foregroundStyle(dim)
+                    }
+                    Spacer(minLength: 8)
+                    Text("↓ \(row.down) ↑ \(row.up) \(row.unit)")
+                        .font(.system(size: 11, weight: .medium).monospacedDigit())
+                }
+            }
+            HStack {
+                Text("Connection").font(.system(size: 11)).foregroundStyle(dim)
+                Spacer()
+                Text(state.connected ? "Connected" : "Disconnected")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(state.connected ? ink : Color.orange)
+            }
+            totalRow("Total Download", arrow: "↓", value: state.totalDown)
+            totalRow("Total Upload", arrow: "↑", value: state.totalUp)
+        }
+    }
+
+    private func totalRow(_ label: String, arrow: String, value: String) -> some View {
+        HStack {
+            Text(label).font(.system(size: 11)).foregroundStyle(dim)
+            Spacer()
+            Text("\(arrow)\(value)").font(.system(size: 11, weight: .medium).monospacedDigit())
+        }
+    }
+
+    private var addresses: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionHeader("Addresses")
+            if !state.publicIP.isEmpty { addressRow("Public IPv4", state.publicIP) }
+            if !state.region.isEmpty { addressRow("Region", state.region) }
+            if !state.mac.isEmpty { addressRow("MAC Address", state.mac) }
+            if !state.ipv6.isEmpty { addressRow("IPv6", state.ipv6) }
+        }
+    }
+
+    private func addressRow(_ label: String, _ value: String) -> some View {
+        HStack(spacing: 8) {
+            Text(label).font(.system(size: 11)).foregroundStyle(dim)
+            Spacer()
+            Text(value).font(.system(size: 11, weight: .medium).monospacedDigit())
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+    }
+
+    private func sectionHeader(_ text: String) -> some View {
+        Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(dim)
     }
 }

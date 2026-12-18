@@ -554,10 +554,9 @@ final class IslandModel {
         publishMenuBar()
     }
 
-    /// Last payload pushed through the seam — change-only updates: the
-    /// widget re-renders only when a value actually changed (HIG; battery).
-    @ObservationIgnored private var lastSystemPayload: (down: String, up: String,
-                                                       unit: String, offline: Bool)?
+    /// Last snapshot pushed through the seam — change-only updates: the
+    /// widget re-renders only when something actually changed (HIG; battery).
+    @ObservationIgnored private var lastIslandSnapshot: IslandCardSnapshot?
 
     /// The formatted snapshot shared by both readout seams: the system
     /// island's payload and the menu bar item (S-039).
@@ -576,16 +575,57 @@ final class IslandModel {
                                      unit: payload.unit, offline: payload.offline)
     }
 
-    /// Pushes the current snapshot into the system-island seam. A no-op
-    /// until the ActivityKit overlay is compiled in — see
-    /// ActivityKit/README.md. Unchanged payloads never cross the seam.
+    /// Pushes the current snapshot into the system-island seam: the compact
+    /// pill speeds AND the expanded card's content (S-040). A no-op until
+    /// the ActivityKit overlay is compiled in — see ActivityKit/README.md.
+    /// Unchanged snapshots never cross the seam.
     func publishSystemIsland() {
         let payload = speedPayload
-        if let last = lastSystemPayload,
-           last.down == payload.down, last.up == payload.up,
-           last.unit == payload.unit, last.offline == payload.offline { return }
-        lastSystemPayload = payload
-        SystemIslandHook.update?(payload.down, payload.up, payload.unit, payload.offline)
+        let snapshot = IslandCardSnapshot(
+            down: payload.down,
+            up: payload.up,
+            unit: payload.unit,
+            offline: payload.offline,
+            graphDown: history.map { Int(($0.down / 1024).rounded()) },
+            graphUp: history.map { Int(($0.up / 1024).rounded()) },
+            peak: formatPeak(),
+            rows: islandCardRows(),
+            totalDown: speedTotal(totalsIn),
+            totalUp: speedTotal(totalsOut),
+            publicIP: publicIPText ?? "",
+            region: region.map { "\($0.shortText) \($0.flag)" } ?? "",
+            mac: macAddress ?? "",
+            ipv6: publicIPv6 ?? "",
+            connected: networkSatisfied
+        )
+        if snapshot == lastIslandSnapshot { return }
+        lastIslandSnapshot = snapshot
+        SystemIslandHook.update?(snapshot)
+    }
+
+    /// Top two interfaces, pre-formatted like the Card's rows.
+    private func islandCardRows() -> [IslandCardRow] {
+        interfaces.prefix(2).map { speed in
+            let down = SpeedFormat.format(speed.bytesInPerSecond)
+            let up = SpeedFormat.format(speed.bytesOutPerSecond)
+            let unit = SpeedFormat.sharedUnit(down, up) ?? down.unit
+            return IslandCardRow(
+                name: speed.name,
+                badge: typeLabel(for: speed),
+                ip: ipText(for: speed.name) ?? "",
+                down: down.value, up: up.value, unit: unit
+            )
+        }
+    }
+
+    private func formatPeak() -> String {
+        let peak = SpeedFormat.format(peakSpeed)
+        return "\(peak.value) \(peak.unit)"
+    }
+
+    private func speedTotal(_ bytes: Double) -> String {
+        let text = SpeedFormat.format(bytes)
+        return "\(text.value) \(text.unit.replacingOccurrences(of: "/s", with: ""))"
     }
 
     /// Graph buffer: one sample per poll, 60 kept, oldest drops first.

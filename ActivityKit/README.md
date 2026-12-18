@@ -72,22 +72,38 @@ Four gates discovered live, in the order the system applies them:
 3. **`NSSupportsLiveActivities` must also sit in the APPEX plist**, not
    only the container app's — `Activity.request` throws
    `unsupportedTarget` with that exact reason otherwise. ADDED.
-4. **UNRESOLVED — chronod's identity gate.** Descriptors are only cached
-   for extensions whose signing satisfies chronod's `isApple` check; ours
-   logs "purging instead because we shouldn't cache it ... isApple? false",
-   and `Activity.request` keeps failing with `unsupportedTarget`.
-   LIVE-TESTED 2026-12-17: a free **Apple Development** certificate
-   (personal team, dev-signed, unsandboxed host) does NOT pass — the purge
-   happens identically. The controls that pass (Stats, Outlook, Happ) are
-   Developer ID + notarized, so plan on Developer ID + notarization for
-   this gate. Until then the system-island toggle stays decorative: the
-   request fails once per launch and the NSPanel island (the primary
-   surface) covers everything.
+4. **chronod's identity gate is a cold-start window, not a wall.** Logs
+   show "purging instead because we shouldn't cache it ... isApple? false"
+   after every rebuild (and a free Apple Development certificate does not
+   make it immediate either), then the extension is served and requests
+   start succeeding after a warm-up (observed 2026-12-18: the request
+   landed and the pill updates at 1 Hz). Do NOT
+   add a request-retry timer: every attempt makes the system flash a
+   loading pill in the menu bar; re-try by toggling the Settings switch.
 
 Also note: 27.3 attributes a process launched from a terminal to the
 TERMINAL's TCC identity, so AX reads only answer under an `open` launch;
 `tools/selftest.sh` runs through `open` and reads
 `/tmp/NetIsland-selftest-result.txt`.
+
+## Menu-bar anatomy on macOS 27.3 (non-Dynamic-Island Macs)
+
+- Compact pill in the menu bar ← `dynamicIsland` closure's
+  `compactLeading`/`compactTrailing`/`minimal` (the island closure IS
+  consumed on non-island hardware).
+- Dropdown container ("click the activity for more detail") ← the FIRST
+  `ActivityConfiguration` closure — Tech Talk 111467 names the sample
+  `CurtainActivityMenuBarExpandedContent`. When that closure is non-empty
+  it ALSO renders as a menu bar row while collapsed (the duplicate-readout
+  bug in 2026-12); a `GeometryReader` height guard keeps the row empty
+  below 80 pt and renders the card only in the dropdown.
+- S-040: the first closure renders `MenuBarExpandedCard` (the island card:
+  headline, 60 s graph, interface rows, connection, totals, public IP /
+  region / MAC / IPv6) from the activity ContentState. The state carries
+  the whole card — graph samples travel as integer KB/s to fit the 4 KB
+  activity budget.
+- `Activity.request` failures print the system's own failureReason and
+  recoverySuggestion (the `unsupportedTarget` text names the real gate).
 
 ## Known trade-offs (decided — docs/DESIGN.md "System island")
 - Dual-track: the NSPanel island stays the primary surface (26.0+ cover,
