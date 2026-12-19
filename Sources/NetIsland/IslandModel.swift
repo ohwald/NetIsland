@@ -132,7 +132,7 @@ final class IslandModel {
         }
         if displayMode.showsSystemPill {
             SystemIslandHook.activate?()
-            publishSystemIsland()
+            publishSystemIsland(force: true)
         } else {
             SystemIslandHook.deactivate?()
         }
@@ -206,7 +206,7 @@ final class IslandModel {
         UserDefaults.standard.set(totalsResetDate, forKey: "totalsResetDate")
         let sampler = telemetrySampler
         Task { await sampler.resetSession() }
-        publishSystemIsland()
+        publishSystemIsland(force: true)
     }
 
     /// Cycles the Live Activity bottom breakdown lens (Route/Geo → Apps →
@@ -214,7 +214,7 @@ final class IslandModel {
     func cycleIslandLens() {
         confirmingReset = false
         liveActivityLens = liveActivityLens.next
-        publishSystemIsland()
+        publishSystemIsland(force: true)
     }
 
     /// Enters the inline "Restart session stats?" prompt inside the Live
@@ -222,7 +222,7 @@ final class IslandModel {
     func requestResetConfirmation() {
         guard !confirmingReset else { return }
         confirmingReset = true
-        publishSystemIsland()
+        publishSystemIsland(force: true)
     }
 
     func confirmResetTotals() {
@@ -232,7 +232,7 @@ final class IslandModel {
     func cancelResetConfirmation() {
         guard confirmingReset else { return }
         confirmingReset = false
-        publishSystemIsland()
+        publishSystemIsland(force: true)
     }
 
     func setFlankSource(_ value: FlankSource) {
@@ -737,6 +737,11 @@ final class IslandModel {
     /// Last snapshot pushed through the seam — change-only updates: the
     /// widget re-renders only when something actually changed (HIG; battery).
     @ObservationIgnored private var lastIslandSnapshot: IslandCardSnapshot?
+    /// Calm update cadence for the peripheral system capsule: passive 1 Hz
+    /// speed jiggles wait 3 s between Live Activity updates, while state flips,
+    /// unit-tier jumps (K↔M), and user interactions push immediately.
+    @ObservationIgnored private var lastSystemIslandPush: Date?
+    private static let systemIslandInterval: TimeInterval = 3.0
 
     /// The formatted snapshot shared by both readout seams: per-direction
     /// units so mixed speeds (e.g. 18.6 MB/s down + 3.1 KB/s up) render
@@ -760,16 +765,16 @@ final class IslandModel {
 
     /// Pushes the current snapshot into the system-island seam: per-direction
     /// compact/minimal speeds AND the network-intelligence expanded payload.
-    /// Unchanged snapshots never cross the seam.
-    func publishSystemIsland() {
+    /// Unchanged snapshots never cross the seam; passive ticks pace to 3 s so
+    /// the peripheral capsule stays calm.
+    func publishSystemIsland(force: Bool = false) {
         let payload = speedPayload
+        let compactDown = SpeedFormat.compact(download)
+        let compactUp = SpeedFormat.compact(upload)
         let minimal = SpeedFormat.minimal(down: download, up: upload)
         let vpnIface = vpnSplit.activeTunnel ?? interfaces.first(where: \.isVPN)?.name ?? ""
         let vpnActive = !vpnIface.isEmpty || vpnSplit.vpnPercent > 0
 
-        // Geo shares: prefer per-IP telemetry breakdown; if traffic rides a
-        // local fake-IP proxy (no public peer IPs), fall back cleanly to 100%
-        // on the current exit country code.
         let geoShares: [NetworkShareItem]
         if !telemetry.regionShares.isEmpty {
             geoShares = telemetry.regionShares
@@ -791,6 +796,10 @@ final class IslandModel {
             downUnit: payload.downUnit,
             up: payload.up,
             upUnit: payload.upUnit,
+            compactDown: compactDown.value,
+            compactDownUnit: compactDown.unit,
+            compactUp: compactUp.value,
+            compactUpUnit: compactUp.unit,
             unit: payload.downUnit,
             minimalArrow: minimal.arrow,
             minimalDigits: minimal.digits,
@@ -825,6 +834,21 @@ final class IslandModel {
             protocolShares: telemetry.protocolShares
         )
         if snapshot == lastIslandSnapshot { return }
+        let urgent = force
+            || SelfTest.requested
+            || Snapshot.isActive
+            || lastIslandSnapshot == nil
+            || snapshot.offline != lastIslandSnapshot?.offline
+            || snapshot.bearer != lastIslandSnapshot?.bearer
+            || snapshot.lens != lastIslandSnapshot?.lens
+            || snapshot.confirmingReset != lastIslandSnapshot?.confirmingReset
+            || snapshot.compactDownUnit != lastIslandSnapshot?.compactDownUnit
+            || snapshot.compactUpUnit != lastIslandSnapshot?.compactUpUnit
+        if !urgent, let lastPush = lastSystemIslandPush,
+           Date().timeIntervalSince(lastPush) < Self.systemIslandInterval {
+            return
+        }
+        lastSystemIslandPush = Date()
         lastIslandSnapshot = snapshot
         SystemIslandHook.update?(snapshot)
     }

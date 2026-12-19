@@ -41,6 +41,30 @@ public enum SpeedFormat {
         return String(first)
     }
 
+    /// Calm compact readout for the 13 pt system capsule pill:
+    /// - < 0.05 KB/s → ("0", "K")
+    /// - < 10 → 1 decimal ("1.3", "M") so low MB/s stays informative
+    /// - ≥ 10 → rounded integer ("400", "K") — max 3 digits, eliminates
+    ///   high-frequency ".1/.4/.7" decimal flicker and allows a larger 13 pt
+    ///   font inside the compact slot without ellipsis truncation.
+    /// Values rounding to 1000 promote cleanly to ("1.0", nextUnit).
+    public static func compact(_ bytesPerSecond: Double) -> (value: String, unit: String) {
+        let full = format(bytesPerSecond)
+        let num = Double(full.value) ?? 0
+        let idx = units.firstIndex(of: full.unit) ?? 0
+        if num < 0.05 {
+            return ("0", shortUnit(full.unit))
+        }
+        if num < 10 {
+            return (full.value, shortUnit(full.unit))
+        }
+        let rounded = Int(num.rounded())
+        if rounded >= 1000, idx < units.count - 1 {
+            return ("1.0", shortUnit(units[idx + 1]))
+        }
+        return ("\(rounded)", shortUnit(full.unit))
+    }
+
     /// Dominant live speed for Dynamic Island minimal (37–45×37 pt) and
     /// limited-width (28×28 pt) presentations: e.g. 18.6 MB/s down, 3.1 KB/s
     /// up → ("↓", "19", "M"). Rounds to an integer so it stays legible inside

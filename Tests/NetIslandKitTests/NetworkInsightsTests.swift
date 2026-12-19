@@ -9,6 +9,12 @@ struct NetworkInsightsTests {
         #expect(SpeedFormat.shortUnit("GB/s") == "G")
         #expect(SpeedFormat.shortUnit("TB/s") == "T")
 
+        // Calm compact pill formatting: 0 -> "0 K", <10 -> 1 decimal, >=10 -> integer
+        #expect(SpeedFormat.compact(0) == ("0", "K"))
+        #expect(SpeedFormat.compact(1_300_000) == ("1.3", "M"))
+        #expect(SpeedFormat.compact(399_500) == ("400", "K"))
+        #expect(SpeedFormat.compact(999_600) == ("1.0", "M"))
+
         // Mixed 18.6 MB/s down + 3.1 KB/s up -> dominant download rounded integer
         let downDom = SpeedFormat.minimal(down: 18_600_000, up: 3_100)
         #expect(downDom == ("↓", "19", "M"))
@@ -21,7 +27,6 @@ struct NetworkInsightsTests {
         let idle = SpeedFormat.minimal(down: 0, up: 0)
         #expect(idle == ("↓", "0", "K"))
     }
-
     @Test func bearerClassification() {
         #expect(NetworkBearer.classify(satisfied: false, usesWifi: true, usesWired: false, usesCellular: false, isExpensive: false) == .offline)
         #expect(NetworkBearer.classify(satisfied: true, usesWifi: true, usesWired: false, usesCellular: false, isExpensive: false) == .wifi)

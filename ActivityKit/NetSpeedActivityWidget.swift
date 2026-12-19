@@ -42,6 +42,10 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
         var downUnit: String?
         var up: String
         var upUnit: String?
+        var compactDown: String?
+        var compactDownUnit: String?
+        var compactUp: String?
+        var compactUpUnit: String?
         var unit: String
         var minimalArrow: String?
         var minimalDigits: String?
@@ -51,8 +55,10 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
 
         var resolvedDownUnit: String { downUnit ?? unit }
         var resolvedUpUnit: String { upUnit ?? unit }
-        var shortDownUnit: String { resolvedDownUnit.first.map(String.init) ?? "K" }
-        var shortUpUnit: String { resolvedUpUnit.first.map(String.init) ?? "K" }
+        var shortDownUnit: String { compactDownUnit ?? resolvedDownUnit.first.map(String.init) ?? "K" }
+        var shortUpUnit: String { compactUpUnit ?? resolvedUpUnit.first.map(String.init) ?? "K" }
+        var pillDown: String { compactDown ?? down }
+        var pillUp: String { compactUp ?? up }
     }
     var interfaceName: String
 }
@@ -72,14 +78,14 @@ private enum IslandTokens {
     static let accentLight = Color(red: 0x7C / 255, green: 0xC0 / 255, blue: 0xFF / 255)
     static let warning = Color(red: 0xFF / 255, green: 0x9F / 255, blue: 0x0A / 255)
 
-    // Compact slot budget (HIG max: 62.33×36.67 pt per side, equal width both
-    // sides). At 11 pt semibold monospacedDigit: "↓" (8.9) + "999.9" (32.8) +
-    // "M" (9.5) + 4 pt gaps = 55.2 pt <= 60 pt -> zero ellipsis truncation.
-    static let compactSlotWidth: CGFloat = 60
-    static let compactValueFont = Font.system(size: 11, weight: .semibold)
-    static let compactUnitFont = Font.system(size: 10, weight: .semibold)
-    static let compactArrowFont = Font.system(size: 10, weight: .bold)
-    // Deep-link URLs handled by AppDelegate.application(_:open:).
+    // Compact slot budget matched to Apple's native menu-bar pill scale (13 pt
+    // Semibold — matches the adjacent privacy pill's digits). Compact values
+    // are at most 3 digits ("999" or "9.9"), so "↓ 999 M" fits cleanly inside
+    // 58 pt with zero ellipsis truncation.
+    static let compactSlotWidth: CGFloat = 58
+    static let compactValueFont = Font.system(size: 13, weight: .semibold)
+    static let compactUnitFont = Font.system(size: 11, weight: .semibold)
+    static let compactArrowFont = Font.system(size: 11, weight: .bold)
     static let cardURL = URL(string: "netisland://card")!
     static let nextLensURL = URL(string: "netisland://lens/next")!
     static let resetPromptURL = URL(string: "netisland://reset/prompt")!
@@ -155,15 +161,18 @@ struct NetSpeedLiveActivity: Widget {
                         Text("↓")
                             .font(IslandTokens.compactArrowFont)
                             .foregroundStyle(IslandTokens.arrowInk)
-                        Text(context.state.down)
+                        Text(context.state.pillDown)
                             .font(IslandTokens.compactValueFont)
                             .monospacedDigit()
                             .foregroundStyle(IslandTokens.ink)
+                            .contentTransition(.identity)
                             .fixedSize(horizontal: true, vertical: false)
                         Text(context.state.shortDownUnit)
                             .font(IslandTokens.compactUnitFont)
                             .foregroundStyle(IslandTokens.secondary)
+                            .contentTransition(.identity)
                     }
+                    .transaction { $0.animation = nil }
                     .frame(width: IslandTokens.compactSlotWidth, alignment: .trailing)
                 }
             } compactTrailing: {
@@ -178,15 +187,18 @@ struct NetSpeedLiveActivity: Widget {
                         Text("↑")
                             .font(IslandTokens.compactArrowFont)
                             .foregroundStyle(IslandTokens.arrowInk)
-                        Text(context.state.up)
+                        Text(context.state.pillUp)
                             .font(IslandTokens.compactValueFont)
                             .monospacedDigit()
                             .foregroundStyle(IslandTokens.ink)
+                            .contentTransition(.identity)
                             .fixedSize(horizontal: true, vertical: false)
                         Text(context.state.shortUpUnit)
                             .font(IslandTokens.compactUnitFont)
                             .foregroundStyle(IslandTokens.secondary)
+                            .contentTransition(.identity)
                     }
+                    .transaction { $0.animation = nil }
                     .frame(width: IslandTokens.compactSlotWidth, alignment: .leading)
                 }
             } minimal: {
@@ -236,10 +248,13 @@ private struct ExpandedDirectionCluster: View {
                     .font(.system(size: 19, weight: bold ? .bold : .semibold))
                     .monospacedDigit()
                     .foregroundStyle(IslandTokens.ink)
+                    .contentTransition(.identity)
                 Text(unit)
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(IslandTokens.secondary)
+                    .contentTransition(.identity)
             }
+            .transaction { $0.animation = nil }
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             Text(caption)

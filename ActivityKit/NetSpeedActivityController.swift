@@ -43,6 +43,10 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
         var downUnit: String?
         var up: String
         var upUnit: String?
+        var compactDown: String?
+        var compactDownUnit: String?
+        var compactUp: String?
+        var compactUpUnit: String?
         var unit: String
         var minimalArrow: String?
         var minimalDigits: String?
@@ -77,6 +81,8 @@ enum SystemIslandActivity {
         LiveNetSpeedAttributes.ContentState(
             down: "0.0", downUnit: "KB/s",
             up: "0.0", upUnit: "KB/s",
+            compactDown: "0", compactDownUnit: "K",
+            compactUp: "0", compactUpUnit: "K",
             unit: "KB/s",
             minimalArrow: "↓", minimalDigits: "0", minimalUnit: "K",
             offline: false,
@@ -145,6 +151,10 @@ enum SystemIslandActivity {
                 downUnit: snapshot.downUnit,
                 up: snapshot.up,
                 upUnit: snapshot.upUnit,
+                compactDown: snapshot.compactDown,
+                compactDownUnit: snapshot.compactDownUnit,
+                compactUp: snapshot.compactUp,
+                compactUpUnit: snapshot.compactUpUnit,
                 unit: snapshot.downUnit,
                 minimalArrow: snapshot.minimalArrow,
                 minimalDigits: snapshot.minimalDigits,

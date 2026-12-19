@@ -38,13 +38,17 @@ struct IslandCardSnapshot: Equatable, Sendable {
     var downUnit: String
     var up: String
     var upUnit: String
+    /// Calm compact values for the 13 pt pill (integer >= 10, 1 decimal < 10).
+    var compactDown: String
+    var compactDownUnit: String
+    var compactUp: String
+    var compactUpUnit: String
     /// Legacy alias (= `downUnit`) kept for archived-state compatibility.
     var unit: String
     var minimalArrow: String
     var minimalDigits: String
     var minimalUnit: String
     var offline: Bool
-
     var graphDown: [Int]
     var graphUp: [Int]
     var peak: String

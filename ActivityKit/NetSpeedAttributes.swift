@@ -39,6 +39,10 @@ public struct NetSpeedActivityAttributesPayload: Codable, Hashable, Sendable {
     public var downUnit: String?
     public var up: String
     public var upUnit: String?
+    public var compactDown: String?
+    public var compactDownUnit: String?
+    public var compactUp: String?
+    public var compactUpUnit: String?
     public var unit: String
     public var minimalArrow: String?
     public var minimalDigits: String?
