@@ -459,6 +459,38 @@ enum SelfTest {
                       && (lastSnapshot?.totalDown.isEmpty == false)
                       && (lastSnapshot?.peak.isEmpty == false),
                   "graph=\(lastSnapshot?.graphDown.count ?? -1) rows=\(lastSnapshot?.rows.count ?? -1) total=\(lastSnapshot?.totalDown ?? "nil") peak=\(lastSnapshot?.peak ?? "nil")")
+
+            // Per-direction units on mixed speeds (18.6 MB/s down + 3.1 KB/s up)
+            let mixedA = [InterfaceCounters(name: "en0", bytesIn: 0, bytesOut: 0)]
+            let mixedB = [InterfaceCounters(name: "en0", bytesIn: 18_600_000, bytesOut: 3_100)]
+            model.apply(previous: mixedA, now: mixedB, elapsed: 1)
+            check("system-island splits units per direction (18.6 MB/s + 3.1 KB/s)",
+                  lastSnapshot?.down == "18.6" && lastSnapshot?.downUnit == "MB/s"
+                      && lastSnapshot?.up == "3.1" && lastSnapshot?.upUnit == "KB/s",
+                  "down=\(lastSnapshot?.down ?? "") \(lastSnapshot?.downUnit ?? "") up=\(lastSnapshot?.up ?? "") \(lastSnapshot?.upUnit ?? "")")
+            check("system-island minimal carries live dominant speed",
+                  lastSnapshot?.minimalArrow == "↓"
+                      && lastSnapshot?.minimalDigits == "19"
+                      && lastSnapshot?.minimalUnit == "M",
+                  "min=\(lastSnapshot?.minimalArrow ?? "")\(lastSnapshot?.minimalDigits ?? "")\(lastSnapshot?.minimalUnit ?? "")")
+            check("no-notch pill fits flush inside 24 pt bar",
+                  Island.pillTopMargin + Island.pillHeight <= 24,
+                  "top=\(Island.pillTopMargin) h=\(Island.pillHeight)")
+
+            // Lens cycling & inline reset confirmation
+            let startLens = model.liveActivityLens
+            model.cycleIslandLens()
+            check("live activity lens cycles through breakdown views",
+                  model.liveActivityLens != startLens && lastSnapshot?.lens == model.liveActivityLens.rawValue)
+            while model.liveActivityLens != startLens { model.cycleIslandLens() }
+
+            model.requestResetConfirmation()
+            check("reset prompt enters inline confirmation state",
+                  model.confirmingReset && lastSnapshot?.confirmingReset == true)
+            model.cancelResetConfirmation()
+            check("reset cancel exits inline confirmation without wiping",
+                  !model.confirmingReset && lastSnapshot?.confirmingReset == false)
+
             SystemIslandHook.update = savedUpdate
             model.setSystemIslandActive(true)
             check("system-island toggle reaches the model (S-038)",

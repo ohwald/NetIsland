@@ -76,9 +76,20 @@ final class IslandModel {
     /// model keeps sampling and the card still opens, but the flanks render
     /// nothing — one readout, never two. Written by the Settings toggle.
     private(set) var systemIslandActive = false
+    /// Active network bearer from NWPathMonitor (Wi-Fi / Ethernet / 5G Hotspot).
+    private(set) var bearer: NetworkBearer = .wifi
+    /// Active Live Activity breakdown lens (Route/Geo, Apps, Domains, Protocols).
+    private(set) var liveActivityLens: LiveActivityLens = .routeGeo
+    /// Inline reset confirmation prompt shown inside the Live Activity inset.
+    private(set) var confirmingReset = false
+    /// Rolling VPN vs Direct split tracker (fed by the 1 Hz counter ticks).
+    @ObservationIgnored private var vpnSplit = VPNSplitTracker()
+    /// Background telemetry sampler (nettop + RTT + lazy rDNS/Geo, every 5 s).
+    @ObservationIgnored private let telemetrySampler = NetworkTelemetrySampler()
+    /// Latest telemetry snapshot from `telemetrySampler`.
+    private(set) var telemetry = NetworkTelemetry()
     /// No notch on this screen: the island renders as a floating capsule.
     private(set) var pill = false
-    /// How far the right flank sits past the notch's right edge to clear the
     /// status-item run (points; 0 = hug the notch). The window widens to
     /// match; the freed gap keeps the icons visible and clickable.
     private(set) var dodgeRight: CGFloat = 0
@@ -141,9 +152,40 @@ final class IslandModel {
         totalsResetDate = Date()
         totalsIn = 0
         totalsOut = 0
+        confirmingReset = false
+        vpnSplit.reset()
         UserDefaults.standard.set(totalsBaselineIn, forKey: "totalsBaselineIn")
         UserDefaults.standard.set(totalsBaselineOut, forKey: "totalsBaselineOut")
         UserDefaults.standard.set(totalsResetDate, forKey: "totalsResetDate")
+        let sampler = telemetrySampler
+        Task { await sampler.resetSession() }
+        publishSystemIsland()
+    }
+
+    /// Cycles the Live Activity bottom breakdown lens (Route/Geo → Apps →
+    /// Domains → Protocols) and immediately pushes the updated snapshot.
+    func cycleIslandLens() {
+        confirmingReset = false
+        liveActivityLens = liveActivityLens.next
+        publishSystemIsland()
+    }
+
+    /// Enters the inline "Restart session stats?" prompt inside the Live
+    /// Activity inset so a stray tap cannot wipe hours of traffic history.
+    func requestResetConfirmation() {
+        guard !confirmingReset else { return }
+        confirmingReset = true
+        publishSystemIsland()
+    }
+
+    func confirmResetTotals() {
+        resetTotals()
+    }
+
+    func cancelResetConfirmation() {
+        guard confirmingReset else { return }
+        confirmingReset = false
+        publishSystemIsland()
     }
 
     func setFlankSource(_ value: FlankSource) {
@@ -436,13 +478,44 @@ final class IslandModel {
         )
         startTimer()
         // Offline: the region clears (no fetches while unsatisfied); on
-        // recovery the next poll refetches.
+        // recovery the next poll refetches. Also classifies bearer (Wi-Fi /
+        // Ethernet / 5G Hotspot) directly from NWPath.
         monitor.pathUpdateHandler = { @Sendable [weak self] path in
             let satisfied = path.status == .satisfied
-            Task { @MainActor in self?.setNetworkSatisfied(satisfied) }
+            let nextBearer = NetworkBearer.classify(
+                satisfied: satisfied,
+                usesWifi: path.usesInterfaceType(.wifi),
+                usesWired: path.usesInterfaceType(.wiredEthernet),
+                usesCellular: path.usesInterfaceType(.cellular),
+                isExpensive: path.isExpensive
+            )
+            Task { @MainActor in
+                self?.setNetworkPath(satisfied: satisfied, bearer: nextBearer)
+            }
         }
         monitor.start(queue: DispatchQueue(label: "NetIsland.networkPath"))
+        startTelemetrySampler()
         sample()
+    }
+
+    private func startTelemetrySampler() {
+        guard !Snapshot.isActive else { return }
+        let sampler = telemetrySampler
+        Task { [weak self] in
+            await sampler.start { @Sendable [weak self] next in
+                Task { @MainActor in self?.applyTelemetry(next) }
+            }
+        }
+    }
+    private func stopTelemetrySampler() {
+        let sampler = telemetrySampler
+        Task { await sampler.stop() }
+    }
+
+    private func applyTelemetry(_ next: NetworkTelemetry) {
+        guard telemetry != next else { return }
+        telemetry = next
+        publishSystemIsland()
     }
 
     private func startTimer() {
@@ -462,6 +535,7 @@ final class IslandModel {
 
     func stop() {
         stopTimer()
+        stopTelemetrySampler()
         stopObservingSpaceChanges()
         monitor.cancel()
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
@@ -471,11 +545,18 @@ final class IslandModel {
     @ObservationIgnored private let monitor = NWPathMonitor()
 
     func setNetworkSatisfied(_ satisfied: Bool) {
-        guard networkSatisfied != satisfied else { return }
-        networkSatisfied = satisfied
-        refreshRegionIfNeeded()
+        setNetworkPath(satisfied: satisfied, bearer: satisfied ? bearer : .offline)
     }
 
+    func setNetworkPath(satisfied: Bool, bearer nextBearer: NetworkBearer) {
+        let changed = (networkSatisfied != satisfied) || (bearer != nextBearer)
+        guard changed else { return }
+        networkSatisfied = satisfied
+        bearer = satisfied ? nextBearer : .offline
+        refreshRegionIfNeeded()
+        publishSystemIsland()
+        publishMenuBar()
+    }
     /// One poll. The first poll only records a baseline; every later one
     /// publishes speeds for the busiest interface in the window.
     func sample() {
@@ -514,10 +595,12 @@ final class IslandModel {
         onFullscreenChange?(covered)
         if covered {
             stopTimer()
+            stopTelemetrySampler()
             observeSpaceChanges()
         } else {
             stopObservingSpaceChanges()
             startTimer()
+            startTelemetrySampler()
             sample()
         }
     }
@@ -543,8 +626,8 @@ final class IslandModel {
     /// Testable core of `sample`: two snapshots in, published state out.
     func apply(previous: [InterfaceCounters], now: [InterfaceCounters], elapsed: TimeInterval) {
         let speeds = Traffic.speeds(from: previous, to: now, elapsed: elapsed)
+        vpnSplit.record(previous: previous, now: now)
         isReady = true
-        // Detail rows are STABLE: every non-hidden interface that has ever
         // carried traffic joins the set and keeps its row (0.0 when idle);
         // rows are ordered by interface name and never re-sorted by speed
         // (user requirement: 按网口固定，不跳动).
@@ -606,33 +689,63 @@ final class IslandModel {
     /// widget re-renders only when something actually changed (HIG; battery).
     @ObservationIgnored private var lastIslandSnapshot: IslandCardSnapshot?
 
-    /// The formatted snapshot shared by both readout seams: the system
-    /// island's payload and the menu bar item (S-039).
-    private var speedPayload: (down: String, up: String, unit: String, offline: Bool) {
+    /// The formatted snapshot shared by both readout seams: per-direction
+    /// units so mixed speeds (e.g. 18.6 MB/s down + 3.1 KB/s up) render
+    /// faithfully everywhere instead of forcing one shared unit.
+    private var speedPayload: (down: String, downUnit: String, up: String, upUnit: String, offline: Bool) {
         let down = SpeedFormat.format(download)
         let up = SpeedFormat.format(upload)
-        let unit = SpeedFormat.sharedUnit(down, up) ?? down.unit
-        return (down.value, up.value, unit, !networkSatisfied)
+        return (down.value, down.unit, up.value, up.unit, !networkSatisfied)
     }
 
     /// Pushes the current snapshot into the menu bar item (S-039). A cheap
     /// no-op while the item is off; identical payloads never redraw.
     func publishMenuBar() {
         let payload = speedPayload
-        MenuBarReadout.shared.update(down: payload.down, up: payload.up,
-                                     unit: payload.unit, offline: payload.offline)
+        MenuBarReadout.shared.update(
+            down: payload.down, downUnit: payload.downUnit,
+            up: payload.up, upUnit: payload.upUnit,
+            offline: payload.offline
+        )
     }
 
-    /// Pushes the current snapshot into the system-island seam: the compact
-    /// pill speeds AND the expanded card's content (S-040). A no-op until
-    /// the ActivityKit overlay is compiled in — see ActivityKit/README.md.
+    /// Pushes the current snapshot into the system-island seam: per-direction
+    /// compact/minimal speeds AND the network-intelligence expanded payload.
     /// Unchanged snapshots never cross the seam.
     func publishSystemIsland() {
         let payload = speedPayload
+        let minimal = SpeedFormat.minimal(down: download, up: upload)
+        let vpnIface = vpnSplit.activeTunnel ?? interfaces.first(where: \.isVPN)?.name ?? ""
+        let vpnActive = !vpnIface.isEmpty || vpnSplit.vpnPercent > 0
+
+        // Geo shares: prefer per-IP telemetry breakdown; if traffic rides a
+        // local fake-IP proxy (no public peer IPs), fall back cleanly to 100%
+        // on the current exit country code.
+        let geoShares: [NetworkShareItem]
+        if !telemetry.regionShares.isEmpty {
+            geoShares = telemetry.regionShares
+        } else if let code = region?.countryCode, !code.isEmpty {
+            geoShares = [NetworkShareItem(label: code.uppercased(), percent: 100)]
+        } else {
+            geoShares = []
+        }
+
+        let sinceText: String
+        if let resetDate = totalsResetDate {
+            sinceText = Self.sessionTimeFormatter.string(from: resetDate)
+        } else {
+            sinceText = "boot"
+        }
+
         let snapshot = IslandCardSnapshot(
             down: payload.down,
+            downUnit: payload.downUnit,
             up: payload.up,
-            unit: payload.unit,
+            upUnit: payload.upUnit,
+            unit: payload.downUnit,
+            minimalArrow: minimal.arrow,
+            minimalDigits: minimal.digits,
+            minimalUnit: minimal.unit,
             offline: payload.offline,
             graphDown: history.map { Int(($0.down / 1024).rounded()) },
             graphUp: history.map { Int(($0.up / 1024).rounded()) },
@@ -644,13 +757,34 @@ final class IslandModel {
             region: region.map { "\($0.shortText) \($0.flag)" } ?? "",
             mac: macAddress ?? "",
             ipv6: publicIPv6 ?? "",
-            connected: networkSatisfied
+            connected: networkSatisfied,
+            bearer: bearer.rawValue,
+            bearerMetered: bearer.isMetered,
+            vpnActive: vpnActive,
+            vpnInterface: vpnIface,
+            vpnPercent: vpnSplit.vpnPercent,
+            latencyMs: telemetry.latencyMs,
+            latencyRange: telemetry.latencyRange,
+            latencySpike: telemetry.latencySpike,
+            activeConnections: telemetry.activeConnections,
+            lens: liveActivityLens.rawValue,
+            confirmingReset: confirmingReset,
+            sessionSince: sinceText,
+            geoShares: geoShares,
+            appShares: telemetry.appShares,
+            domainShares: telemetry.domainShares,
+            protocolShares: telemetry.protocolShares
         )
         if snapshot == lastIslandSnapshot { return }
         lastIslandSnapshot = snapshot
         SystemIslandHook.update?(snapshot)
     }
 
+    private static let sessionTimeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return f
+    }()
     /// Top two interfaces, pre-formatted like the Card's rows.
     private func islandCardRows() -> [IslandCardRow] {
         interfaces.prefix(2).map { speed in

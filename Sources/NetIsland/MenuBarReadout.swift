@@ -15,10 +15,12 @@ final class MenuBarReadout: NSObject {
     private let readoutView = ReadoutView()
     /// The last payload pushed by the model — the self-test's assertion seam.
     private(set) var currentDown = ""
+    private(set) var currentDownUnit = ""
     private(set) var currentUp = ""
-    private(set) var currentUnit = ""
+    private(set) var currentUpUnit = ""
+    /// Legacy alias (= `currentDownUnit`) for existing self-test assertions.
+    var currentUnit: String { currentDownUnit }
     private(set) var offline = false
-
     /// The button's spoken summary (VoiceOver + the self-test's assertion).
     var accessibilityText: String { statusItem?.button?.accessibilityLabel() ?? "" }
 
@@ -47,12 +49,14 @@ final class MenuBarReadout: NSObject {
 
     /// The model's 1 Hz push. Identical payloads never redraw: the status
     /// bar is not touched while the numbers hold still.
-    func update(down: String, up: String, unit: String, offline: Bool) {
-        if currentDown == down, currentUp == up,
-           currentUnit == unit, self.offline == offline { return }
+    func update(down: String, downUnit: String, up: String, upUnit: String, offline: Bool) {
+        if currentDown == down, currentDownUnit == downUnit,
+           currentUp == up, currentUpUnit == upUnit,
+           self.offline == offline { return }
         currentDown = down
+        currentDownUnit = downUnit
         currentUp = up
-        currentUnit = unit
+        currentUpUnit = upUnit
         self.offline = offline
         applyPayload()
     }
@@ -60,8 +64,9 @@ final class MenuBarReadout: NSObject {
     private func applyPayload() {
         guard let item = statusItem else { return }
         readoutView.down = currentDown.isEmpty ? "0.0" : currentDown
+        readoutView.downUnit = currentDownUnit.isEmpty ? "KB/s" : currentDownUnit
         readoutView.up = currentUp.isEmpty ? "0.0" : currentUp
-        readoutView.unit = currentUnit.isEmpty ? "KB/s" : currentUnit
+        readoutView.upUnit = currentUpUnit.isEmpty ? "KB/s" : currentUpUnit
         readoutView.offline = offline
         let width = readoutView.intrinsicWidth
         item.length = width
@@ -69,7 +74,7 @@ final class MenuBarReadout: NSObject {
             readoutView.frame = button.bounds
             button.setAccessibilityLabel(offline
                 ? "Network speed offline"
-                : "Download \(readoutView.down) \(readoutView.unit), Upload \(readoutView.up) \(readoutView.unit)")
+                : "Download \(readoutView.down) \(readoutView.downUnit), Upload \(readoutView.up) \(readoutView.upUnit)")
         }
         readoutView.needsDisplay = true
     }
@@ -111,10 +116,10 @@ final class MenuBarReadout: NSObject {
 @MainActor
 final class ReadoutView: NSView {
     var down = "0.0"
+    var downUnit = "KB/s"
     var up = "0.0"
-    var unit = "KB/s"
+    var upUnit = "KB/s"
     var offline = false
-
     private let rowFont = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .medium)
     private let arrowFont = NSFont.systemFont(ofSize: 9, weight: .semibold)
     private let unitFont = NSFont.systemFont(ofSize: 9, weight: .regular)
@@ -147,11 +152,10 @@ final class ReadoutView: NSView {
             ])]
         }
         return [
-            row("↓", down, unit, tone: Palette.speed.down.adaptiveNSColor),
-            row("↑", up, unit, tone: Palette.speed.up.adaptiveNSColor),
+            row("↓", down, downUnit, tone: Palette.speed.down.adaptiveNSColor),
+            row("↑", up, upUnit, tone: Palette.speed.up.adaptiveNSColor),
         ]
     }
-
     var intrinsicWidth: CGFloat {
         let w = rows.map { ceil($0.size().width) }.max() ?? 0
         return w + padX * 2

@@ -1,34 +1,48 @@
 import Foundation
 
-/// Reference copy of the system Live Activity payload (menu bar pill +
-/// expanded dropdown card on macOS 27.3+). The live declarations are the
-/// app-side twin in ActivityKit/NetSpeedActivityController.swift and the
-/// widget's in ActivityKit/NetSpeedActivityWidget.swift — all three must
-/// stay field-identical. Compiled only by build.sh when the SDK supports
-/// Mac Live Activities (see ActivityKit/README.md).
+/// Reference copy of the system Live Activity payload (Dynamic Island +
+/// menu-bar dropdown on macOS 27.3+). The live declarations are the app-side
+/// twin in ActivityKit/NetSpeedActivityController.swift and the widget's in
+/// ActivityKit/NetSpeedActivityWidget.swift — all three must stay
+/// field-identical. Compiled only by build.sh when the SDK supports Mac Live
+/// Activities (see ActivityKit/README.md).
 public struct NetSpeedActivityAttributesPayload: Codable, Hashable, Sendable {
-    public struct Row: Codable, Hashable, Sendable {
-        public var name: String
-        public var badge: String
-        public var ip: String
-        public var down: String
-        public var up: String
-        public var unit: String
+    public struct Share: Codable, Hashable, Sendable {
+        public var label: String
+        public var percent: Int
+    }
+
+    public struct NetworkIntel: Codable, Hashable, Sendable {
+        public var bearer: String
+        public var bearerMetered: Bool
+        public var vpnActive: Bool
+        public var vpnInterface: String
+        public var vpnPercent: Int
+        public var latencyMs: Int?
+        public var latencyRange: String
+        public var latencySpike: Bool
+        public var activeConnections: Int
+        public var lens: Int
+        public var confirmingReset: Bool
+        public var sessionSince: String
+        public var totalDown: String
+        public var totalUp: String
+        public var graphDown: [Int]
+        public var graphUp: [Int]
+        public var geoShares: [Share]
+        public var appShares: [Share]
+        public var domainShares: [Share]
+        public var protocolShares: [Share]
     }
 
     public var down: String
+    public var downUnit: String?
     public var up: String
+    public var upUnit: String?
     public var unit: String
+    public var minimalArrow: String?
+    public var minimalDigits: String?
+    public var minimalUnit: String?
     public var offline: Bool
-    public var graphDown: [Int]
-    public var graphUp: [Int]
-    public var peak: String
-    public var rows: [Row]
-    public var totalDown: String
-    public var totalUp: String
-    public var publicIP: String
-    public var region: String
-    public var mac: String
-    public var ipv6: String
-    public var connected: Bool
+    public var network: NetworkIntel?
 }

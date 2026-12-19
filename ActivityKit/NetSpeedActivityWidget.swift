@@ -1,81 +1,91 @@
 import ActivityKit
 import Foundation
-import os.log
+import os
 import SwiftUI
 import WidgetKit
 
-/// The ActivityAttributes conformance + widget views for the system Live
-/// Activity. Compiled only by build.sh when the SDK supports Mac Live
-/// Activities (Xcode 27.3+); on the 27.2 SDK this file cannot compile —
-/// ActivityKit types are explicitly unavailable on macOS there.
-///
-/// The payload mirrors the app-side struct: the ContentState travels as
-/// Codable JSON — the two declarations must stay field-identical (see
-/// ActivityKit/NetSpeedActivityController.swift). `card` is OPTIONAL: the
-/// system re-decodes archived activities with the CURRENT extension code,
-/// and a required new key makes pre-card archives fail to decode — the
-/// whole pill then renders nothing. nil falls back to the compact readout.
+/// Widget-side twin of `LiveNetSpeedAttributes` (must stay field-identical to
+/// `ActivityKit/NetSpeedActivityController.swift`). All new fields beyond the
+/// original `down/up/unit/offline` are Optional so archived activities decode
+/// cleanly instead of dropping the pill.
 nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
-    struct Card: Codable, Hashable {
-        var graphDown: [Int]
-        var graphUp: [Int]
-        var peak: String
-        var rows: [Row]
-        var totalDown: String
-        var totalUp: String
-        var publicIP: String
-        var region: String
-        var mac: String
-        var ipv6: String
-        var connected: Bool
+    struct Share: Codable, Hashable {
+        var label: String
+        var percent: Int
     }
 
-    struct Row: Codable, Hashable {
-        var name: String
-        var badge: String
-        var ip: String
-        var down: String
-        var up: String
-        var unit: String
+    struct NetworkIntel: Codable, Hashable {
+        var bearer: String
+        var bearerMetered: Bool
+        var vpnActive: Bool
+        var vpnInterface: String
+        var vpnPercent: Int
+        var latencyMs: Int?
+        var latencyRange: String
+        var latencySpike: Bool
+        var activeConnections: Int
+        var lens: Int
+        var confirmingReset: Bool
+        var sessionSince: String
+        var totalDown: String
+        var totalUp: String
+        var graphDown: [Int]
+        var graphUp: [Int]
+        var geoShares: [Share]
+        var appShares: [Share]
+        var domainShares: [Share]
+        var protocolShares: [Share]
     }
 
     struct ContentState: Codable, Hashable {
         var down: String
+        var downUnit: String?
         var up: String
+        var upUnit: String?
         var unit: String
+        var minimalArrow: String?
+        var minimalDigits: String?
+        var minimalUnit: String?
         var offline: Bool
-        var card: Card?
+        var network: NetworkIntel?
+
+        var resolvedDownUnit: String { downUnit ?? unit }
+        var resolvedUpUnit: String { upUnit ?? unit }
+        var shortDownUnit: String { resolvedDownUnit.first.map(String.init) ?? "K" }
+        var shortUpUnit: String { resolvedUpUnit.first.map(String.init) ?? "K" }
     }
     var interfaceName: String
 }
 
-/// Fixed fields for the menu-bar readout. Mirror of the island's 12/36/28 pt
-/// fields (UI/Layout.swift) at the same 11 pt font — the width never changes
-/// with the numbers, so the menu bar row stays put.
-private let readoutArrowWidth: CGFloat = 12
-private let readoutValueWidth: CGFloat = 36
-private let readoutUnitWidth: CGFloat = 28
-private let readoutValueFont = Font.system(size: 11, weight: .semibold)
-private let readoutUnitFont = Font.system(size: 11, weight: .medium)
+/// Design tokens mirrored from `design/tokens/{colors,lengths}.elyx` (the
+/// widget extension cannot link the app target directly). Ink monochrome +
+/// system accent blue + `Surface.warning` amber only for 5G/spike/reset.
+private enum IslandTokens {
+    static let ink = Color.white
+    static let secondary = Color.white.opacity(0.55)
+    static let hairline = Color.white.opacity(0.12)
+    static let keyline = Color.white.opacity(0.16)
+    static let insetFill = Color.white.opacity(0.08)
+    static let controlFill = Color.white.opacity(0.14)
+    static let arrowInk = Color(red: 0xA8 / 255, green: 0xA8 / 255, blue: 0xAD / 255)
+    static let accent = Color(red: 0x0A / 255, green: 0x84 / 255, blue: 0xFF / 255)
+    static let accentLight = Color(red: 0x7C / 255, green: 0xC0 / 255, blue: 0xFF / 255)
+    static let warning = Color(red: 0xFF / 255, green: 0x9F / 255, blue: 0x0A / 255)
 
-/// Temporary render probe (remove once the menu-bar/container anatomy is
-/// pinned): logs the proposed size each surface gets, so the height guard
-/// can be set from data instead of guesses. Debug level — invisible in
-/// normal console output.
-@available(macOS 27.3, *)
-enum RenderProbe {
-    private static let logger = Logger(
-        subsystem: "com.nux.netisland.activity", category: "probe")
+    // Compact slot budget (HIG: 52–62×37 pt per side, equal width both sides).
+    static let compactSlotWidth: CGFloat = 54
+    static let compactValueFont = Font.system(size: 12, weight: .semibold)
+    static let compactUnitFont = Font.system(size: 11, weight: .semibold)
+    static let compactArrowFont = Font.system(size: 11, weight: .bold)
 
-    static func hit(_ surface: String, _ size: CGSize, hasCard: Bool) {
-        logger.debug("surface=\(surface, privacy: .public) w=\(size.width, format: .fixed(precision: 1)) h=\(size.height, format: .fixed(precision: 1)) card=\(hasCard, format: .default)")
-    }
+    // Deep-link URLs handled by AppDelegate.application(_:open:).
+    static let cardURL = URL(string: "netisland://card")!
+    static let nextLensURL = URL(string: "netisland://lens/next")!
+    static let resetPromptURL = URL(string: "netisland://reset/prompt")!
+    static let resetConfirmURL = URL(string: "netisland://reset/confirm")!
+    static let resetCancelURL = URL(string: "netisland://reset/cancel")!
 }
 
-/// The extension's entry point: WidgetBundle's @main synthesizes the _main
-/// the system's pluginkit loader needs (verified against Tailscale's
-/// registered .appex — a bare Widget type emits no _main and the extension
-/// is never discovered).
 @main
 @available(macOS 27.3, *)
 struct NetSpeedActivityBundle: WidgetBundle {
@@ -84,185 +94,425 @@ struct NetSpeedActivityBundle: WidgetBundle {
     }
 }
 
-// On Mac a Live Activity widget's body is the ActivityConfiguration
-// (Tech Talk 111467 3:20).
+/// System Live Activity matching `design/screens/liveActivity.elyx`:
+/// - Compact: balanced 54 pt flanks with per-direction short units (↓ 18.6M | ↑ 3.1K)
+/// - Minimal: live dominant speed (↓19M), never a static glyph
+/// - Expanded: wraps around camera (no forehead), concentric inset with 60 s
+///   sparkline, Ping + active connections, 4 switchable network lenses
+///   (VPN/Geo, Apps, Domains, Protocols), and inline Reset confirmation
+/// - Menu Bar Dropdown (non-island Macs & external displays): unified 360×160
+///   network-focused popover matching the Expanded layout.
 @available(macOS 27.3, *)
 struct NetSpeedLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LiveNetSpeedAttributes.self) { context in
-            // macOS 27.3 "menu bar expanded content": the system renders
-            // this closure as the menu bar item while collapsed AND in the
-            // dropdown container when the compact pill is clicked (Tech
-            // Talk 111467, `CurtainActivityMenuBarExpandedContent`). The
-            // tall dropdown container gets the island card; the menu bar
-            // row (≤ 45 pt) stays the compact one-row readout so the
-            // compact pill is the single readout there.
+            // First closure renders both in the menu-bar row (<=45 pt) and in
+            // the dropdown container (>45 pt) on non-island Macs.
             GeometryReader { proxy in
-                let _ = RenderProbe.hit("menuBarClosure", proxy.size,
-                                        hasCard: context.state.card != nil)
-                if proxy.size.height > 45, let card = context.state.card {
-                    MenuBarExpandedCard(card: card, state: context.state)
-                } else if proxy.size.height > 45 {
-                    // Archived pre-card state: compact readout, not empty.
-                    compactReadout(context.state)
+                if proxy.size.height > 45 {
+                    MenuBarNetworkPopover(state: context.state)
                 } else {
                     Color.clear.frame(width: 0, height: 0)
                 }
             }
+            .widgetURL(IslandTokens.cardURL)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Text("").font(.system(size: 1)).onAppear {
-                        RenderProbe.hit("island.leading", .zero,
-                                        hasCard: context.state.card != nil)
-                    }
-                    Text("↓ \(context.state.down) \(context.state.unit)")
-                        .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    ExpandedDirectionCluster(
+                        arrow: "↓",
+                        value: context.state.down,
+                        unit: context.state.resolvedDownUnit,
+                        caption: "Download",
+                        bold: true,
+                        alignment: .leading
+                    )
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text("").font(.system(size: 1)).onAppear {
-                        RenderProbe.hit("island.trailing", .zero,
-                                        hasCard: context.state.card != nil)
-                    }
-                    Text("↑ \(context.state.up) \(context.state.unit)")
-                        .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    ExpandedDirectionCluster(
+                        arrow: "↑",
+                        value: context.state.up,
+                        unit: context.state.resolvedUpUnit,
+                        caption: "Upload",
+                        bold: false,
+                        alignment: .trailing
+                    )
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    if context.state.offline {
-                        Text("⚠ Offline").foregroundStyle(.secondary)
-                    }
+                    BearerBadgeRow(state: context.state)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text(context.attributes.interfaceName)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.secondary)
+                    NetworkExpandedInset(state: context.state, cornerRadius: 28)
                 }
             } compactLeading: {
+                // ONE HStack child per compact region (macOS stacks separate
+                // children vertically inside the pill).
                 if context.state.offline {
-                    Text("⚠").font(readoutValueFont)
-                } else {
-                    HStack(spacing: 3) {
-                        Text("↓").font(readoutValueFont)
-                            .frame(width: readoutArrowWidth, alignment: .leading)
-                        Text(context.state.down)
-                            .font(readoutValueFont).monospacedDigit()
-                            .frame(width: readoutValueWidth, alignment: .trailing)
+                    HStack(spacing: 0) {
+                        Text("⚠")
+                            .font(IslandTokens.compactValueFont)
+                            .foregroundStyle(IslandTokens.warning)
                     }
+                } else {
+                    HStack(spacing: 2) {
+                        Text("↓")
+                            .font(IslandTokens.compactArrowFont)
+                            .foregroundStyle(IslandTokens.arrowInk)
+                        Text(context.state.down)
+                            .font(IslandTokens.compactValueFont)
+                            .monospacedDigit()
+                            .foregroundStyle(IslandTokens.ink)
+                        Text(context.state.shortDownUnit)
+                            .font(IslandTokens.compactUnitFont)
+                            .foregroundStyle(IslandTokens.secondary)
+                    }
+                    .frame(width: IslandTokens.compactSlotWidth, alignment: .trailing)
                 }
             } compactTrailing: {
                 if context.state.offline {
-                    Text("Offline")
-                        .font(readoutValueFont).foregroundStyle(.secondary)
-                } else {
-                    // ONE child: the Mac compact region stacks separate
-                    // children vertically (the unit wrapped to a second
-                    // line), so arrow, value and unit share one HStack.
-                    HStack(spacing: 3) {
-                        Text("↑").font(readoutValueFont)
-                            .frame(width: readoutArrowWidth, alignment: .leading)
-                        Text(context.state.up)
-                            .font(readoutValueFont).monospacedDigit()
-                            .frame(width: readoutValueWidth, alignment: .leading)
-                        Text(context.state.unit)
-                            .font(readoutUnitFont).monospacedDigit()
-                            .frame(width: readoutUnitWidth, alignment: .leading)
+                    HStack(spacing: 0) {
+                        Text("Off")
+                            .font(IslandTokens.compactValueFont)
+                            .foregroundStyle(IslandTokens.secondary)
                     }
+                } else {
+                    HStack(spacing: 2) {
+                        Text("↑")
+                            .font(IslandTokens.compactArrowFont)
+                            .foregroundStyle(IslandTokens.arrowInk)
+                        Text(context.state.up)
+                            .font(IslandTokens.compactValueFont)
+                            .monospacedDigit()
+                            .foregroundStyle(IslandTokens.ink)
+                        Text(context.state.shortUpUnit)
+                            .font(IslandTokens.compactUnitFont)
+                            .foregroundStyle(IslandTokens.secondary)
+                    }
+                    .frame(width: IslandTokens.compactSlotWidth, alignment: .leading)
                 }
             } minimal: {
-                Text(context.state.offline ? "⚠" : "⇅").font(readoutValueFont)
+                if context.state.offline {
+                    Text("⚠")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(IslandTokens.warning)
+                } else {
+                    HStack(spacing: 1) {
+                        Text(context.state.minimalArrow ?? "↓")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(IslandTokens.arrowInk)
+                        Text(context.state.minimalDigits ?? "0")
+                            .font(.system(size: 11, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(IslandTokens.ink)
+                        Text(context.state.minimalUnit ?? context.state.shortDownUnit)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(IslandTokens.secondary)
+                    }
+                }
             }
+            .widgetURL(IslandTokens.cardURL)
+            .keylineTint(IslandTokens.keyline)
         }
-    }
-
-    /// The collapsed menu-bar row: one line, fixed fields, both directions.
-    private func compactReadout(_ state: LiveNetSpeedAttributes.ContentState)
-        -> some View {
-        HStack(spacing: 6) {
-            if state.offline {
-                Text("⚠ Offline").font(readoutValueFont).foregroundStyle(.secondary)
-            } else {
-                Text("↓").font(readoutValueFont)
-                Text(state.down).font(readoutValueFont).monospacedDigit()
-                Text("↑").font(readoutValueFont)
-                Text(state.up).font(readoutValueFont).monospacedDigit()
-                Text(state.unit).font(readoutUnitFont).monospacedDigit()
-            }
-        }
-        .padding(.horizontal, 4)
     }
 }
 
-/// The island card, rebuilt for the system's menu-bar dropdown container
-/// (S-040). Self-contained: the extension cannot link the app's UI tokens,
-/// so the island's documented black-surface palette (Surfaces.swift, the
-/// "blend with the hardware notch" exception) is mirrored here, with the
-/// default speed-theme direction hues.
-@available(macOS 27.3, *)
-struct MenuBarExpandedCard: View {
-    let card: LiveNetSpeedAttributes.Card
-    let state: LiveNetSpeedAttributes.ContentState
+// MARK: - Shared Expanded Subviews (Dynamic Island & Menu Bar Popover)
 
-    private let ink = Color.white
-    private let dim = Color.white.opacity(0.55)
-    private let hairline = Color.white.opacity(0.12)
-    private let downHue = Color(red: 0x0A / 255, green: 0x84 / 255, blue: 0xFF / 255)
-    private let upHue = Color(red: 0xFF / 255, green: 0x9F / 255, blue: 0x0A / 255)
+@available(macOS 27.3, *)
+private struct ExpandedDirectionCluster: View {
+    let arrow: String
+    let value: String
+    let unit: String
+    let caption: String
+    let bold: Bool
+    let alignment: HorizontalAlignment
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            headline
-            speedGraph
-            interfaces
-            addresses
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.black, in: RoundedRectangle(cornerRadius: 20))
-        .foregroundStyle(ink)
-        .environment(\.colorScheme, .dark)
-    }
-
-    private var headline: some View {
-        HStack(alignment: .top) {
-            cluster(arrow: "↓", value: state.down, unit: state.unit,
-                    title: "Download", tone: downHue, alignment: .leading)
-            Spacer(minLength: 8)
-            cluster(arrow: "↑", value: state.up, unit: state.unit,
-                    title: "Upload", tone: upHue, alignment: .trailing)
-        }
-    }
-
-    private func cluster(arrow: String, value: String, unit: String,
-                         title: String, tone: Color,
-                         alignment: HorizontalAlignment) -> some View {
-        VStack(alignment: alignment, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(arrow).font(.system(size: 15, weight: .semibold)).foregroundStyle(tone)
-                Text(value).font(.system(size: 22, weight: .semibold).monospacedDigit())
-                Text(unit).font(.system(size: 11, weight: .medium)).foregroundStyle(dim)
+        VStack(alignment: alignment, spacing: 1) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(arrow)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(IslandTokens.arrowInk)
+                Text(value)
+                    .font(.system(size: 20, weight: bold ? .bold : .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(IslandTokens.ink)
+                Text(unit)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(IslandTokens.secondary)
             }
-            Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(dim)
+            Text(caption)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(IslandTokens.secondary)
+        }
+    }
+}
+
+@available(macOS 27.3, *)
+private struct BearerBadgeRow: View {
+    let state: LiveNetSpeedAttributes.ContentState
+
+    var body: some View {
+        let net = state.network
+        let bearer = state.offline ? "Offline" : (net?.bearer ?? "Wi-Fi")
+        let metered = net?.bearerMetered ?? false
+        let vpnOn = net?.vpnActive ?? false
+
+        HStack(spacing: 5) {
+            Text(bearer)
+                .font(.system(size: 10, weight: metered || state.offline ? .semibold : .medium))
+                .foregroundStyle(metered || state.offline ? IslandTokens.warning : IslandTokens.secondary)
+            if vpnOn && !state.offline {
+                Text("VPN")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(IslandTokens.accentLight)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(IslandTokens.accent.opacity(0.24), in: Capsule())
+            }
+        }
+    }
+}
+
+/// Concentric inset block shared by Dynamic Island `.bottom` (r=28/30) and
+/// the non-island menu bar dropdown popover (r=16).
+@available(macOS 27.3, *)
+private struct NetworkExpandedInset: View {
+    let state: LiveNetSpeedAttributes.ContentState
+    let cornerRadius: CGFloat
+
+    var body: some View {
+        let net = state.network
+        VStack(spacing: 8) {
+            upperBand(net: net)
+            Rectangle()
+                .fill(IslandTokens.hairline)
+                .frame(height: 1)
+            if net?.confirmingReset == true {
+                resetConfirmRow
+            } else {
+                Link(destination: IslandTokens.nextLensURL) {
+                    lowerLensBand(net: net)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity)
+        .background(IslandTokens.insetFill, in: RoundedRectangle(cornerRadius: cornerRadius))
+    }
+
+    @ViewBuilder
+    private func upperBand(net: LiveNetSpeedAttributes.NetworkIntel?) -> some View {
+        let confirming = net?.confirmingReset ?? false
+        HStack(spacing: 10) {
+            SparklineView(
+                down: net?.graphDown ?? [],
+                up: net?.graphUp ?? []
+            )
+            .frame(maxWidth: confirming ? 148 : 112, minHeight: 24, maxHeight: 24)
+
+            Spacer(minLength: 4)
+
+            if confirming {
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text("↓ \(net?.totalDown ?? "0 KB")  ↑ \(net?.totalUp ?? "0 KB")")
+                        .font(.system(size: 11, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(IslandTokens.ink)
+                    Text("Session since \(net?.sessionSince ?? "boot") · \(net?.activeConnections ?? 0) conn")
+                        .font(.system(size: 10, weight: .regular))
+                        .monospacedDigit()
+                        .foregroundStyle(IslandTokens.secondary)
+                }
+            } else {
+                VStack(alignment: .trailing, spacing: 1) {
+                    let pingText = net?.latencyMs.map { "\($0) ms" } ?? "— ms"
+                    let conn = net?.activeConnections ?? 0
+                    let spike = net?.latencySpike ?? false
+                    Text("\(pingText) · \(conn) conn")
+                        .font(.system(size: 11, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(spike ? IslandTokens.warning : IslandTokens.ink)
+                    let range = net?.latencyRange ?? ""
+                    Text(range.isEmpty ? "↓ \(net?.totalDown ?? "0 KB")  ↑ \(net?.totalUp ?? "0 KB")" : range)
+                        .font(.system(size: 10, weight: .regular))
+                        .monospacedDigit()
+                        .foregroundStyle(IslandTokens.secondary)
+                }
+
+                Link(destination: IslandTokens.resetPromptURL) {
+                    Text("Reset")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(IslandTokens.ink)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(IslandTokens.controlFill, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 
-    private var speedGraph: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("Speed").font(.system(size: 11, weight: .semibold)).foregroundStyle(dim)
-                Spacer()
-                Text("Peak \(card.peak)  60 s")
-                    .font(.system(size: 10, weight: .medium)).foregroundStyle(dim)
+    private var resetConfirmRow: some View {
+        HStack(spacing: 8) {
+            Text("Restart session stats?")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(IslandTokens.ink)
+            Spacer(minLength: 4)
+            Link(destination: IslandTokens.resetCancelURL) {
+                Text("Cancel")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(IslandTokens.ink)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(IslandTokens.controlFill, in: Capsule())
             }
-            let maxValue = max(4, (card.graphDown + card.graphUp).max() ?? 0)
-            GeometryReader { geo in
-                ZStack {
-                    curve(card.graphDown, maxValue: maxValue, in: geo.size)
-                        .stroke(downHue, lineWidth: 1.5)
-                    curve(card.graphUp, maxValue: maxValue, in: geo.size)
-                        .stroke(upHue, lineWidth: 1.5)
+            .buttonStyle(.plain)
+            Link(destination: IslandTokens.resetConfirmURL) {
+                Text("Reset")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(IslandTokens.warning)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(IslandTokens.warning.opacity(0.22), in: Capsule())
+                    .overlay(Capsule().stroke(IslandTokens.warning.opacity(0.55), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder
+    private func lowerLensBand(net: LiveNetSpeedAttributes.NetworkIntel?) -> some View {
+        let lens = net?.lens ?? 0
+        switch lens {
+        case 1:
+            SegmentedShareRow(
+                items: net?.appShares ?? [],
+                emptyText: "Sampling app traffic…"
+            )
+        case 2:
+            SegmentedShareRow(
+                items: net?.domainShares ?? [],
+                emptyText: "Sampling domain traffic…"
+            )
+        case 3:
+            SegmentedShareRow(
+                items: net?.protocolShares ?? [],
+                emptyText: "Sampling protocols…"
+            )
+        default:
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        let iface = (net?.vpnInterface ?? "").isEmpty ? "Direct" : "VPN · \(net!.vpnInterface)"
+                        Text(iface)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(IslandTokens.secondary)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text("\(net?.vpnPercent ?? 0)%")
+                            .font(.system(size: 11, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(IslandTokens.ink)
+                    }
+                    ProportionalBar(segments: [
+                        (Double(net?.vpnPercent ?? 0), IslandTokens.accent),
+                        (Double(max(0, 100 - (net?.vpnPercent ?? 0))), IslandTokens.hairline),
+                    ])
+                }
+                .frame(maxWidth: 116)
+
+                SegmentedShareRow(
+                    items: net?.geoShares ?? [],
+                    emptyText: "Region pending"
+                )
+            }
+        }
+    }
+}
+
+@available(macOS 27.3, *)
+private struct SegmentedShareRow: View {
+    let items: [LiveNetSpeedAttributes.Share]
+    let emptyText: String
+
+    private static let palette: [Color] = [
+        IslandTokens.accent,
+        IslandTokens.accent.opacity(0.50),
+        Color.white.opacity(0.26),
+    ]
+
+    var body: some View {
+        if items.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(emptyText)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(IslandTokens.secondary)
+                ProportionalBar(segments: [(100, IslandTokens.hairline)])
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    ForEach(Array(items.prefix(3).enumerated()), id: \.offset) { idx, item in
+                        Text("\(item.label) \(item.percent)%")
+                            .font(.system(size: 10, weight: idx == 0 ? .semibold : .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(idx == 0 ? IslandTokens.ink : IslandTokens.secondary)
+                            .lineLimit(1)
+                        if idx < min(items.count, 3) - 1 {
+                            Spacer(minLength: 2)
+                        }
+                    }
+                }
+                let segs = Array(items.prefix(3).enumerated()).map { idx, item in
+                    (Double(max(1, item.percent)), Self.palette[min(idx, Self.palette.count - 1)])
+                }
+                ProportionalBar(segments: segs)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+@available(macOS 27.3, *)
+private struct ProportionalBar: View {
+    let segments: [(weight: Double, color: Color)]
+
+    var body: some View {
+        GeometryReader { geo in
+            let total = max(1, segments.reduce(0) { $0 + $1.weight })
+            HStack(spacing: 1) {
+                ForEach(Array(segments.enumerated()), id: \.offset) { _, seg in
+                    if seg.weight > 0 {
+                        Rectangle()
+                            .fill(seg.color)
+                            .frame(width: max(2, geo.size.width * CGFloat(seg.weight / total)))
+                    }
                 }
             }
-            .frame(height: 64)
+            .clipShape(Capsule())
+        }
+        .frame(height: 4)
+    }
+}
+
+@available(macOS 27.3, *)
+private struct SparklineView: View {
+    let down: [Int]
+    let up: [Int]
+
+    var body: some View {
+        GeometryReader { geo in
+            let maxValue = max(4, (down + up).max() ?? 0)
+            ZStack {
+                curve(up, maxValue: maxValue, in: geo.size)
+                    .stroke(IslandTokens.accent.opacity(0.45), lineWidth: 1.5)
+                curve(down, maxValue: maxValue, in: geo.size)
+                    .stroke(IslandTokens.accent, lineWidth: 1.5)
+            }
         }
     }
 
@@ -270,80 +520,55 @@ struct MenuBarExpandedCard: View {
         var path = Path()
         let count = values.count
         guard count > 1, size.width > 0, size.height > 0 else { return path }
-        func point(_ i: Int, _ v: Int) -> CGPoint {
-            CGPoint(x: size.width * CGFloat(i) / CGFloat(count - 1),
-                    y: size.height * (1 - CGFloat(v) / CGFloat(maxValue)))
+        func pt(_ i: Int, _ v: Int) -> CGPoint {
+            CGPoint(
+                x: size.width * CGFloat(i) / CGFloat(count - 1),
+                y: size.height * (1 - CGFloat(v) / CGFloat(maxValue))
+            )
         }
-        path.move(to: point(0, values[0]))
-        for i in 1..<count { path.addLine(to: point(i, values[i])) }
+        path.move(to: pt(0, values[0]))
+        for i in 1..<count { path.addLine(to: pt(i, values[i])) }
         return path
     }
+}
 
-    private var interfaces: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            sectionHeader("Interfaces")
-            if card.rows.isEmpty {
-                Text("No active interfaces").font(.system(size: 11)).foregroundStyle(dim)
+/// Non-island Mac & external display menu-bar dropdown popover (360×160 pt,
+/// r=26, matching `design/screens/liveActivity.elyx` `menuBarLiveActivity`).
+@available(macOS 27.3, *)
+private struct MenuBarNetworkPopover: View {
+    let state: LiveNetSpeedAttributes.ContentState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center) {
+                ExpandedDirectionCluster(
+                    arrow: "↓",
+                    value: state.down,
+                    unit: state.resolvedDownUnit,
+                    caption: "Download",
+                    bold: true,
+                    alignment: .leading
+                )
+                Spacer(minLength: 6)
+                BearerBadgeRow(state: state)
+                Spacer(minLength: 6)
+                ExpandedDirectionCluster(
+                    arrow: "↑",
+                    value: state.up,
+                    unit: state.resolvedUpUnit,
+                    caption: "Upload",
+                    bold: false,
+                    alignment: .trailing
+                )
             }
-            ForEach(Array(card.rows.enumerated()), id: \.offset) { _, row in
-                HStack(spacing: 8) {
-                    Text(row.badge)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(dim)
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(hairline))
-                    Text(row.name).font(.system(size: 12, weight: .medium))
-                    if !row.ip.isEmpty {
-                        Text(row.ip).font(.system(size: 11).monospacedDigit())
-                            .foregroundStyle(dim)
-                    }
-                    Spacer(minLength: 8)
-                    Text("↓ \(row.down) ↑ \(row.up) \(row.unit)")
-                        .font(.system(size: 11, weight: .medium).monospacedDigit())
-                }
-            }
-            HStack {
-                Text("Connection").font(.system(size: 11)).foregroundStyle(dim)
-                Spacer()
-                Text(state.connected ? "Connected" : "Disconnected")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(state.connected ? ink : Color.orange)
-            }
-            totalRow("Total Download", arrow: "↓", value: card.totalDown)
-            totalRow("Total Upload", arrow: "↑", value: card.totalUp)
-        }
-    }
+            .padding(.horizontal, 4)
 
-    private func totalRow(_ label: String, arrow: String, value: String) -> some View {
-        HStack {
-            Text(label).font(.system(size: 11)).foregroundStyle(dim)
-            Spacer()
-            Text("\(arrow)\(value)").font(.system(size: 11, weight: .medium).monospacedDigit())
+            NetworkExpandedInset(state: state, cornerRadius: 16)
         }
-    }
-
-    private var addresses: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            sectionHeader("Addresses")
-            if !card.publicIP.isEmpty { addressRow("Public IPv4", card.publicIP) }
-            if !card.region.isEmpty { addressRow("Region", card.region) }
-            if !card.mac.isEmpty { addressRow("MAC Address", card.mac) }
-            if !card.ipv6.isEmpty { addressRow("IPv6", card.ipv6) }
-        }
-    }
-
-    private func addressRow(_ label: String, _ value: String) -> some View {
-        HStack(spacing: 8) {
-            Text(label).font(.system(size: 11)).foregroundStyle(dim)
-            Spacer()
-            Text(value).font(.system(size: 11, weight: .medium).monospacedDigit())
-                .lineLimit(1)
-                .truncationMode(.middle)
-        }
-    }
-
-    private func sectionHeader(_ text: String) -> some View {
-        Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(dim)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 26))
+        .foregroundStyle(IslandTokens.ink)
+        .environment(\.colorScheme, .dark)
     }
 }

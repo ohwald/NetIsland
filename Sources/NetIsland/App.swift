@@ -53,6 +53,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The island panel hiding itself (fullscreen, M4) must not quit the app.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
+    /// Handles deep links from the system Live Activity (`netisland://card`,
+    /// `netisland://lens/next`, `netisland://reset/prompt|confirm|cancel`).
+    func application(_ application: NSApplication, open urls: [URL]) {
+        let model = IslandWindowController.shared.model
+        for url in urls where url.scheme == "netisland" {
+            switch (url.host, url.path) {
+            case ("card", _):
+                model.setExpanded(true)
+            case ("lens", "/next"), ("lens", ""):
+                model.cycleIslandLens()
+            case ("reset", "/prompt"), ("reset", ""):
+                model.requestResetConfirmation()
+            case ("reset", "/confirm"):
+                model.confirmResetTotals()
+            case ("reset", "/cancel"):
+                model.cancelResetConfirmation()
+            default:
+                break
+            }
+        }
+    }
+
     /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {
         SystemIslandHook.deactivate?()

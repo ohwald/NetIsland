@@ -5,43 +5,50 @@ import Foundation
 /// matches activities to the rendering extension by type name, and the
 /// ContentState travels as Codable JSON — the two declarations must stay
 /// field-identical (see ActivityKit/NetSpeedActivityWidget.swift).
-/// The state carries the whole island card (S-040): the compact pill reads
-/// down/up/unit; the expanded dropdown card reads the rest.
+///
+/// Backwards compatibility: every field added beyond the original
+/// `down/up/unit/offline` MUST be optional so WidgetKit can re-decode
+/// archived activities from older builds without dropping the whole pill.
 nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
-    /// The expanded dropdown card (S-040). OPTIONAL on purpose: WidgetKit
-    /// re-decodes archived activities with the CURRENT extension code, and
-    /// a required new key makes pre-card archives fail to decode — the
-    /// whole pill then renders nothing. An optional field decodes as nil
-    /// for those, and the views fall back to the compact readout.
-    struct Card: Codable, Hashable {
-        var graphDown: [Int]
-        var graphUp: [Int]
-        var peak: String
-        var rows: [Row]
-        var totalDown: String
-        var totalUp: String
-        var publicIP: String
-        var region: String
-        var mac: String
-        var ipv6: String
-        var connected: Bool
+    struct Share: Codable, Hashable {
+        var label: String
+        var percent: Int
     }
 
-    struct Row: Codable, Hashable {
-        var name: String
-        var badge: String
-        var ip: String
-        var down: String
-        var up: String
-        var unit: String
+    struct NetworkIntel: Codable, Hashable {
+        var bearer: String
+        var bearerMetered: Bool
+        var vpnActive: Bool
+        var vpnInterface: String
+        var vpnPercent: Int
+        var latencyMs: Int?
+        var latencyRange: String
+        var latencySpike: Bool
+        var activeConnections: Int
+        var lens: Int
+        var confirmingReset: Bool
+        var sessionSince: String
+        var totalDown: String
+        var totalUp: String
+        var graphDown: [Int]
+        var graphUp: [Int]
+        var geoShares: [Share]
+        var appShares: [Share]
+        var domainShares: [Share]
+        var protocolShares: [Share]
     }
 
     struct ContentState: Codable, Hashable {
         var down: String
+        var downUnit: String?
         var up: String
+        var upUnit: String?
         var unit: String
+        var minimalArrow: String?
+        var minimalDigits: String?
+        var minimalUnit: String?
         var offline: Bool
-        var card: Card?
+        var network: NetworkIntel?
     }
     var interfaceName: String
 }
@@ -53,20 +60,13 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
 @MainActor @available(macOS 27.3, *)
 enum SystemIslandActivity {
     private struct ActivityBox: @unchecked Sendable {
-        // Main-thread-only by design: the box exists so the update/end
-        // Tasks can hold the reference without a sending error.
         let activity: Activity<LiveNetSpeedAttributes>?
     }
 
     private nonisolated(unsafe) static var activity: Activity<LiveNetSpeedAttributes>?
     private nonisolated(unsafe) static var retryTask: Task<Void, Never>?
-    /// Backoff for activation retries after a failure (seconds). A failed
-    /// attempt makes the system flash a loading pill in the menu bar, so
-    /// the intervals grow quickly and then cap at 10 minutes — the loop
-    /// runs while the toggle is on, self-healing rebuilds and sleep/wake.
     private static let retryDelays: [UInt64] = [30, 60, 120, 240, 480, 600]
 
-    /// The ActivityKit overlay's install hook — see ActivityKit/README.md.
     static func install() {
         SystemIslandHook.activate = { activate() }
         SystemIslandHook.update = { snapshot in update(snapshot) }
@@ -74,22 +74,27 @@ enum SystemIslandActivity {
         if UserDefaults.standard.bool(forKey: "systemIsland") { activate() }
     }
 
+    private static func initialState() -> LiveNetSpeedAttributes.ContentState {
+        LiveNetSpeedAttributes.ContentState(
+            down: "0.0", downUnit: "KB/s",
+            up: "0.0", upUnit: "KB/s",
+            unit: "KB/s",
+            minimalArrow: "↓", minimalDigits: "0", minimalUnit: "K",
+            offline: false,
+            network: nil
+        )
+    }
+
     private static func activate() {
         guard activity == nil else { return }
         endStaleActivities()
         let attributes = LiveNetSpeedAttributes(interfaceName: "—")
-        let state = LiveNetSpeedAttributes.ContentState(
-            down: "0.0", up: "0.0", unit: "KB/s", offline: false,
-            card: nil
-        )
         do {
             activity = try Activity.request(
                 attributes: attributes,
-                content: .init(state: state, staleDate: nil)
+                content: .init(state: initialState(), staleDate: nil)
             )
         } catch let error as ActivityAuthorizationError {
-            // unsupportedTarget is opaque alone; the system's own reason and
-            // recovery text name the actual gate (27.3).
             print("ISLAND activity request failed: \(error) — " +
                 "reason: \(error.failureReason ?? "none"), " +
                 "recovery: \(error.recoverySuggestion ?? "none")")
@@ -99,11 +104,6 @@ enum SystemIslandActivity {
         }
     }
 
-    /// Re-requests the activity on a backoff schedule until it lands. The
-    /// gate re-cools on every rebuild (chronod drops the renderer record)
-    /// and the warm-up takes tens of minutes — the loop caps at 10-minute
-    /// intervals and runs while the toggle is on, so the pill self-heals
-    /// after rebuilds AND after sleep/wake. Cancelled on deactivate.
     private static func scheduleActivationRetry() {
         retryTask?.cancel()
         retryTask = Task { @MainActor in
@@ -116,13 +116,9 @@ enum SystemIslandActivity {
                 attempt += 1
                 do {
                     let attributes = LiveNetSpeedAttributes(interfaceName: "—")
-                    let state = LiveNetSpeedAttributes.ContentState(
-                        down: "0.0", up: "0.0", unit: "KB/s", offline: false,
-                        card: nil
-                    )
                     activity = try Activity.request(
                         attributes: attributes,
-                        content: .init(state: state, staleDate: nil)
+                        content: .init(state: initialState(), staleDate: nil)
                     )
                     print("ISLAND activity request succeeded on retry \(attempt) (delay \(delay)s)")
                     return
@@ -133,10 +129,6 @@ enum SystemIslandActivity {
         }
     }
 
-    /// A killed process leaves its activity orphaned, and the system keeps
-    /// rendering the last payload forever — a frozen, wrong readout. The
-    /// system matches activities by app + attributes type, so any of our
-    /// processes can end any past instance's leftovers before requesting.
     private static func endStaleActivities() {
         let stale = Activity<LiveNetSpeedAttributes>.activities
         print("ISLAND stale activities = \(stale.count)")
@@ -151,25 +143,35 @@ enum SystemIslandActivity {
             guard let activity = box.activity else { return }
             let state = LiveNetSpeedAttributes.ContentState(
                 down: snapshot.down,
+                downUnit: snapshot.downUnit,
                 up: snapshot.up,
-                unit: snapshot.unit,
+                upUnit: snapshot.upUnit,
+                unit: snapshot.downUnit,
+                minimalArrow: snapshot.minimalArrow,
+                minimalDigits: snapshot.minimalDigits,
+                minimalUnit: snapshot.minimalUnit,
                 offline: snapshot.offline,
-                card: LiveNetSpeedAttributes.Card(
-                    graphDown: snapshot.graphDown,
-                    graphUp: snapshot.graphUp,
-                    peak: snapshot.peak,
-                    rows: snapshot.rows.map {
-                        LiveNetSpeedAttributes.Row(
-                            name: $0.name, badge: $0.badge, ip: $0.ip,
-                            down: $0.down, up: $0.up, unit: $0.unit)
-                    },
+                network: LiveNetSpeedAttributes.NetworkIntel(
+                    bearer: snapshot.bearer,
+                    bearerMetered: snapshot.bearerMetered,
+                    vpnActive: snapshot.vpnActive,
+                    vpnInterface: snapshot.vpnInterface,
+                    vpnPercent: snapshot.vpnPercent,
+                    latencyMs: snapshot.latencyMs,
+                    latencyRange: snapshot.latencyRange,
+                    latencySpike: snapshot.latencySpike,
+                    activeConnections: snapshot.activeConnections,
+                    lens: snapshot.lens,
+                    confirmingReset: snapshot.confirmingReset,
+                    sessionSince: snapshot.sessionSince,
                     totalDown: snapshot.totalDown,
                     totalUp: snapshot.totalUp,
-                    publicIP: snapshot.publicIP,
-                    region: snapshot.region,
-                    mac: snapshot.mac,
-                    ipv6: snapshot.ipv6,
-                    connected: snapshot.connected
+                    graphDown: snapshot.graphDown,
+                    graphUp: snapshot.graphUp,
+                    geoShares: snapshot.geoShares.map { .init(label: $0.label, percent: $0.percent) },
+                    appShares: snapshot.appShares.map { .init(label: $0.label, percent: $0.percent) },
+                    domainShares: snapshot.domainShares.map { .init(label: $0.label, percent: $0.percent) },
+                    protocolShares: snapshot.protocolShares.map { .init(label: $0.label, percent: $0.percent) }
                 )
             )
             await activity.update(

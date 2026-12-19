@@ -10,7 +10,8 @@ No sidebar, no document window. The toolbar/sidebar rules apply to Settings only
 Two states, no navigation:
 1. **Flanks** (collapsed): ↓download left of the notch, ↑upload right —
    native menu-bar ink, the notch itself never painted over. Hovering
-   materializes the black island (with the region in the notch area).
+   materializes the black wing leftward to open the 56 pt region slot
+   beside ↓ (the hardware notch itself stays clear).
 2. **Card** (expanded, click): graph, interface rows, region, public IP,
    totals.
 No pages, at most one level.
@@ -86,8 +87,23 @@ state, nothing that costs battery.
   xcodebuild；若 beta 实测系统仍拒绝托管自签扩展，再评估 Apple
   Development 证书（见调研的分水岭测试）。
 
-### 不做（明确出界）
+### 不做（明确出界）与系统岛内容边界
 - 不降低 27.3 运行时门禁（27.2 菜单栏的第三方 pill 来自 iPhone
   Mirroring，Mac API 确实 27.3 才有）。
-- 不在系统 pill 里塞图表/明细 —— compact 保持 ↓/↑ 两簇，expanded 保持
-  接口名一行；深度交互留在自家卡片（HIG：expanded 至多一个交互元素）。
+- **不复用 596 pt 的 NSPanel 详情卡片**做系统岛 expanded：系统岛是 84–160 pt
+  动态高度的速览表面（44 pt 外圆角、环绕摄像头、无 32 pt 额头、至多 1 个交互控件、
+  不暴露公网 IP / MAC 等敏感地址）。
+- **单位按方向拆开**（`downValue`/`downUnit` + `upValue`/`upUnit`）：compact 用
+  HIG 建议的短单位（`↓ 18.6M` | `↑ 3.1K`）保持左右等宽贴紧摄像头；expanded 用完整
+  分向单位（`↓ 18.6 MB/s` / `↑ 3.1 KB/s`）。
+- **Expanded 聚焦纯网络情报（4 组可切换视图 + 连接数 + 内联重置确认）**（见 `design/screens/liveActivity.elyx`）：
+  不放 CPU/内存等无关系统指标；`.center` 标明链路媒介（`Wi-Fi` / `Ethernet` /
+  `5G Hotspot` 计费告警 + `VPN` 标识），底部同心内嵌区（30 pt 圆角）上排常驻 60 s
+  速率折线 + 延迟与**活跃连接数**（`24 ms · 48 conn` / `18–31 ms ±3`）+ `Reset` 控件，
+  下排按单维度呈现（严格守住 160 pt 高度上限），支持 4 种网络占比视图切换：
+  1. **VPN 分流 & 区域占比**：`VPN · utun4` 分流占比 + 最近访问 IP 区域分段条；
+  2. **按应用流量占比**：Top 应用流量分段占比条（如 `Chrome 48%` / `Xcode 29%`）；
+  3. **按域名流量占比**：Top 域名流量分段占比条（支持锁屏隐藏敏感域名）；
+  4. **访问协议占比**：`QUIC / H3`、`TLS / H2`、`DNS / Other` 分段占比条；
+  点击 `Reset` 后下排就地变形为 **“是否重新开始统计？”**（`Cancel` / `Reset`）内联
+  确认，不弹模态窗、不遮挡实时网速；深度明细/复制/设置/退出留在 NSPanel 卡片。

@@ -14,6 +14,10 @@
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSPrincipalClass</key><string>NSApplication</string>
-	<key>NSSupportsLiveActivities</key><true/>
-	<key>NSSupportsLiveActivitiesFrequentUpdates</key><true/>
+<key>NSSupportsLiveActivities</key><true/>
+<key>NSSupportsLiveActivitiesFrequentUpdates</key><true/>
+<key>CFBundleURLTypes</key><array><dict>
+	<key>CFBundleURLName</key><string>com.nux.netisland</string>
+	<key>CFBundleURLSchemes</key><array><string>netisland</string></array>
+</dict></array>
 </dict></plist>

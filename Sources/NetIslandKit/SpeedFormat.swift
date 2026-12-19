@@ -32,4 +32,26 @@ public enum SpeedFormat {
                                   _ b: (value: String, unit: String)) -> String? {
         a.unit == b.unit ? a.unit : nil
     }
+
+    /// Shortened single-letter unit for Dynamic Island compact/minimal slots
+    /// (HIG recommends shortened units to keep leading & trailing balanced):
+    /// "KB/s" → "K", "MB/s" → "M", "GB/s" → "G", "TB/s" → "T".
+    public static func shortUnit(_ unit: String) -> String {
+        guard let first = unit.first else { return "" }
+        return String(first)
+    }
+
+    /// Dominant live speed for Dynamic Island minimal (37–45×37 pt) and
+    /// limited-width (28×28 pt) presentations: e.g. 18.6 MB/s down, 3.1 KB/s
+    /// up → ("↓", "19", "M"). Rounds to an integer so it stays legible inside
+    /// a 45 pt oval without tiny text.
+    public static func minimal(down: Double, up: Double)
+        -> (arrow: String, digits: String, unit: String)
+    {
+        let dominant = down >= up ? down : up
+        let arrow = down >= up ? "↓" : "↑"
+        let formatted = format(dominant)
+        let rounded = Int((Double(formatted.value) ?? 0).rounded())
+        return (arrow, "\(rounded)", shortUnit(formatted.unit))
+    }
 }
