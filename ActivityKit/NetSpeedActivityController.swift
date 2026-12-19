@@ -59,6 +59,12 @@ enum SystemIslandActivity {
     }
 
     private nonisolated(unsafe) static var activity: Activity<LiveNetSpeedAttributes>?
+    private nonisolated(unsafe) static var retryTask: Task<Void, Never>?
+    /// Backoff for activation retries after a failure (seconds). A failed
+    /// attempt makes the system flash a loading pill in the menu bar, so
+    /// the intervals grow quickly and then cap at 10 minutes — the loop
+    /// runs while the toggle is on, self-healing rebuilds and sleep/wake.
+    private static let retryDelays: [UInt64] = [30, 60, 120, 240, 480, 600]
 
     /// The ActivityKit overlay's install hook — see ActivityKit/README.md.
     static func install() {
@@ -83,16 +89,47 @@ enum SystemIslandActivity {
             )
         } catch let error as ActivityAuthorizationError {
             // unsupportedTarget is opaque alone; the system's own reason and
-            // recovery text name the actual gate (27.3). No automatic
-            // retry: each request attempt makes the system flash a loading
-            // pill in the menu bar, and attempts do not open the gate —
-            // the cache warms on its own schedule. The Settings toggle
-            // (off/on) is the manual retry.
+            // recovery text name the actual gate (27.3).
             print("ISLAND activity request failed: \(error) — " +
                 "reason: \(error.failureReason ?? "none"), " +
                 "recovery: \(error.recoverySuggestion ?? "none")")
+            scheduleActivationRetry()
         } catch {
             print("ISLAND activity request failed: \(error)")
+        }
+    }
+
+    /// Re-requests the activity on a backoff schedule until it lands. The
+    /// gate re-cools on every rebuild (chronod drops the renderer record)
+    /// and the warm-up takes tens of minutes — the loop caps at 10-minute
+    /// intervals and runs while the toggle is on, so the pill self-heals
+    /// after rebuilds AND after sleep/wake. Cancelled on deactivate.
+    private static func scheduleActivationRetry() {
+        retryTask?.cancel()
+        retryTask = Task { @MainActor in
+            var attempt = 0
+            while !Task.isCancelled {
+                let delay = retryDelays[min(attempt, retryDelays.count - 1)]
+                try? await Task.sleep(for: .seconds(delay))
+                if Task.isCancelled { return }
+                guard activity == nil else { return }
+                attempt += 1
+                do {
+                    let attributes = LiveNetSpeedAttributes(interfaceName: "—")
+                    let state = LiveNetSpeedAttributes.ContentState(
+                        down: "0.0", up: "0.0", unit: "KB/s", offline: false,
+                        card: nil
+                    )
+                    activity = try Activity.request(
+                        attributes: attributes,
+                        content: .init(state: state, staleDate: nil)
+                    )
+                    print("ISLAND activity request succeeded on retry \(attempt) (delay \(delay)s)")
+                    return
+                } catch {
+                    print("ISLAND activity retry \(attempt) (delay \(delay)s) failed: \(error)")
+                }
+            }
         }
     }
 
@@ -142,6 +179,8 @@ enum SystemIslandActivity {
     }
 
     private static func deactivate() {
+        retryTask?.cancel()
+        retryTask = nil
         let box = ActivityBox(activity: activity)
         Task { @MainActor in
             guard let running = box.activity else { return }
