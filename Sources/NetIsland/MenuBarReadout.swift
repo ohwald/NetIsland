@@ -140,7 +140,9 @@ final class ReadoutView: NSView {
             .font: rowFont, .foregroundColor: NSColor.labelColor,
         ]))
         s.append(NSAttributedString(string: " " + unit, attributes: [
-            .font: unitFont, .foregroundColor: NSColor.secondaryLabelColor,
+            // secondaryLabelColor drops too faint over colored/dark wallpapers;
+            // labelColor at 72% stays crisp in both light and dark menu bars.
+            .font: unitFont, .foregroundColor: NSColor.labelColor.withAlphaComponent(0.72),
         ]))
         return s
     }

@@ -72,13 +72,16 @@ final class IslandModel {
     private(set) var hovered = false
     /// A fullscreen app covers the notch screen: the island hides.
     private(set) var fullscreen = false
-    /// The system Live Activity owns the collapsed readout (S-038): the
-    /// model keeps sampling and the card still opens, but the flanks render
-    /// nothing — one readout, never two. Written by the Settings toggle.
-    private(set) var systemIslandActive = false
+    /// The single mutually exclusive collapsed presentation mode:
+    /// - `.systemPill`: macOS 27.3+ Live Activity capsule / Dynamic Island
+    /// - `.notchLeft`: both ↓ and ↑ left of the notch
+    /// - `.notchFlanks`: ↓ left, ↑ right of the notch (14″/16″/pill fallback)
+    /// - `.menuBarIcons`: two-row iStat-style readout inside menu bar icons
+    private(set) var displayMode: DisplayMode = .notchFlanks
+    /// True when the system Live Activity owns the readout (compat view).
+    var systemIslandActive: Bool { displayMode.showsSystemPill }
     /// Active network bearer from NWPathMonitor (Wi-Fi / Ethernet / 5G Hotspot).
     private(set) var bearer: NetworkBearer = .wifi
-    /// Active Live Activity breakdown lens (Route/Geo, Apps, Domains, Protocols).
     private(set) var liveActivityLens: LiveActivityLens = .routeGeo
     /// Inline reset confirmation prompt shown inside the Live Activity inset.
     private(set) var confirmingReset = false
@@ -104,14 +107,47 @@ final class IslandModel {
     /// menu does, so the expanded status icons stay legible and clickable.
     private(set) var menuBarOverflowExpanded = false
 
-    /// S-038: the system-island toggle reaches the model at once (no
-    /// relaunch): the flanks yield to the system's pill, the card stays.
-    func setSystemIslandActive(_ value: Bool) {
-        guard systemIslandActive != value else { return }
-        systemIslandActive = value
-        onSystemIslandChange?(value)
+    /// Single point of truth for switching between the four mutually exclusive
+    /// display modes. Always tears down the inactive surfaces immediately so
+    /// two readouts can never coexist.
+    func setDisplayMode(_ mode: DisplayMode, persist: Bool = true) {
+        let supportsPill: Bool
+        if #available(macOS 27.3, *) { supportsPill = true } else { supportsPill = false }
+        let resolved = mode == .systemPill && !supportsPill ? .notchFlanks : mode
+        displayMode = resolved
+        if persist {
+            UserDefaults.standard.set(resolved.rawValue, forKey: "displayMode")
+            UserDefaults.standard.set(resolved.showsSystemPill, forKey: "systemIsland")
+            UserDefaults.standard.set(resolved.showsMenuBarItem, forKey: "menuBarItem")
+        }
+        applyDisplayMode()
     }
 
+    /// Reconciles every readout surface (Live Activity, NSStatusItem, NSPanel)
+    /// to the active `displayMode`. Called at launch and on every mode switch.
+    func applyDisplayMode() {
+        MenuBarReadout.shared.setEnabled(displayMode.showsMenuBarItem)
+        if displayMode.showsMenuBarItem {
+            publishMenuBar()
+        }
+        if displayMode.showsSystemPill {
+            SystemIslandHook.activate?()
+            publishSystemIsland()
+        } else {
+            SystemIslandHook.deactivate?()
+        }
+        if displayMode.forcesLeftOnly {
+            leftOnly = true
+            dodgeRight = 0
+        }
+        onDisplayModeChange?(displayMode)
+        onSystemIslandChange?(displayMode.showsSystemPill)
+    }
+
+    /// Legacy S-038 adapter kept for SelfTest compatibility.
+    func setSystemIslandActive(_ value: Bool) {
+        setDisplayMode(value ? .systemPill : .notchFlanks, persist: false)
+    }
     func setMenuBarOverflowExpanded(_ value: Bool) {
         guard menuBarOverflowExpanded != value else { return }
         menuBarOverflowExpanded = value
@@ -136,6 +172,17 @@ final class IslandModel {
             flankSource = FlankSource(
                 rawValue: UserDefaults.standard.string(forKey: "flankSource") ?? "") ?? .total
         }
+        if Snapshot.isActive {
+            displayMode = .notchFlanks
+        } else {
+            let supportsPill: Bool
+            if #available(macOS 27.3, *) { supportsPill = true } else { supportsPill = false }
+            displayMode = DisplayMode.resolved(
+                UserDefaults.standard.string(forKey: "displayMode"),
+                supportsSystemPill: supportsPill
+            )
+        }
+        if displayMode.forcesLeftOnly { leftOnly = true }
         // The totals reset baseline survives relaunch; reboots re-baseline
         // automatically because the kernel counters restart near zero.
         totalsBaselineIn = UserDefaults.standard.double(forKey: "totalsBaselineIn")
@@ -215,6 +262,8 @@ final class IslandModel {
     /// Called when the fullscreen verdict flips; the controller orders the
     /// panel out and back.
     var onFullscreenChange: ((Bool) -> Void)?
+    /// Called whenever the mutually exclusive display mode changes.
+    var onDisplayModeChange: ((DisplayMode) -> Void)?
     /// Called by the view on toggle; the window controller resizes the panel.
     var onExpandedChange: ((Bool) -> Void)?
     /// Fired exactly when the staged collapse lands (the flanks swap in):

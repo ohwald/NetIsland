@@ -1,21 +1,38 @@
+import NetIslandKit
 import SwiftUI
 
-/// The Settings window (Command-Comma). NetIsland v1 has one topic:
-/// appearance. The form sizes to its content, so the window grows to fit and
-/// shows no scroll bar it does not need.
+/// The Settings window (Command-Comma). One single Display Mode picker enforces
+/// mutual exclusion across the four readout surfaces: System capsule (hero on
+/// macOS 27.3+), Left of notch, Notch flanks, and Menu bar icons.
 struct SettingsView: View {
+    @AppStorage("displayMode") private var storedMode = Self.defaultModeRaw
+
+    private static var defaultModeRaw: String {
+        if #available(macOS 27.3, *) { return DisplayMode.systemPill.rawValue }
+        return DisplayMode.notchFlanks.rawValue
+    }
+
+    private var activeMode: DisplayMode {
+        let supportsPill: Bool
+        if #available(macOS 27.3, *) { supportsPill = true } else { supportsPill = false }
+        return DisplayMode.resolved(storedMode, supportsSystemPill: supportsPill)
+    }
+
     var body: some View {
         Form {
-            Section("Menu bar") {
-                MenuBarItemSettings()
-                DodgeSettings()
+            Section("Display mode") {
+                DisplayModeSettings(storedMode: $storedMode)
             }
-            Section("Display") {
-                DisplaySettings()
-            }
-            if #available(macOS 27.3, *) {
-                Section("System island") {
-                    SystemIslandSettings()
+            if activeMode.showsNSPanelFlanks {
+                Section("Notch layout") {
+                    DisplaySettings(mode: activeMode)
+                    if activeMode == .notchFlanks {
+                        DodgeSettings()
+                    }
+                }
+            } else {
+                Section("Speeds") {
+                    FlankSourcePicker()
                 }
             }
             Section("Appearance") {
@@ -29,14 +46,43 @@ struct SettingsView: View {
     }
 }
 
-/// The person chooses which display the island uses. No auto-detection:
-/// multi-display arrangements vary too much (cloned status items on a
-/// secondary menu bar, unreliable AX measurement on 27.2).
-struct DisplaySettings: View {
-    @AppStorage("islandPlacement") private var placement = "notched"
-    @AppStorage("avoidOverflowIcons") private var avoidOverflow = false
+/// Mutually exclusive selector for the four collapsed presentation modes.
+struct DisplayModeSettings: View {
+    @Binding var storedMode: String
+
+    private var availableModes: [DisplayMode] {
+        if #available(macOS 27.3, *) {
+            return DisplayMode.available(supportsSystemPill: true)
+        }
+        return DisplayMode.available(supportsSystemPill: false)
+    }
+
+    var body: some View {
+        Picker("Show speeds in", selection: $storedMode) {
+            ForEach(availableModes, id: \.rawValue) { mode in
+                Text(label(for: mode)).tag(mode.rawValue)
+            }
+        }
+        .onChange(of: storedMode) { _, newValue in
+            let supportsPill: Bool
+            if #available(macOS 27.3, *) { supportsPill = true } else { supportsPill = false }
+            let resolved = DisplayMode.resolved(newValue, supportsSystemPill: supportsPill)
+            IslandWindowController.shared.model.setDisplayMode(resolved)
+        }
+    }
+
+    private func label(for mode: DisplayMode) -> String {
+        switch mode {
+        case .systemPill:   return "System capsule (Dynamic Island)"
+        case .notchLeft:    return "Left of notch"
+        case .notchFlanks:  return "Notch flanks (left & right)"
+        case .menuBarIcons: return "Menu bar icons"
+        }
+    }
+}
+
+struct FlankSourcePicker: View {
     @AppStorage("flankSource") private var flankSource = FlankSource.total.rawValue
-    @State private var granted = AXExtras.trusted
 
     var body: some View {
         Picker("Speeds show", selection: $flankSource) {
@@ -48,6 +94,19 @@ struct DisplaySettings: View {
             IslandWindowController.shared.model
                 .setFlankSource(FlankSource(rawValue: newValue) ?? .total)
         }
+    }
+}
+
+/// Options specific to the self-drawn NSPanel notch modes (`.notchLeft` /
+/// `.notchFlanks`). Hidden when System capsule or Menu bar icons owns the bar.
+struct DisplaySettings: View {
+    let mode: DisplayMode
+    @AppStorage("islandPlacement") private var placement = "notched"
+    @AppStorage("avoidOverflowIcons") private var avoidOverflow = false
+    @State private var granted = AXExtras.trusted
+
+    var body: some View {
+        FlankSourcePicker()
         Picker("Show island on", selection: $placement) {
             Text("Notched display").tag("notched")
             Text("Main display (pill)").tag("main")
@@ -57,8 +116,6 @@ struct DisplaySettings: View {
         }
         Toggle("Hide speeds when menu bar icons expand", isOn: $avoidOverflow)
             .onChange(of: avoidOverflow) { _, newValue in
-                // Only a person turning this on triggers the one-time
-                // Accessibility prompt — never at launch.
                 if newValue { AXExtras.requestAccessibility() }
                 IslandWindowController.shared.refreshOverflowMonitoring()
             }
@@ -88,40 +145,7 @@ struct DisplaySettings: View {
     }
 }
 
-/// The system Live Activity (menu bar / Dynamic Island, macOS 27.3+):
-/// shows the live speeds rendered by the system with its own springs.
-/// Hidden on older systems — the overlay cannot run there.
-struct SystemIslandSettings: View {
-    @AppStorage("systemIsland") private var systemIsland = false
-
-    var body: some View {
-        Toggle("Show speeds in the system island", isOn: $systemIsland)
-            .onChange(of: systemIsland) { _, on in
-                // S-038: immediate, no relaunch — the seam requests/ends the
-                // Live Activity and the collapsed flanks yield at once.
-                IslandWindowController.shared.model.setSystemIslandActive(on)
-                if on { SystemIslandHook.activate?() }
-                else { SystemIslandHook.deactivate?() }
-            }
-    }
-}
-
-/// S-039: an iStat-style two-row readout in the system status area beside
-/// the other icons (down over up), independent of the island readout.
-struct MenuBarItemSettings: View {
-    @AppStorage("menuBarItem") private var menuBarItem = false
-
-    var body: some View {
-        Toggle("Show speeds with the menu bar icons", isOn: $menuBarItem)
-            .onChange(of: menuBarItem) { _, on in
-                MenuBarReadout.shared.setEnabled(on)
-                if on { IslandWindowController.shared.model.publishMenuBar() }
-            }
-    }
-}
-
-/// Icon dodging needs the Accessibility grant; show its state and a button
-/// that opens the right pane, polling while the view is visible.
+/// Icon dodging needs the Accessibility grant; shown only in `.notchFlanks`.
 struct DodgeSettings: View {
     @AppStorage("dodgeIcons") private var dodgeIcons = true
     @State private var granted = AXExtras.granted

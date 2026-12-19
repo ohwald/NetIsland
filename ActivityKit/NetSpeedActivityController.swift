@@ -71,7 +71,6 @@ enum SystemIslandActivity {
         SystemIslandHook.activate = { activate() }
         SystemIslandHook.update = { snapshot in update(snapshot) }
         SystemIslandHook.deactivate = { deactivate() }
-        if UserDefaults.standard.bool(forKey: "systemIsland") { activate() }
     }
 
     private static func initialState() -> LiveNetSpeedAttributes.ContentState {
@@ -184,10 +183,14 @@ enum SystemIslandActivity {
         retryTask?.cancel()
         retryTask = nil
         let box = ActivityBox(activity: activity)
-        Task { @MainActor in
-            guard let running = box.activity else { return }
-            await running.end(nil, dismissalPolicy: .immediate)
-        }
         activity = nil
+        Task { @MainActor in
+            if let running = box.activity {
+                await running.end(nil, dismissalPolicy: .immediate)
+            }
+            for old in Activity<LiveNetSpeedAttributes>.activities {
+                await old.end(nil, dismissalPolicy: .immediate)
+            }
+        }
     }
 }

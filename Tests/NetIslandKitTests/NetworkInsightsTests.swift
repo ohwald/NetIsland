@@ -172,4 +172,22 @@ struct NetworkInsightsTests {
         #expect(NettopParser.isPrivateOrFakeIP("192.168.1.42"))
         #expect(!NettopParser.isPrivateOrFakeIP("140.82.114.4"))
     }
+
+    @Test func displayModesAreStrictlyMutuallyExclusive() {
+        // Every mode activates EXACTLY ONE readout surface — never two or zero.
+        for mode in DisplayMode.allCases {
+            let activeSurfaces = [
+                mode.showsSystemPill,
+                mode.showsMenuBarItem,
+                mode.showsNSPanelFlanks,
+            ].filter { $0 }.count
+            #expect(activeSurfaces == 1)
+        }
+        // Hero default on 27.3+ is systemPill; older macOS falls back to notchFlanks.
+        #expect(DisplayMode.resolved(nil, supportsSystemPill: true) == .systemPill)
+        #expect(DisplayMode.resolved(nil, supportsSystemPill: false) == .notchFlanks)
+        #expect(DisplayMode.resolved("systemPill", supportsSystemPill: false) == .notchFlanks)
+        #expect(DisplayMode.available(supportsSystemPill: true).count == 4)
+        #expect(DisplayMode.available(supportsSystemPill: false).count == 3)
+    }
 }

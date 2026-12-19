@@ -546,12 +546,42 @@ enum SelfTest {
             MenuBarReadout.shared.setEnabled(false)
             check("menu bar item disappears when turned off (S-039)",
                   MenuBarReadout.shared.statusItem == nil)
+
+            // Four mutually exclusive display modes: switching tears down every
+            // inactive surface immediately so two readouts never coexist.
+            let savedDisplayMode = UserDefaults.standard.object(forKey: "displayMode")
+            model.setDisplayMode(.menuBarIcons, persist: false)
+            check("menuBarIcons mode enables status item and suppresses NSPanel flanks",
+                  MenuBarReadout.shared.statusItem != nil
+                      && !model.displayMode.showsNSPanelFlanks
+                      && !model.displayMode.showsSystemPill)
+            model.setDisplayMode(.notchLeft, persist: false)
+            check("notchLeft mode disables status item and forces left-only",
+                  MenuBarReadout.shared.statusItem == nil
+                      && model.displayMode.showsNSPanelFlanks
+                      && model.leftOnly)
+            model.setDisplayMode(.systemPill, persist: false)
+            check("systemPill mode disables status item and hides NSPanel flanks",
+                  MenuBarReadout.shared.statusItem == nil
+                      && !model.displayMode.showsNSPanelFlanks
+                      && model.displayMode.showsSystemPill)
+            if let savedDisplayMode {
+                UserDefaults.standard.set(savedDisplayMode, forKey: "displayMode")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "displayMode")
+            }
             if let savedMenuBar {
                 UserDefaults.standard.set(savedMenuBar, forKey: "menuBarItem")
             } else {
                 UserDefaults.standard.removeObject(forKey: "menuBarItem")
             }
-            MenuBarReadout.shared.setEnabled(UserDefaults.standard.bool(forKey: "menuBarItem"))
+            let supportsPill: Bool
+            if #available(macOS 27.3, *) { supportsPill = true } else { supportsPill = false }
+            model.setDisplayMode(
+                DisplayMode.resolved(UserDefaults.standard.string(forKey: "displayMode"),
+                                     supportsSystemPill: supportsPill),
+                persist: false
+            )
 
             emit(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)

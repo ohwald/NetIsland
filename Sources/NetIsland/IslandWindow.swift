@@ -262,9 +262,13 @@ final class IslandWindowController: NSObject {
         model.onFullscreenChange = { [weak self] hidden in
             MainActor.assumeIsolated { self?.setFullscreen(hidden) }
         }
+        model.onDisplayModeChange = { [weak self] _ in
+            MainActor.assumeIsolated { self?.applyDisplayModeChange() }
+        }
         model.onSystemIslandChange = { [weak self] _ in
             MainActor.assumeIsolated { self?.syncSystemIslandPassThrough() }
         }
+        syncSystemIslandPassThrough()
         let dodgeTimer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshDodge() }
         }
@@ -633,15 +637,35 @@ final class IslandWindowController: NSObject {
                                            dodgeRight: model.dodgeRight)
     }
 
-    /// S-038: while the system Live Activity owns the collapsed readout the
-    /// panel renders nothing and must not eat clicks either — the system
-    /// pill and any icons behind stay clickable. The expanded card always
-    /// takes the mouse back.
+    /// While `.systemPill` or `.menuBarIcons` owns the collapsed readout, the
+    /// NSPanel renders nothing and MUST be click-through (`passThroughAll`) so
+    /// the system pill and icons stay clickable. The expanded card always takes
+    /// the mouse back.
     private func syncSystemIslandPassThrough() {
         guard let container = panel?.contentView as? GapPassThroughContainer else { return }
-        container.passThroughAll = model.systemIslandActive && !model.expanded
+        container.passThroughAll = !model.displayMode.showsNSPanelFlanks && !model.expanded
     }
 
+    /// Re-syncs pass-through and collapsed notch geometry whenever the user
+    /// switches between the four display modes.
+    private func applyDisplayModeChange() {
+        syncSystemIslandPassThrough()
+        guard let panel, !model.expanded, !model.pill,
+              let screen = (panel.screen ?? Self.notchScreen ?? NSScreen.main) else { return }
+        if model.displayMode == .notchLeft {
+            applyLayout((dodge: 0, leftOnly: true), panel: panel, on: screen)
+        } else if model.displayMode == .notchFlanks {
+            // Immediately spread to left+right unless dodge decides otherwise.
+            let dodgeOn = UserDefaults.standard.object(forKey: "dodgeIcons") == nil
+                || UserDefaults.standard.bool(forKey: "dodgeIcons")
+            if !dodgeOn {
+                applyLayout((dodge: 0, leftOnly: false), panel: panel, on: screen)
+            } else {
+                refreshDodge()
+            }
+        }
+        updateGapRange()
+    }
     /// Measures the status-item run beside the notch and widens the window so
     /// the right flank sits in free space — the icons behind the dodge gap
     /// stay visible and clickable. Measurement follows the source ladder
@@ -657,10 +681,17 @@ final class IslandWindowController: NSObject {
     /// (which also left the debounce state untouched).
     func refreshDodge() {
         guard let panel, !model.expanded, !model.pill,
+              model.displayMode.showsNSPanelFlanks,
               let screen = (panel.screen ?? Self.notchScreen ?? NSScreen.main),
               screen.auxiliaryTopLeftArea != nil,
-              screen.auxiliaryTopRightArea != nil,
-              UserDefaults.standard.object(forKey: "dodgeIcons") == nil
+              screen.auxiliaryTopRightArea != nil else { return }
+        if model.displayMode.forcesLeftOnly {
+            model.setFlanksSuppressed(false)
+            applyLayout((dodge: 0, leftOnly: true), panel: panel, on: screen)
+            updateGapRange()
+            return
+        }
+        guard UserDefaults.standard.object(forKey: "dodgeIcons") == nil
                   || UserDefaults.standard.bool(forKey: "dodgeIcons") else { return }
         let geometry = Self.geometry(on: screen)
         let plan = dodgeConductor.tick(MenuDodge.Context(
@@ -676,7 +707,6 @@ final class IslandWindowController: NSObject {
             forceLeftOnly: model.flankSource == .split))
         switch plan {
         case .apply(let dodge, let leftOnly):
-            model.setFlanksSuppressed(false)
             applyLayout((dodge: dodge, leftOnly: leftOnly), panel: panel, on: screen)
         case .suppress:
             // The frontmost app's menus reach the flank: the speeds yield

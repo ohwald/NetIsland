@@ -29,22 +29,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The island itself never activates (nonactivating panel).
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
-        UserDefaults.standard.register(defaults: ["dodgeIcons": true, "systemIsland": false])
-        // ActivityKit overlay (Xcode 27.3+): the seam no-ops at runtime on
-        // older systems — the pill appears when the OS catches up (README
-        // step 2, wired 2026-11-16).
+        UserDefaults.standard.register(defaults: ["dodgeIcons": true])
+        // ActivityKit overlay (Xcode 27.3+): installs the seam closures; the
+        // single DisplayMode decides whether to activate it (strictly mutually
+        // exclusive with NSPanel flanks and the menu bar icon readout).
         NetIslandActivityOverlay.install()
-        SystemIslandHook.activate?()
-        // S-038: restore the persisted choice — the flanks yield to the
-        // system readout from launch, not only after a Settings visit.
-        IslandWindowController.shared.model.setSystemIslandActive(
-            UserDefaults.standard.bool(forKey: "systemIsland"))
         IslandWindowController.shared.show()
-        // S-039: the iStat-style status item beside the other menu bar icons.
-        // APP_MENUBAR_ITEM=1 forces it on for a run, like the other APP_* knobs.
-        MenuBarReadout.shared.setEnabled(
-            ProcessInfo.processInfo.environment["APP_MENUBAR_ITEM"].map { $0 == "1" }
-                ?? UserDefaults.standard.bool(forKey: "menuBarItem"))
+        let model = IslandWindowController.shared.model
+        if ProcessInfo.processInfo.environment["APP_MENUBAR_ITEM"] == "1" {
+            model.setDisplayMode(.menuBarIcons, persist: false)
+        } else {
+            model.applyDisplayMode()
+        }
         HotKey.register()
         Snapshot.runIfRequested()
         SelfTest.runIfRequested()
