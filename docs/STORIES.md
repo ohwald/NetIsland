@@ -692,6 +692,26 @@ reliable way to tell the surfaces apart (a GeometryReader probe never
 fires for the menu bar row), so a card there renders clipped. Anatomy and
 re-entry conditions: ActivityKit/README.md "Menu-bar anatomy".
 
+### S-041 Out of the system's way: no sleep blocking, fullscreen pauses sampling
+As the user, NetIsland must never keep my Mac from sleeping, and while a
+fullscreen app owns the screen the sampler pauses entirely — it is a
+small widget, not a system service.
+Depends: S-001, S-013
+Acceptance:
+- [self] `beginActivity` no longer carries `.idleSystemSleepDisabled`
+  (`.userInitiated` only — App Nap protection for the visible island).
+- [self] The activity snapshot seam stays change-only with the fullscreen
+  pause in place.
+- [manual] The Mac idles to sleep with NetIsland running; a fullscreen
+  video session pauses the sampler (no menu-bar re-renders — chronod log
+  silent) and the island returns within 1 s of leaving fullscreen.
+Status: code done 2026-12-19 — `.idleSystemSleepDisabled` removed; the
+fullscreen flip pauses the sampler timer and wakes on
+`NSWorkspace.activeSpaceDidChangeNotification` (space switches fire on
+fullscreen enter AND exit). Single-display scope: an external display's
+pill would freeze during the built-in screen's fullscreen — acceptable
+for v1.
+
 ## Final manual checklist (v1 code-complete, 2026-11-06)
 
 All 30 stories are done. Every acceptance line that can be automated is

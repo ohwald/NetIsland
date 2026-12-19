@@ -419,22 +419,22 @@ final class IslandModel {
 
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var activity: NSObjectProtocol?
+    /// Space-change watcher while fullscreen (the sampler pauses there):
+    /// the only wake signal when no timer is running (S-013's 1 s return).
+    @ObservationIgnored private var spaceObserver: NSObjectProtocol?
 
     func start() {
         guard timer == nil else { return }
         hardwareMACs = Traffic.hardwareMACs() // stable for the session
-        // App Nap suspends timers of occluded apps; the island must keep
-        // sampling while hidden behind the notch or during fullscreen.
+        // .userInitiated keeps the 1 Hz sampler un-napped while the island
+        // is visible. NO idleSystemSleepDisabled (S-041): a speed widget
+        // must never keep the system from sleeping — the fullscreen pause
+        // below is the other half of staying out of the system's way.
         activity = ProcessInfo.processInfo.beginActivity(
-            options: [.userInitiated, .idleSystemSleepDisabled],
+            options: [.userInitiated],
             reason: "NetIsland samples network counters at 1 Hz"
         )
-        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.sample() }
-        }
-        // .common: keep ticking while menus or other run-loop modes are active.
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
+        startTimer()
         // Offline: the region clears (no fetches while unsatisfied); on
         // recovery the next poll refetches.
         monitor.pathUpdateHandler = { @Sendable [weak self] path in
@@ -445,9 +445,24 @@ final class IslandModel {
         sample()
     }
 
-    func stop() {
+    private func startTimer() {
+        guard timer == nil else { return }
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sample() }
+        }
+        // .common: keep ticking while menus or other run-loop modes are active.
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    private func stopTimer() {
         timer?.invalidate()
         timer = nil
+    }
+
+    func stop() {
+        stopTimer()
+        stopObservingSpaceChanges()
         monitor.cancel()
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
         self.activity = nil
@@ -477,8 +492,15 @@ final class IslandModel {
         publishFullscreen()
     }
 
-    /// Fullscreen apps win the notch screen: the island must get out of the
-    /// way (no black bar over someone's video).
+    /// Fullscreen apps win the notch screen: the island gets out of the way
+    /// (no black bar over someone's video) AND the sampler PAUSES — nothing
+    /// visible renders in fullscreen (the island is ordered out, the pill
+    /// hides with the menu bar), so the 1 Hz work stops instead of running
+    /// under someone's video (S-041). The exit is detected by a workspace
+    /// space-change observer, which wakes sampling the moment the fullscreen
+    /// space is left — no timer needed while paused (S-013's 1 s return).
+    /// Single-display scope: on an external display the pill would freeze
+    /// during the built-in screen's fullscreen — acceptable for v1.
     func publishFullscreen() {
         let screen = NSScreen.screens.first { $0.safeAreaInsets.top > 0 }
             ?? NSScreen.main
@@ -490,6 +512,32 @@ final class IslandModel {
         guard covered != fullscreen else { return }
         fullscreen = covered
         onFullscreenChange?(covered)
+        if covered {
+            stopTimer()
+            observeSpaceChanges()
+        } else {
+            stopObservingSpaceChanges()
+            startTimer()
+            sample()
+        }
+    }
+
+    /// Space switches fire on fullscreen enter AND exit — the exit wakes the
+    /// paused sampler the moment the island's screen is back.
+    private func observeSpaceChanges() {
+        guard spaceObserver == nil else { return }
+        spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sample() }
+        }
+    }
+
+    private func stopObservingSpaceChanges() {
+        guard let spaceObserver else { return }
+        NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver)
+        self.spaceObserver = nil
     }
 
     /// Testable core of `sample`: two snapshots in, published state out.
