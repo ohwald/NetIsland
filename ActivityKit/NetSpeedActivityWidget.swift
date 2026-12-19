@@ -107,16 +107,12 @@ struct NetSpeedActivityBundle: WidgetBundle {
 struct NetSpeedLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LiveNetSpeedAttributes.self) { context in
-            // First closure renders both in the menu-bar row (<=45 pt) and in
-            // the dropdown container (>45 pt) on non-island Macs.
-            GeometryReader { proxy in
-                if proxy.size.height > 45 {
-                    MenuBarNetworkPopover(state: context.state)
-                } else {
-                    Color.clear.frame(width: 0, height: 0)
-                }
-            }
-            .widgetURL(IslandTokens.cardURL)
+            // Tech Talk 111467 (3:20): return the menu-bar expanded popover
+            // view directly — wrapping it in a root GeometryReader collapses
+            // SwiftUI's intrinsic sizeThatFits to ~200×68 pt, clipping the
+            // bottom inset and wrapping numbers mid-digit.
+            MenuBarNetworkPopover(state: context.state)
+                .widgetURL(IslandTokens.cardURL)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -234,19 +230,22 @@ private struct ExpandedDirectionCluster: View {
         VStack(alignment: alignment, spacing: 1) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(arrow)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(IslandTokens.arrowInk)
                 Text(value)
-                    .font(.system(size: 20, weight: bold ? .bold : .semibold))
+                    .font(.system(size: 19, weight: bold ? .bold : .semibold))
                     .monospacedDigit()
                     .foregroundStyle(IslandTokens.ink)
                 Text(unit)
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(IslandTokens.secondary)
             }
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
             Text(caption)
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(IslandTokens.secondary)
+                .lineLimit(1)
         }
     }
 }
@@ -314,8 +313,7 @@ private struct NetworkExpandedInset: View {
                 down: net?.graphDown ?? [],
                 up: net?.graphUp ?? []
             )
-            .frame(maxWidth: confirming ? 148 : 112, minHeight: 24, maxHeight: 24)
-
+            .frame(width: confirming ? 124 : 92, height: 24)
             Spacer(minLength: 4)
 
             if confirming {
@@ -535,15 +533,17 @@ private struct SparklineView: View {
     }
 }
 
-/// Non-island Mac & external display menu-bar dropdown popover (360×160 pt,
-/// r=26, matching `design/screens/liveActivity.elyx` `menuBarLiveActivity`).
+/// Non-island Mac & external display menu-bar dropdown popover (matching
+/// `design/screens/liveActivity.elyx` `menuBarLiveActivity` & Apple Support
+/// 120684: content sits directly on the system's translucent dark popover
+/// surface with no double-bezel inner black box).
 @available(macOS 27.3, *)
 private struct MenuBarNetworkPopover: View {
     let state: LiveNetSpeedAttributes.ContentState
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center) {
+            HStack(alignment: .center, spacing: 8) {
                 ExpandedDirectionCluster(
                     arrow: "↓",
                     value: state.down,
@@ -552,9 +552,9 @@ private struct MenuBarNetworkPopover: View {
                     bold: true,
                     alignment: .leading
                 )
-                Spacer(minLength: 6)
+                Spacer(minLength: 4)
                 BearerBadgeRow(state: state)
-                Spacer(minLength: 6)
+                Spacer(minLength: 4)
                 ExpandedDirectionCluster(
                     arrow: "↑",
                     value: state.up,
@@ -569,8 +569,7 @@ private struct MenuBarNetworkPopover: View {
             NetworkExpandedInset(state: state, cornerRadius: 16)
         }
         .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.black, in: RoundedRectangle(cornerRadius: 26))
+        .frame(minWidth: 320, idealWidth: 348, maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(IslandTokens.ink)
         .environment(\.colorScheme, .dark)
     }

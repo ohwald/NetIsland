@@ -14,14 +14,22 @@ struct CardView: View {
     private var animating: Bool { !reduceMotion && !Snapshot.isActive }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xl) {
-            headline
-            speedSection
-            interfacesSection
-            addressesSection
-            Spacer(minLength: 0)
-            Divider().overlay(Surface.islandHairline)
-            footer
+        VStack(alignment: .leading, spacing: Space.md) {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: Space.lg) {
+                    headline
+                    speedSection
+                    interfacesSection
+                    addressesSection
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+
+            VStack(alignment: .leading, spacing: Space.md) {
+                Divider().overlay(Surface.islandHairline)
+                footer
+            }
         }
         .padding(Island.cardPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
