@@ -72,12 +72,13 @@ private enum IslandTokens {
     static let accentLight = Color(red: 0x7C / 255, green: 0xC0 / 255, blue: 0xFF / 255)
     static let warning = Color(red: 0xFF / 255, green: 0x9F / 255, blue: 0x0A / 255)
 
-    // Compact slot budget (HIG: 52–62×37 pt per side, equal width both sides).
-    static let compactSlotWidth: CGFloat = 54
-    static let compactValueFont = Font.system(size: 12, weight: .semibold)
-    static let compactUnitFont = Font.system(size: 11, weight: .semibold)
-    static let compactArrowFont = Font.system(size: 11, weight: .bold)
-
+    // Compact slot budget (HIG max: 62.33×36.67 pt per side, equal width both
+    // sides). At 11 pt semibold monospacedDigit: "↓" (8.9) + "999.9" (32.8) +
+    // "M" (9.5) + 4 pt gaps = 55.2 pt <= 60 pt -> zero ellipsis truncation.
+    static let compactSlotWidth: CGFloat = 60
+    static let compactValueFont = Font.system(size: 11, weight: .semibold)
+    static let compactUnitFont = Font.system(size: 10, weight: .semibold)
+    static let compactArrowFont = Font.system(size: 10, weight: .bold)
     // Deep-link URLs handled by AppDelegate.application(_:open:).
     static let cardURL = URL(string: "netisland://card")!
     static let nextLensURL = URL(string: "netisland://lens/next")!
@@ -162,6 +163,7 @@ struct NetSpeedLiveActivity: Widget {
                             .font(IslandTokens.compactValueFont)
                             .monospacedDigit()
                             .foregroundStyle(IslandTokens.ink)
+                            .fixedSize(horizontal: true, vertical: false)
                         Text(context.state.shortDownUnit)
                             .font(IslandTokens.compactUnitFont)
                             .foregroundStyle(IslandTokens.secondary)
@@ -184,6 +186,7 @@ struct NetSpeedLiveActivity: Widget {
                             .font(IslandTokens.compactValueFont)
                             .monospacedDigit()
                             .foregroundStyle(IslandTokens.ink)
+                            .fixedSize(horizontal: true, vertical: false)
                         Text(context.state.shortUpUnit)
                             .font(IslandTokens.compactUnitFont)
                             .foregroundStyle(IslandTokens.secondary)
