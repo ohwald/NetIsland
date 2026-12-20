@@ -51,7 +51,6 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
         var minimalDigits: String?
         var minimalUnit: String?
         var offline: Bool
-        var loadTier: Int?
         var network: NetworkIntel?
 
         var resolvedDownUnit: String { downUnit ?? unit }
@@ -60,7 +59,6 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
         var shortUpUnit: String { compactUpUnit ?? resolvedUpUnit.first.map(String.init) ?? "K" }
         var pillDown: String { compactDown ?? down }
         var pillUp: String { compactUp ?? up }
-        var resolvedLoadTier: Int { loadTier ?? 0 }
     }
     var interfaceName: String
 }
@@ -79,16 +77,6 @@ private enum IslandTokens {
     static let accent = Color(red: 0x0A / 255, green: 0x84 / 255, blue: 0xFF / 255)
     static let accentLight = Color(red: 0x7C / 255, green: 0xC0 / 255, blue: 0xFF / 255)
     static let warning = Color(red: 0xFF / 255, green: 0x9F / 255, blue: 0x0A / 255)
-
-    /// System capsule outer keyline tint by speed tier (idle / active / fast).
-    static func keylineColor(for tier: Int, offline: Bool) -> Color {
-        if offline { return warning.opacity(0.75) }
-        switch tier {
-        case 2:  return accentLight
-        case 1:  return accent.opacity(0.65)
-        default: return keyline
-        }
-    }
     // Compact slot budget matched to Apple's native menu-bar pill scale (13 pt
     // Semibold — matches the adjacent privacy pill's digits). Compact values
     // are at most 3 digits ("999" or "9.9"), so "↓ 999 M" fits cleanly inside
@@ -233,10 +221,7 @@ struct NetSpeedLiveActivity: Widget {
                 }
             }
             .widgetURL(IslandTokens.cardURL)
-            .keylineTint(IslandTokens.keylineColor(
-                for: context.state.resolvedLoadTier,
-                offline: context.state.offline
-            ))
+            .keylineTint(IslandTokens.keyline)
         }
     }
 }
@@ -332,13 +317,6 @@ private struct NetworkExpandedInset: View {
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity)
         .background(IslandTokens.insetFill, in: RoundedRectangle(cornerRadius: cornerRadius))
-        .overlay {
-            SpeedRingOverlay(
-                tier: state.resolvedLoadTier,
-                offline: state.offline,
-                cornerRadius: cornerRadius
-            )
-        }
     }
 
     @ViewBuilder
@@ -606,74 +584,7 @@ private struct MenuBarNetworkPopover: View {
         }
         .padding(14)
         .frame(minWidth: 320, idealWidth: 348, maxWidth: .infinity, alignment: .leading)
-        .overlay {
-            SpeedRingOverlay(
-                tier: state.resolvedLoadTier,
-                offline: state.offline,
-                cornerRadius: 20
-            )
-            .padding(2)
-        }
         .foregroundStyle(IslandTokens.ink)
         .environment(\.colorScheme, .dark)
-    }
-}
-
-/// Concentric inner glow ring signaling live speed tier inside the Live
-/// Activity expanded surfaces:
-/// - idle (< 10 KB/s): silent hairline
-/// - active (10 KB/s–1 MB/s): calm soft accent rim
-/// - fast (≥ 1 MB/s): bright luminous gradient rim + subtle inner halo
-/// - offline: amber warning rim
-@available(macOS 27.3, *)
-private struct SpeedRingOverlay: View {
-    let tier: Int
-    let offline: Bool
-    let cornerRadius: CGFloat
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius)
-        if offline {
-            shape
-                .strokeBorder(IslandTokens.warning.opacity(0.65), lineWidth: 1.5)
-                .allowsHitTesting(false)
-        } else if tier >= 2 {
-            ZStack {
-                shape
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                IslandTokens.accentLight.opacity(0.95),
-                                IslandTokens.accent.opacity(0.75),
-                                IslandTokens.accentLight.opacity(0.90),
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1.5
-                    )
-                shape
-                    .strokeBorder(IslandTokens.accent.opacity(0.32), lineWidth: 4)
-                    .blur(radius: 3)
-            }
-            .clipShape(shape)
-            .allowsHitTesting(false)
-        } else if tier == 1 {
-            shape
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            IslandTokens.accentLight.opacity(0.42),
-                            IslandTokens.accent.opacity(0.24),
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1.25
-                )
-                .allowsHitTesting(false)
-        } else {
-            EmptyView()
-        }
     }
 }

@@ -322,21 +322,9 @@ struct IslandView: View {
 
     @ViewBuilder
     private var expandedContent: some View {
-        let cardShape = UnevenRoundedRectangle(
-            topLeadingRadius: 0, bottomLeadingRadius: Radius.islandBottom,
-            bottomTrailingRadius: Radius.islandBottom, topTrailingRadius: 0
-        )
-        cardShape
+        UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: Radius.islandBottom,
+                               bottomTrailingRadius: Radius.islandBottom, topTrailingRadius: 0)
             .fill(Surface.island)
-            .overlay {
-                CardSpeedRing(
-                    tier: SpeedLoadTier.of(totalBytesPerSecond: model.download + model.upload),
-                    offline: !model.networkSatisfied,
-                    animating: animating,
-                    reduceMotion: reduceMotion
-                )
-                .clipShape(cardShape)
-            }
             .frame(height: Island.cardHeight)
             .frame(maxWidth: .infinity)
             .contentShape(.rect)
@@ -372,49 +360,5 @@ struct IslandView: View {
         let region = model.region.map { " Region \($0.shortText)." } ?? ""
         let action = model.expanded ? "Double-tap to collapse." : "Click for details."
         return "Network speed. Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit).\(region) \(model.interfaceName). \(action)"
-    }
-}
-
-/// Inner edge ring for the self-drawn expanded card, matching the Live
-/// Activity's three-tier speed glow (idle silent, active calm static rim,
-/// fast ≥ 1 MB/s luminous rim with slow 3.5 s breathe when motion is allowed).
-private struct CardSpeedRing: View {
-    let tier: SpeedLoadTier
-    let offline: Bool
-    let animating: Bool
-    let reduceMotion: Bool
-    @State private var pulseHigh = false
-
-    private var shape: UnevenRoundedRectangle {
-        UnevenRoundedRectangle(
-            topLeadingRadius: 0, bottomLeadingRadius: Radius.islandBottom,
-            bottomTrailingRadius: Radius.islandBottom, topTrailingRadius: 0
-        )
-    }
-
-    var body: some View {
-        Group {
-            if offline {
-                shape.strokeBorder(Surface.warning.opacity(0.65), lineWidth: Line.hairline)
-            } else if tier == .fast {
-                ZStack {
-                    shape.strokeBorder(Palette.accent.opacity(pulseHigh ? 0.92 : 0.48), lineWidth: Line.hairline)
-                    shape.strokeBorder(Palette.accent.opacity(pulseHigh ? 0.34 : 0.14), lineWidth: Space.xs)
-                        .blur(radius: Space.xs)
-                }
-                .onAppear {
-                    guard animating else { return }
-                    withAnimation(Motion.breathe(reduceMotion: reduceMotion)) {
-                        pulseHigh = true
-                    }
-                }
-                .onDisappear { pulseHigh = false }
-            } else if tier == .active {
-                shape.strokeBorder(Palette.accent.opacity(0.32), lineWidth: Line.hairline)
-            } else {
-                EmptyView()
-            }
-        }
-        .allowsHitTesting(false)
     }
 }

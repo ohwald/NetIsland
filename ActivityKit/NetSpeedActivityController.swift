@@ -52,7 +52,6 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
         var minimalDigits: String?
         var minimalUnit: String?
         var offline: Bool
-        var loadTier: Int?
         var network: NetworkIntel?
     }
     var interfaceName: String
@@ -70,8 +69,9 @@ enum SystemIslandActivity {
 
     private nonisolated(unsafe) static var activity: Activity<LiveNetSpeedAttributes>?
     private nonisolated(unsafe) static var retryTask: Task<Void, Never>?
+    private nonisolated(unsafe) static var stateWatchTask: Task<Void, Never>?
+    private nonisolated(unsafe) static var desiredActive = false
     private static let retryDelays: [UInt64] = [30, 60, 120, 240, 480, 600]
-
     static func install() {
         SystemIslandHook.activate = { activate() }
         SystemIslandHook.update = { snapshot in update(snapshot) }
@@ -87,20 +87,22 @@ enum SystemIslandActivity {
             unit: "KB/s",
             minimalArrow: "↓", minimalDigits: "0", minimalUnit: "K",
             offline: false,
-            loadTier: 0,
             network: nil
         )
     }
 
     private static func activate() {
+        desiredActive = true
         guard activity == nil else { return }
         endStaleActivities()
         let attributes = LiveNetSpeedAttributes(interfaceName: "—")
         do {
-            activity = try Activity.request(
+            let created = try Activity.request(
                 attributes: attributes,
                 content: .init(state: initialState(), staleDate: nil)
             )
+            activity = created
+            watchActivityLifecycle(created)
         } catch let error as ActivityAuthorizationError {
             print("ISLAND activity request failed: \(error) — " +
                 "reason: \(error.failureReason ?? "none"), " +
@@ -108,6 +110,30 @@ enum SystemIslandActivity {
             scheduleActivationRetry()
         } catch {
             print("ISLAND activity request failed: \(error)")
+            scheduleActivationRetry()
+        }
+    }
+
+    /// Watches macOS's activity state stream (8 h expiry, chronod restart,
+    /// sleep/wake dismissal) and re-requests automatically while active.
+    private static func watchActivityLifecycle(_ act: Activity<LiveNetSpeedAttributes>) {
+        stateWatchTask?.cancel()
+        let box = ActivityBox(activity: act)
+        let targetID = act.id
+        stateWatchTask = Task { @MainActor in
+            guard let tracked = box.activity else { return }
+            for await state in tracked.activityStateUpdates {
+                if Task.isCancelled { return }
+                if state == .ended || state == .dismissed {
+                    if activity?.id == targetID {
+                        activity = nil
+                    }
+                    if desiredActive {
+                        scheduleActivationRetry()
+                    }
+                    return
+                }
+            }
         }
     }
 
@@ -115,18 +141,20 @@ enum SystemIslandActivity {
         retryTask?.cancel()
         retryTask = Task { @MainActor in
             var attempt = 0
-            while !Task.isCancelled {
+            while !Task.isCancelled && desiredActive {
                 let delay = retryDelays[min(attempt, retryDelays.count - 1)]
                 try? await Task.sleep(for: .seconds(delay))
-                if Task.isCancelled { return }
+                if Task.isCancelled || !desiredActive { return }
                 guard activity == nil else { return }
                 attempt += 1
                 do {
                     let attributes = LiveNetSpeedAttributes(interfaceName: "—")
-                    activity = try Activity.request(
+                    let created = try Activity.request(
                         attributes: attributes,
                         content: .init(state: initialState(), staleDate: nil)
                     )
+                    activity = created
+                    watchActivityLifecycle(created)
                     print("ISLAND activity request succeeded on retry \(attempt) (delay \(delay)s)")
                     return
                 } catch {
@@ -135,7 +163,6 @@ enum SystemIslandActivity {
             }
         }
     }
-
     private static func endStaleActivities() {
         let stale = Activity<LiveNetSpeedAttributes>.activities
         print("ISLAND stale activities = \(stale.count)")
@@ -162,7 +189,6 @@ enum SystemIslandActivity {
                 minimalDigits: snapshot.minimalDigits,
                 minimalUnit: snapshot.minimalUnit,
                 offline: snapshot.offline,
-                loadTier: snapshot.loadTier,
                 network: LiveNetSpeedAttributes.NetworkIntel(
                     bearer: snapshot.bearer,
                     bearerMetered: snapshot.bearerMetered,
@@ -193,8 +219,11 @@ enum SystemIslandActivity {
     }
 
     private static func deactivate() {
+        desiredActive = false
         retryTask?.cancel()
         retryTask = nil
+        stateWatchTask?.cancel()
+        stateWatchTask = nil
         let box = ActivityBox(activity: activity)
         activity = nil
         Task { @MainActor in

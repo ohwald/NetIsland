@@ -69,11 +69,4 @@ nonisolated enum Motion {
     static let collapseDuration: TimeInterval = 0.35
     /// How long the "Copied" flash holds before the value returns.
     static let copiedHold: TimeInterval = 1.5
-
-    /// Slow breathing pulse (3.5 s full cycle) for the high-speed inner glow
-    /// ring on the self-drawn card. Never runs while idle/active or under
-    /// Reduce Motion.
-    static func breathe(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .easeInOut(duration: 1.75).repeatForever(autoreverses: true)
-    }
 }

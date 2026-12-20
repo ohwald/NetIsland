@@ -510,9 +510,13 @@ final class IslandModel {
 
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var activity: NSObjectProtocol?
-    /// Space-change watcher while fullscreen (the sampler pauses there):
-    /// the only wake signal when no timer is running (S-013's 1 s return).
-    @ObservationIgnored private var spaceObserver: NSObjectProtocol?
+    /// Fullscreen exit wake watchers: Space switch + app switch (instant) and
+    /// a lightweight 2 s watchdog that checks ONLY `publishFullscreen()` so
+    /// same-space overlays (screenshot UI, borderless video) can never leave
+    /// the sampler stuck paused after closing.
+    @ObservationIgnored private var fullscreenObservers: [NSObjectProtocol] = []
+    @ObservationIgnored private var fullscreenWatchdog: Timer?
+    @ObservationIgnored private var wakeObserver: NSObjectProtocol?
 
     func start() {
         guard timer == nil else { return }
@@ -543,10 +547,10 @@ final class IslandModel {
             }
         }
         monitor.start(queue: DispatchQueue(label: "NetIsland.networkPath"))
+        observeSystemWake()
         startTelemetrySampler()
         sample()
     }
-
     private func startTelemetrySampler() {
         guard !Snapshot.isActive else { return }
         let sampler = telemetrySampler
@@ -585,12 +589,12 @@ final class IslandModel {
     func stop() {
         stopTimer()
         stopTelemetrySampler()
-        stopObservingSpaceChanges()
+        stopFullscreenWatchers()
+        stopObservingSystemWake()
         monitor.cancel()
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
         self.activity = nil
     }
-
     @ObservationIgnored private let monitor = NWPathMonitor()
 
     func setNetworkSatisfied(_ satisfied: Bool) {
@@ -645,33 +649,69 @@ final class IslandModel {
         if covered {
             stopTimer()
             stopTelemetrySampler()
-            observeSpaceChanges()
+            startFullscreenWatchers()
         } else {
-            stopObservingSpaceChanges()
+            stopFullscreenWatchers()
             startTimer()
             startTelemetrySampler()
             sample()
         }
     }
 
-    /// Space switches fire on fullscreen enter AND exit — the exit wakes the
-    /// paused sampler the moment the island's screen is back.
-    private func observeSpaceChanges() {
-        guard spaceObserver == nil else { return }
-        spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.activeSpaceDidChangeNotification,
-            object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.sample() }
+    private func startFullscreenWatchers() {
+        let nc = NSWorkspace.shared.notificationCenter
+        if fullscreenObservers.isEmpty {
+            let names: [NSNotification.Name] = [
+                NSWorkspace.activeSpaceDidChangeNotification,
+                NSWorkspace.didActivateApplicationNotification,
+            ]
+            fullscreenObservers = names.map { name in
+                nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.publishFullscreen() }
+                }
+            }
+        }
+        if fullscreenWatchdog == nil {
+            let wd = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.publishFullscreen() }
+            }
+            RunLoop.main.add(wd, forMode: .common)
+            fullscreenWatchdog = wd
         }
     }
 
-    private func stopObservingSpaceChanges() {
-        guard let spaceObserver else { return }
-        NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver)
-        self.spaceObserver = nil
+    private func stopFullscreenWatchers() {
+        let nc = NSWorkspace.shared.notificationCenter
+        for obs in fullscreenObservers { nc.removeObserver(obs) }
+        fullscreenObservers.removeAll()
+        fullscreenWatchdog?.invalidate()
+        fullscreenWatchdog = nil
     }
 
+    private func observeSystemWake() {
+        guard wakeObserver == nil else { return }
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.publishFullscreen()
+                if !self.fullscreen {
+                    self.startTimer()
+                    self.startTelemetrySampler()
+                    self.sample()
+                    self.publishSystemIsland(force: true)
+                }
+            }
+        }
+    }
+
+    private func stopObservingSystemWake() {
+        guard let wakeObserver else { return }
+        NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
+        self.wakeObserver = nil
+    }
     /// Testable core of `sample`: two snapshots in, published state out.
     func apply(previous: [InterfaceCounters], now: [InterfaceCounters], elapsed: TimeInterval) {
         let speeds = Traffic.speeds(from: previous, to: now, elapsed: elapsed)
@@ -772,7 +812,6 @@ final class IslandModel {
         let compactDown = SpeedFormat.compact(download)
         let compactUp = SpeedFormat.compact(upload)
         let minimal = SpeedFormat.minimal(down: download, up: upload)
-        let loadTier = SpeedLoadTier.of(totalBytesPerSecond: download + upload)
         let vpnIface = vpnSplit.activeTunnel ?? interfaces.first(where: \.isVPN)?.name ?? ""
         let vpnActive = !vpnIface.isEmpty || vpnSplit.vpnPercent > 0
         let geoShares: [NetworkShareItem]
@@ -805,7 +844,6 @@ final class IslandModel {
             minimalDigits: minimal.digits,
             minimalUnit: minimal.unit,
             offline: payload.offline,
-            loadTier: loadTier.rawValue,
             graphDown: history.map { Int(($0.down / 1024).rounded()) },
             graphUp: history.map { Int(($0.up / 1024).rounded()) },
             peak: formatPeak(),
@@ -843,7 +881,6 @@ final class IslandModel {
             || snapshot.bearer != lastIslandSnapshot?.bearer
             || snapshot.lens != lastIslandSnapshot?.lens
             || snapshot.confirmingReset != lastIslandSnapshot?.confirmingReset
-            || snapshot.loadTier != lastIslandSnapshot?.loadTier
             || snapshot.compactDownUnit != lastIslandSnapshot?.compactDownUnit
             || snapshot.compactUpUnit != lastIslandSnapshot?.compactUpUnit
         if !urgent, let lastPush = lastSystemIslandPush,

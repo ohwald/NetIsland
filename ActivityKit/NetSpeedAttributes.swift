@@ -48,6 +48,5 @@ public struct NetSpeedActivityAttributesPayload: Codable, Hashable, Sendable {
     public var minimalDigits: String?
     public var minimalUnit: String?
     public var offline: Bool
-    public var loadTier: Int?
     public var network: NetworkIntel?
 }
