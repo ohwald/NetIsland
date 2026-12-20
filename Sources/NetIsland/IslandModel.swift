@@ -772,9 +772,9 @@ final class IslandModel {
         let compactDown = SpeedFormat.compact(download)
         let compactUp = SpeedFormat.compact(upload)
         let minimal = SpeedFormat.minimal(down: download, up: upload)
+        let loadTier = SpeedLoadTier.of(totalBytesPerSecond: download + upload)
         let vpnIface = vpnSplit.activeTunnel ?? interfaces.first(where: \.isVPN)?.name ?? ""
         let vpnActive = !vpnIface.isEmpty || vpnSplit.vpnPercent > 0
-
         let geoShares: [NetworkShareItem]
         if !telemetry.regionShares.isEmpty {
             geoShares = telemetry.regionShares
@@ -805,6 +805,7 @@ final class IslandModel {
             minimalDigits: minimal.digits,
             minimalUnit: minimal.unit,
             offline: payload.offline,
+            loadTier: loadTier.rawValue,
             graphDown: history.map { Int(($0.down / 1024).rounded()) },
             graphUp: history.map { Int(($0.up / 1024).rounded()) },
             peak: formatPeak(),
@@ -842,6 +843,7 @@ final class IslandModel {
             || snapshot.bearer != lastIslandSnapshot?.bearer
             || snapshot.lens != lastIslandSnapshot?.lens
             || snapshot.confirmingReset != lastIslandSnapshot?.confirmingReset
+            || snapshot.loadTier != lastIslandSnapshot?.loadTier
             || snapshot.compactDownUnit != lastIslandSnapshot?.compactDownUnit
             || snapshot.compactUpUnit != lastIslandSnapshot?.compactUpUnit
         if !urgent, let lastPush = lastSystemIslandPush,

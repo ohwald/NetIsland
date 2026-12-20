@@ -29,6 +29,26 @@ public enum NetworkBearer: String, Codable, Hashable, Sendable {
     }
 }
 
+/// Three-tier throughput state driving the island's inner ring & keyline glow:
+/// - `idle`   (< 10 KB/s): silent / neutral hairline, zero distraction
+/// - `active` (10 KB/s ..< 1 MB/s): soft accent ring, static
+/// - `fast`   (≥ 1 MB/s): bright glowing ring (slow breathe on NSPanel card)
+public enum SpeedLoadTier: Int, Codable, Hashable, Sendable {
+    case idle = 0
+    case active = 1
+    case fast = 2
+
+    public static let activeFloor: Double = 10_000      // 10 KB/s
+    public static let fastFloor: Double = 1_000_000     // 1 MB/s
+
+    public static func of(totalBytesPerSecond bps: Double) -> SpeedLoadTier {
+        let clamped = max(0, bps)
+        if clamped >= fastFloor { return .fast }
+        if clamped >= activeFloor { return .active }
+        return .idle
+    }
+}
+
 /// One proportional share slice (e.g. "Chrome", 48%) used by the four
 /// switchable network lenses in the Live Activity expanded inset.
 public struct NetworkShareItem: Codable, Hashable, Sendable {

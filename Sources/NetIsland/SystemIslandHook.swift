@@ -49,6 +49,8 @@ struct IslandCardSnapshot: Equatable, Sendable {
     var minimalDigits: String
     var minimalUnit: String
     var offline: Bool
+    /// 0 = idle (<10 KB/s), 1 = active (10 KB/s–1 MB/s), 2 = fast (≥1 MB/s).
+    var loadTier: Int
     var graphDown: [Int]
     var graphUp: [Int]
     var peak: String

@@ -473,11 +473,12 @@ enum SelfTest {
                       && lastSnapshot?.minimalDigits == "19"
                       && lastSnapshot?.minimalUnit == "M",
                   "min=\(lastSnapshot?.minimalArrow ?? "")\(lastSnapshot?.minimalDigits ?? "")\(lastSnapshot?.minimalUnit ?? "")")
+            check("system-island loadTier tracks fast throughput (>=1 MB/s)",
+                  lastSnapshot?.loadTier == SpeedLoadTier.fast.rawValue,
+                  "tier=\(lastSnapshot?.loadTier ?? -1)")
             check("no-notch pill fits flush inside 24 pt bar",
                   Island.pillTopMargin + Island.pillHeight <= 24,
                   "top=\(Island.pillTopMargin) h=\(Island.pillHeight)")
-
-            // Lens cycling & inline reset confirmation
             let startLens = model.liveActivityLens
             model.cycleIslandLens()
             check("live activity lens cycles through breakdown views",

@@ -52,6 +52,7 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
         var minimalDigits: String?
         var minimalUnit: String?
         var offline: Bool
+        var loadTier: Int?
         var network: NetworkIntel?
     }
     var interfaceName: String
@@ -86,6 +87,7 @@ enum SystemIslandActivity {
             unit: "KB/s",
             minimalArrow: "↓", minimalDigits: "0", minimalUnit: "K",
             offline: false,
+            loadTier: 0,
             network: nil
         )
     }
@@ -160,6 +162,7 @@ enum SystemIslandActivity {
                 minimalDigits: snapshot.minimalDigits,
                 minimalUnit: snapshot.minimalUnit,
                 offline: snapshot.offline,
+                loadTier: snapshot.loadTier,
                 network: LiveNetSpeedAttributes.NetworkIntel(
                     bearer: snapshot.bearer,
                     bearerMetered: snapshot.bearerMetered,

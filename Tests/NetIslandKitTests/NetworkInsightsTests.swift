@@ -195,4 +195,13 @@ struct NetworkInsightsTests {
         #expect(DisplayMode.available(supportsSystemPill: true).count == 4)
         #expect(DisplayMode.available(supportsSystemPill: false).count == 3)
     }
+
+    @Test func speedLoadTierThresholds() {
+        #expect(SpeedLoadTier.of(totalBytesPerSecond: 0) == .idle)
+        #expect(SpeedLoadTier.of(totalBytesPerSecond: 9_999) == .idle)
+        #expect(SpeedLoadTier.of(totalBytesPerSecond: 10_000) == .active)
+        #expect(SpeedLoadTier.of(totalBytesPerSecond: 999_999) == .active)
+        #expect(SpeedLoadTier.of(totalBytesPerSecond: 1_000_000) == .fast)
+        #expect(SpeedLoadTier.of(totalBytesPerSecond: -50) == .idle)
+    }
 }
