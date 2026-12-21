@@ -217,6 +217,15 @@ final class IslandModel {
         publishSystemIsland(force: true)
     }
 
+    /// Selects a specific Live Activity breakdown lens directly (0=Route,
+    /// 1=Apps, 2=Domains, 3=Protocols) from the popover tab bar.
+    func setIslandLens(_ rawValue: Int) {
+        guard let lens = LiveActivityLens(rawValue: rawValue) else { return }
+        confirmingReset = false
+        liveActivityLens = lens
+        publishSystemIsland(force: true)
+    }
+
     /// Enters the inline "Restart session stats?" prompt inside the Live
     /// Activity inset so a stray tap cannot wipe hours of traffic history.
     func requestResetConfirmation() {

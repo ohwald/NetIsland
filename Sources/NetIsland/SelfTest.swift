@@ -480,7 +480,10 @@ enum SelfTest {
             model.cycleIslandLens()
             check("live activity lens cycles through breakdown views",
                   model.liveActivityLens != startLens && lastSnapshot?.lens == model.liveActivityLens.rawValue)
-            while model.liveActivityLens != startLens { model.cycleIslandLens() }
+            model.setIslandLens(2)
+            check("live activity lens supports direct tab selection",
+                  model.liveActivityLens.rawValue == 2 && lastSnapshot?.lens == 2)
+            model.setIslandLens(startLens.rawValue)
 
             model.requestResetConfirmation()
             check("reset prompt enters inline confirmation state",

@@ -363,6 +363,9 @@ final class IslandWindowController: NSObject {
         // pill is on the notchless main display, so the card must open there
         // instead of jumping back to the built-in screen.
         guard let panel, let screen = (panel.screen ?? Self.notchScreen) else { return }
+        if expanded && !panel.isVisible {
+            panel.orderFrontRegardless()
+        }
         let springLikeOld = Snapshot.isActive
             || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             || !panel.isVisible

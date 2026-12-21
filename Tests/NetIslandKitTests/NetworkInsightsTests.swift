@@ -195,4 +195,24 @@ struct NetworkInsightsTests {
         #expect(DisplayMode.available(supportsSystemPill: true).count == 4)
         #expect(DisplayMode.available(supportsSystemPill: false).count == 3)
     }
+
+    @Test func vpnRoutingStatusDistinguishesDirectSplitAndFull() {
+        let direct = VpnRoutingStatus.classify(vpnActive: false, vpnPercent: 0, interface: "")
+        #expect(direct == .direct)
+        #expect(direct.badgeText == nil)
+        #expect(direct.detailText == "Direct")
+
+        let zeroWhileFlagged = VpnRoutingStatus.classify(vpnActive: true, vpnPercent: 0, interface: "utun4")
+        #expect(zeroWhileFlagged == .direct)
+
+        let split = VpnRoutingStatus.classify(vpnActive: true, vpnPercent: 38, interface: "utun4")
+        #expect(split == .split(percent: 38, interface: "utun4"))
+        #expect(split.badgeText == "Split · 38% VPN")
+        #expect(split.detailText == "38% utun4 · 62% direct")
+
+        let full = VpnRoutingStatus.classify(vpnActive: true, vpnPercent: 98, interface: "utun4")
+        #expect(full == .full(interface: "utun4"))
+        #expect(full.badgeText == "Full VPN · 100%")
+        #expect(full.detailText == "100% via utun4")
+    }
 }

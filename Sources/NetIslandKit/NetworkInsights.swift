@@ -29,6 +29,57 @@ public enum NetworkBearer: String, Codable, Hashable, Sendable {
     }
 }
 
+/// Explicit VPN routing classification so the UI never displays an ambiguous
+/// bare percentage (e.g. "VPN 38%" without saying split-tunnel vs. global).
+public enum VpnRoutingStatus: Equatable, Sendable {
+    case direct
+    case split(percent: Int, interface: String)
+    case full(interface: String)
+
+    /// Threshold at or above which tunnel traffic is treated as a full VPN
+    /// (allowing minor local LAN / mDNS bytes on the physical interface).
+    public static let fullThresholdPercent = 95
+
+    public static func classify(
+        vpnActive: Bool,
+        vpnPercent: Int,
+        interface: String
+    ) -> VpnRoutingStatus {
+        let clamped = max(0, min(100, vpnPercent))
+        guard vpnActive, clamped > 0 else { return .direct }
+        let name = interface.isEmpty ? "utun" : interface
+        if clamped >= fullThresholdPercent {
+            return .full(interface: name)
+        }
+        return .split(percent: clamped, interface: name)
+    }
+
+    /// Compact pill label shown next to Wi-Fi / Ethernet. Nil when direct so
+    /// the header stays uncluttered without a misleading "VPN 0%" badge.
+    public var badgeText: String? {
+        switch self {
+        case .direct:
+            return nil
+        case .split(let percent, _):
+            return "Split · \(percent)% VPN"
+        case .full:
+            return "Full VPN · 100%"
+        }
+    }
+
+    /// Explicit route summary shown in the Route/Geo breakdown.
+    public var detailText: String {
+        switch self {
+        case .direct:
+            return "Direct"
+        case .split(let percent, let iface):
+            return "\(percent)% \(iface) · \(100 - percent)% direct"
+        case .full(let iface):
+            return "100% via \(iface)"
+        }
+    }
+}
+
 /// One proportional share slice (e.g. "Chrome", 48%) used by the four
 /// switchable network lenses in the Live Activity expanded inset.
 public struct NetworkShareItem: Codable, Hashable, Sendable {

@@ -76,6 +76,7 @@ private enum IslandTokens {
     static let arrowInk = Color(red: 0xA8 / 255, green: 0xA8 / 255, blue: 0xAD / 255)
     static let accent = Color(red: 0x0A / 255, green: 0x84 / 255, blue: 0xFF / 255)
     static let accentLight = Color(red: 0x7C / 255, green: 0xC0 / 255, blue: 0xFF / 255)
+    static let uplink = Color(red: 0x5A / 255, green: 0xD8 / 255, blue: 0xA6 / 255)
     static let warning = Color(red: 0xFF / 255, green: 0x9F / 255, blue: 0x0A / 255)
     // Compact slot budget matched to Apple's native menu-bar pill scale (13 pt
     // Semibold — matches the adjacent privacy pill's digits). Compact values
@@ -85,11 +86,13 @@ private enum IslandTokens {
     static let compactValueFont = Font.system(size: 13, weight: .semibold)
     static let compactUnitFont = Font.system(size: 11, weight: .semibold)
     static let compactArrowFont = Font.system(size: 11, weight: .bold)
-    static let cardURL = URL(string: "netisland://card")!
     static let nextLensURL = URL(string: "netisland://lens/next")!
     static let resetPromptURL = URL(string: "netisland://reset/prompt")!
     static let resetConfirmURL = URL(string: "netisland://reset/confirm")!
     static let resetCancelURL = URL(string: "netisland://reset/cancel")!
+    static func lensURL(_ index: Int) -> URL {
+        URL(string: "netisland://lens/\(index)")!
+    }
 }
 
 @main
@@ -116,8 +119,10 @@ struct NetSpeedLiveActivity: Widget {
             // view directly — wrapping it in a root GeometryReader collapses
             // SwiftUI's intrinsic sizeThatFits to ~200×68 pt, clipping the
             // bottom inset and wrapping numbers mid-digit.
+            // Do NOT attach `.widgetURL(cardURL)`: clicking non-button space
+            // inside the system popover must keep the popover calm instead of
+            // opening the legacy NSPanel card over the menu bar.
             MenuBarNetworkPopover(state: context.state)
-                .widgetURL(IslandTokens.cardURL)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -220,7 +225,6 @@ struct NetSpeedLiveActivity: Widget {
                     }
                 }
             }
-            .widgetURL(IslandTokens.cardURL)
             .keylineTint(IslandTokens.keyline)
         }
     }
@@ -264,6 +268,24 @@ private struct ExpandedDirectionCluster: View {
     }
 }
 
+/// Pure routing label formatter mirrored from `NetIslandKit.VpnRoutingStatus`
+/// (the widget extension cannot link the app target directly).
+@available(macOS 27.3, *)
+private enum WidgetVpnLabel {
+    static func badge(net: LiveNetSpeedAttributes.NetworkIntel?) -> String? {
+        guard let net, net.vpnActive, net.vpnPercent > 0 else { return nil }
+        if net.vpnPercent >= 95 { return "Full VPN · 100%" }
+        return "Split · \(net.vpnPercent)% VPN"
+    }
+
+    static func detail(net: LiveNetSpeedAttributes.NetworkIntel?) -> String {
+        guard let net, net.vpnActive, net.vpnPercent > 0 else { return "Direct" }
+        let iface = net.vpnInterface.isEmpty ? "utun" : net.vpnInterface
+        if net.vpnPercent >= 95 { return "100% via \(iface)" }
+        return "\(net.vpnPercent)% \(iface) · \(100 - net.vpnPercent)% direct"
+    }
+}
+
 @available(macOS 27.3, *)
 private struct BearerBadgeRow: View {
     let state: LiveNetSpeedAttributes.ContentState
@@ -272,102 +294,181 @@ private struct BearerBadgeRow: View {
         let net = state.network
         let bearer = state.offline ? "Offline" : (net?.bearer ?? "Wi-Fi")
         let metered = net?.bearerMetered ?? false
-        let vpnOn = net?.vpnActive ?? false
+        let vpnBadge = state.offline ? nil : WidgetVpnLabel.badge(net: net)
 
         HStack(spacing: 5) {
             Text(bearer)
                 .font(.system(size: 10, weight: metered || state.offline ? .semibold : .medium))
                 .foregroundStyle(metered || state.offline ? IslandTokens.warning : IslandTokens.secondary)
-            if vpnOn && !state.offline {
-                Text("VPN")
+            if let vpnBadge {
+                Text(vpnBadge)
                     .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(IslandTokens.accentLight)
+                    .monospacedDigit()
+                    .foregroundStyle(IslandTokens.uplink)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(IslandTokens.accent.opacity(0.24), in: Capsule())
+                    .background(IslandTokens.uplink.opacity(0.16), in: Capsule())
+                    .lineLimit(1)
             }
         }
     }
 }
 
 /// Concentric inset block shared by Dynamic Island `.bottom` (r=28/30) and
-/// the non-island menu bar dropdown popover (r=16).
+/// the non-island menu bar dropdown popover (r=16). Prioritizes the full-width
+/// 60 s download/upload time-series chart above secondary RTT/connection stats
+/// and the four direct breakdown lenses.
 @available(macOS 27.3, *)
 private struct NetworkExpandedInset: View {
     let state: LiveNetSpeedAttributes.ContentState
     let cornerRadius: CGFloat
 
+    private static let lensTitles = ["Route", "Apps", "Domains", "Protocols"]
+
     var body: some View {
         let net = state.network
         VStack(spacing: 8) {
-            upperBand(net: net)
+            timeSeriesSection(net: net)
+            secondaryStatusRow(net: net)
             Rectangle()
                 .fill(IslandTokens.hairline)
                 .frame(height: 1)
             if net?.confirmingReset == true {
                 resetConfirmRow
             } else {
-                Link(destination: IslandTokens.nextLensURL) {
-                    lowerLensBand(net: net)
-                }
-                .buttonStyle(.plain)
+                lensTabBar(active: net?.lens ?? 0)
+                lowerLensBand(net: net)
             }
         }
         .padding(.vertical, 10)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
         .frame(maxWidth: .infinity)
         .background(IslandTokens.insetFill, in: RoundedRectangle(cornerRadius: cornerRadius))
     }
 
     @ViewBuilder
-    private func upperBand(net: LiveNetSpeedAttributes.NetworkIntel?) -> some View {
+    private func timeSeriesSection(net: LiveNetSpeedAttributes.NetworkIntel?) -> some View {
+        let down = net?.graphDown ?? []
+        let up = net?.graphUp ?? []
+        let peakKB = max(0, (down + up).max() ?? 0)
+
+        VStack(spacing: 4) {
+            HStack(spacing: 10) {
+                HStack(spacing: 4) {
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(IslandTokens.accent)
+                        .frame(width: 8, height: 2.5)
+                    Text("Down")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(IslandTokens.ink)
+                }
+                HStack(spacing: 4) {
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(IslandTokens.uplink)
+                        .frame(width: 8, height: 2.5)
+                    Text("Up")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(IslandTokens.ink)
+                }
+                Spacer(minLength: 4)
+                Text("Peak \(Self.formatPeak(kbPerSec: peakKB))")
+                    .font(.system(size: 10, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(IslandTokens.secondary)
+            }
+
+            SparklineView(down: down, up: up)
+                .frame(maxWidth: .infinity)
+                .frame(height: 60)
+
+            HStack {
+                Text("-60 s")
+                Spacer()
+                Text("-30 s")
+                Spacer()
+                Text("Now")
+            }
+            .font(.system(size: 9, weight: .regular))
+            .monospacedDigit()
+            .foregroundStyle(IslandTokens.secondary.opacity(0.8))
+        }
+    }
+
+    private static func formatPeak(kbPerSec: Int) -> String {
+        if kbPerSec >= 1024 * 1024 {
+            return String(format: "%.1f GB/s", Double(kbPerSec) / (1024 * 1024))
+        }
+        if kbPerSec >= 1024 {
+            return String(format: "%.1f MB/s", Double(kbPerSec) / 1024.0)
+        }
+        return "\(kbPerSec) KB/s"
+    }
+
+    @ViewBuilder
+    private func secondaryStatusRow(net: LiveNetSpeedAttributes.NetworkIntel?) -> some View {
         let confirming = net?.confirmingReset ?? false
-        HStack(spacing: 10) {
-            SparklineView(
-                down: net?.graphDown ?? [],
-                up: net?.graphUp ?? []
-            )
-            .frame(width: confirming ? 124 : 92, height: 24)
+        let pingText = net?.latencyMs.map { "\($0) ms" } ?? "— ms"
+        let conn = net?.activeConnections ?? 0
+        let spike = net?.latencySpike ?? false
+
+        HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Text("RTT \(pingText)")
+                    .foregroundStyle(spike ? IslandTokens.warning : IslandTokens.secondary)
+                Text("\(conn) conn")
+                    .foregroundStyle(IslandTokens.secondary)
+            }
+            .font(.system(size: 10, weight: .medium))
+            .monospacedDigit()
+            .lineLimit(1)
+
             Spacer(minLength: 4)
 
             if confirming {
-                VStack(alignment: .trailing, spacing: 1) {
-                    Text("↓ \(net?.totalDown ?? "0 KB")  ↑ \(net?.totalUp ?? "0 KB")")
-                        .font(.system(size: 11, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(IslandTokens.ink)
-                    Text("Session since \(net?.sessionSince ?? "boot") · \(net?.activeConnections ?? 0) conn")
-                        .font(.system(size: 10, weight: .regular))
-                        .monospacedDigit()
-                        .foregroundStyle(IslandTokens.secondary)
-                }
+                Text("↓ \(net?.totalDown ?? "0 KB")  ↑ \(net?.totalUp ?? "0 KB")")
+                    .font(.system(size: 10, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(IslandTokens.ink)
             } else {
-                VStack(alignment: .trailing, spacing: 1) {
-                    let pingText = net?.latencyMs.map { "\($0) ms" } ?? "— ms"
-                    let conn = net?.activeConnections ?? 0
-                    let spike = net?.latencySpike ?? false
-                    Text("\(pingText) · \(conn) conn")
-                        .font(.system(size: 11, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(spike ? IslandTokens.warning : IslandTokens.ink)
-                    let range = net?.latencyRange ?? ""
-                    Text(range.isEmpty ? "↓ \(net?.totalDown ?? "0 KB")  ↑ \(net?.totalUp ?? "0 KB")" : range)
-                        .font(.system(size: 10, weight: .regular))
-                        .monospacedDigit()
-                        .foregroundStyle(IslandTokens.secondary)
-                }
+                Text("↓ \(net?.totalDown ?? "0 KB") · ↑ \(net?.totalUp ?? "0 KB")")
+                    .font(.system(size: 10, weight: .regular))
+                    .monospacedDigit()
+                    .foregroundStyle(IslandTokens.secondary)
+                    .lineLimit(1)
 
                 Link(destination: IslandTokens.resetPromptURL) {
                     Text("Reset")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(IslandTokens.ink)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
                         .background(IslandTokens.controlFill, in: Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
+    }
+
+    private func lensTabBar(active: Int) -> some View {
+        HStack(spacing: 4) {
+            ForEach(Array(Self.lensTitles.enumerated()), id: \.offset) { idx, title in
+                let isOn = idx == active
+                Link(destination: IslandTokens.lensURL(idx)) {
+                    Text(title)
+                        .font(.system(size: 10, weight: isOn ? .semibold : .medium))
+                        .foregroundStyle(isOn ? IslandTokens.ink : IslandTokens.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                        .background(
+                            isOn ? IslandTokens.controlFill : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 6)
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2)
+        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private var resetConfirmRow: some View {
@@ -420,24 +521,18 @@ private struct NetworkExpandedInset: View {
         default:
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        let iface = (net?.vpnInterface ?? "").isEmpty ? "Direct" : "VPN · \(net!.vpnInterface)"
-                        Text(iface)
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(IslandTokens.secondary)
-                            .lineLimit(1)
-                        Spacer(minLength: 4)
-                        Text("\(net?.vpnPercent ?? 0)%")
-                            .font(.system(size: 11, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(IslandTokens.ink)
-                    }
+                    Text(WidgetVpnLabel.detail(net: net))
+                        .font(.system(size: 10, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(IslandTokens.ink)
+                        .lineLimit(1)
+                    let pct = (net?.vpnActive ?? false) ? max(0, min(100, net?.vpnPercent ?? 0)) : 0
                     ProportionalBar(segments: [
-                        (Double(net?.vpnPercent ?? 0), IslandTokens.accent),
-                        (Double(max(0, 100 - (net?.vpnPercent ?? 0))), IslandTokens.hairline),
+                        (Double(pct), IslandTokens.uplink),
+                        (Double(max(0, 100 - pct)), IslandTokens.hairline),
                     ])
                 }
-                .frame(maxWidth: 116)
+                .frame(maxWidth: 140)
 
                 SegmentedShareRow(
                     items: net?.geoShares ?? [],
@@ -523,10 +618,25 @@ private struct SparklineView: View {
         GeometryReader { geo in
             let maxValue = max(4, (down + up).max() ?? 0)
             ZStack {
-                curve(up, maxValue: maxValue, in: geo.size)
-                    .stroke(IslandTokens.accent.opacity(0.45), lineWidth: 1.5)
+                // Subtle horizontal reference gridlines (25%, 50%, 75%)
+                Path { p in
+                    for frac in [0.25, 0.5, 0.75] {
+                        let y = geo.size.height * frac
+                        p.move(to: CGPoint(x: 0, y: y))
+                        p.addLine(to: CGPoint(x: geo.size.width, y: y))
+                    }
+                }
+                .stroke(Color.white.opacity(0.07), lineWidth: 1)
+
+                area(down, maxValue: maxValue, in: geo.size)
+                    .fill(IslandTokens.accent.opacity(0.18))
                 curve(down, maxValue: maxValue, in: geo.size)
-                    .stroke(IslandTokens.accent, lineWidth: 1.5)
+                    .stroke(IslandTokens.accent, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+
+                area(up, maxValue: maxValue, in: geo.size)
+                    .fill(IslandTokens.uplink.opacity(0.15))
+                curve(up, maxValue: maxValue, in: geo.size)
+                    .stroke(IslandTokens.uplink, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
             }
         }
     }
@@ -543,6 +653,15 @@ private struct SparklineView: View {
         }
         path.move(to: pt(0, values[0]))
         for i in 1..<count { path.addLine(to: pt(i, values[i])) }
+        return path
+    }
+
+    private func area(_ values: [Int], maxValue: Int, in size: CGSize) -> Path {
+        var path = curve(values, maxValue: maxValue, in: size)
+        guard values.count > 1, size.width > 0, size.height > 0 else { return path }
+        path.addLine(to: CGPoint(x: size.width, y: size.height))
+        path.addLine(to: CGPoint(x: 0, y: size.height))
+        path.closeSubpath()
         return path
     }
 }

@@ -56,9 +56,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for url in urls where url.scheme == "netisland" {
             switch (url.host, url.path) {
             case ("card", _):
-                model.setExpanded(true)
+                // Only expand the NSPanel card when an NSPanel surface owns
+                // the display mode; clicking inside the system capsule popover
+                // must never spawn a clipped legacy notch card.
+                if model.displayMode.showsNSPanelFlanks {
+                    model.setExpanded(true)
+                }
             case ("lens", "/next"), ("lens", ""):
                 model.cycleIslandLens()
+            case ("lens", let path):
+                let trimmed = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+                if let idx = Int(trimmed) {
+                    model.setIslandLens(idx)
+                } else {
+                    model.cycleIslandLens()
+                }
             case ("reset", "/prompt"), ("reset", ""):
                 model.requestResetConfirmation()
             case ("reset", "/confirm"):
