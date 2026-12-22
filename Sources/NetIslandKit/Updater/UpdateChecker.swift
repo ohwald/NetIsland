@@ -99,6 +99,8 @@ public struct UpdateChecker: Sendable {
     }
 
     public func check() async throws -> UpdateOffer? {
+        // Refuse a plain-http feed before a single byte is fetched, not after.
+        guard feedURL.scheme == "https" else { throw UpdateError.insecureFeed }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 15
         configuration.timeoutIntervalForResource = 120

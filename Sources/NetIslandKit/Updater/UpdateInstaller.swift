@@ -50,8 +50,11 @@ public enum UpdateInstaller {
             // The zip is hash-pinned and signed, so this can only trip on a
             // corrupt archive; still, never promote a path that escaped the
             // staging directory through a symlink.
+            // The trailing "/" matters: a bare hasPrefix would also accept a
+            // SIBLING like "stage-evil", which shares the string prefix but
+            // is outside the staging directory.
             guard app.resolvingSymlinksInPath().path
-                .hasPrefix(destination.resolvingSymlinksInPath().path) else {
+                .hasPrefix(destination.resolvingSymlinksInPath().path + "/") else {
                 throw UpdateError.appNotFound
             }
             guard Bundle(url: app)?.bundleIdentifier == expectedBundleID else {
@@ -80,6 +83,9 @@ public enum UpdateInstaller {
         // the only atomic move APFS gives us.
         let home = runningBundle.deletingLastPathComponent()
         let staging = home.appendingPathComponent(".NetIsland-update-\(UUID().uuidString)", isDirectory: true)
+        // Success or failure, no litter in ~/Applications: after a successful
+        // swap the app has moved out and the staging directory is empty.
+        defer { try? FileManager.default.removeItem(at: staging) }
         let staged = try stage(zip: zip, destination: staging, expectedBundleID: bundleID)
         do {
             guard let replaced = try FileManager.default.replaceItemAt(runningBundle, withItemAt: staged) else {
@@ -87,7 +93,6 @@ public enum UpdateInstaller {
             }
             return replaced
         } catch {
-            try? FileManager.default.removeItem(at: staging)
             throw UpdateError.replaceFailed
         }
     }

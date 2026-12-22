@@ -212,6 +212,37 @@ import Testing
         }
     }
 
+    @Test func checkRefusesAnHTTPFeedBeforeFetching() async {
+        let checker = UpdateChecker(feedURL: URL(string: "http://releases.example.com/latest.json")!,
+                                    currentVersion: "1.0", currentBuild: 1, keys: [])
+        await #expect(throws: UpdateError.self) { _ = try await checker.check() }
+    }
+
+    @Test func stageRefusesSymlinkEscapeSharingThePathPrefix() throws {
+        let fixture = try makeFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        // The zip's only top-level entry is a symlink named NetIsland.app that
+        // resolves into "stage-evil", a SIBLING of the staging dir "stage" —
+        // a bare string hasPrefix would wave it through, the trailing-"/"
+        // containment check must not. The target is a fully valid app, so the
+        // prefix check is the only thing standing between escape and refusal.
+        let payload = fixture.root.appendingPathComponent("payload", isDirectory: true)
+        try FileManager.default.createDirectory(at: payload, withIntermediateDirectories: false)
+        let evil = fixture.root.appendingPathComponent("stage-evil", isDirectory: true)
+        try FileManager.default.createDirectory(at: evil, withIntermediateDirectories: false)
+        try FileManager.default.copyItem(at: fixture.root.appendingPathComponent("NetIsland.app"),
+                                         to: evil.appendingPathComponent("NetIsland.app"))
+        try FileManager.default.createSymbolicLink(
+            at: payload.appendingPathComponent("NetIsland.app"),
+            withDestinationURL: evil.appendingPathComponent("NetIsland.app"))
+        let zip = fixture.root.appendingPathComponent("evil.zip")
+        try runTool("/usr/bin/ditto", ["-c", "-k", payload.path, zip.path])
+        #expect(throws: UpdateError.self) {
+            try UpdateInstaller.stage(zip: zip, destination: fixture.root.appendingPathComponent("stage"),
+                                      expectedBundleID: fixture.bundleID)
+        }
+    }
+
     @Test func installReplacesTheRunningBundle() async throws {
         let fixture = try makeFixture()
         defer { try? FileManager.default.removeItem(at: fixture.root) }
@@ -227,5 +258,10 @@ import Testing
         #expect(installed.path == running.path)
         #expect(!FileManager.default.fileExists(atPath: running.appendingPathComponent("old-marker").path))
         #expect(FileManager.default.fileExists(atPath: installed.appendingPathComponent("Contents/Info.plist").path))
+        // No staging-directory litter beside the app.
+        let leftovers = try FileManager.default.contentsOfDirectory(
+            atPath: running.deletingLastPathComponent().path)
+            .filter { $0.hasPrefix(".NetIsland-update-") }
+        #expect(leftovers.isEmpty)
     }
 }

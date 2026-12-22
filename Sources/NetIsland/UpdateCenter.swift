@@ -57,7 +57,9 @@ final class UpdateCenter {
     /// Called once from applicationDidFinishLaunching. Silent: only an
     /// available update speaks (through the same alert the menu uses).
     func start() {
-        guard Self.checksAllowed, isConfigured, autoCheckEnabled else { return }
+        // Only an idle app auto-checks: a download in flight or a staged
+        // install (.ready) must never be disturbed by the daily timer.
+        guard Self.checksAllowed, isConfigured, autoCheckEnabled, phase == .idle else { return }
         if let last = UserDefaults.standard.object(forKey: "lastUpdateCheck") as? Date,
            Date().timeIntervalSince(last) < autoCheckInterval { return }
         Task {
@@ -73,6 +75,10 @@ final class UpdateCenter {
     @discardableResult
     func check() async throws -> UpdateOffer? {
         guard let checker else { throw UpdateError.notConfigured }
+        // In-flight work owns the state; a staged install (.ready) must never
+        // be clobbered by another check — the disk already holds the new
+        // version and only the restart remains.
+        guard phase == .idle else { return offer }
         // Stamp the attempt, not the success: an offline launch must not
         // re-check on every start.
         UserDefaults.standard.set(Date(), forKey: "lastUpdateCheck")
@@ -95,6 +101,10 @@ final class UpdateCenter {
     /// Menu bar item / app-menu path: the Settings window may be closed, so
     /// the outcome speaks through alerts.
     func checkFromMenu() {
+        // A staged install's remaining step is the restart, not a re-check.
+        if phase == .ready { offerRestart(); return }
+        // A check or download already in flight owns the state.
+        guard phase == .idle else { return }
         Task {
             do {
                 if let offer = try await check() {
@@ -161,7 +171,7 @@ final class UpdateCenter {
         let alert = NSAlert()
         alert.messageText = "Restart to install NetIsland \(offer?.version ?? "")?"
         alert.informativeText = "The new version is verified and in place. The app relaunches right away."
-        alert.addButton(withTitle: "Restart and Install")
+        alert.addButton(withTitle: "Restart to Install")
         alert.addButton(withTitle: "Later")
         if alert.runModal() == .alertFirstButtonReturn {
             restartToInstall()
