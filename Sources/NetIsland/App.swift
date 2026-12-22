@@ -20,6 +20,14 @@ struct NetIslandApp: App {
                 .overlay { if GridOverlay.enabled { GridOverlay() } }
         }
         .windowResizability(.contentSize)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates") {
+                    UpdateCenter.shared.checkFromMenu()
+                }
+                .keyboardShortcut("u", modifiers: .command)
+            }
+        }
     }
 }
 
@@ -29,7 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The island itself never activates (nonactivating panel).
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
-        UserDefaults.standard.register(defaults: ["dodgeIcons": true])
+        UserDefaults.standard.register(defaults: ["dodgeIcons": true,
+                                                  "checkForUpdatesAutomatically": true])
         // ActivityKit overlay (Xcode 27.3+): installs the seam closures; the
         // single DisplayMode decides whether to activate it (strictly mutually
         // exclusive with NSPanel flanks and the menu bar icon readout).
@@ -44,6 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotKey.register()
         Snapshot.runIfRequested()
         SelfTest.runIfRequested()
+        // Auto-check for updates, at most once a day; snapshot/selftest runs
+        // never touch the network (UpdateCenter.checksAllowed).
+        UpdateCenter.shared.start()
     }
 
     /// The island panel hiding itself (fullscreen, M4) must not quit the app.

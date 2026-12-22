@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import NetIslandKit
 #if canImport(ActivityKit)
 // Overlay-gated by build.sh (27.2 SDKs lack Mac ActivityKit types).
@@ -583,6 +584,34 @@ enum SelfTest {
                                      supportsSystemPill: supportsPill),
                 persist: false
             )
+
+            // S-042: the update pipeline's pure core, with a throwaway key —
+            // a signed manifest verifies, a tampered one is refused, and the
+            // version rule offers strictly newer releases only.
+            do {
+                let key = Curve25519.Signing.PrivateKey()
+                let pub = try Curve25519.Signing.PublicKey(
+                    rawRepresentation: key.publicKey.rawRepresentation)
+                var manifest = UpdateManifest(format: UpdateManifest.formatVersion, version: "1.2.0",
+                                              build: 202612231010, sha256: String(repeating: "a", count: 64),
+                                              url: "https://releases.example.com/NetIsland-1.2.0.zip",
+                                              notes: nil, signature: "")
+                manifest.signature = try key.signature(
+                    for: Data(manifest.canonicalPayload().utf8)).base64EncodedString()
+                let encoded = try JSONEncoder().encode(manifest)
+                check("signed update manifest verifies (S-042)",
+                      (try? UpdateManifest.decode(encoded, keys: [pub])) != nil)
+                manifest.url = "https://releases.example.com/NetIsland-9.9.9.zip"
+                check("tampered update manifest is refused (S-042)",
+                      (try? UpdateManifest.decode(try JSONEncoder().encode(manifest), keys: [pub])) == nil)
+                check("update rule is strictly newer (S-042)",
+                      UpdateManifest.isNewer("1.2.1", 1, than: "1.2.0", 9)
+                          && UpdateManifest.isNewer("1.2.0", 2, than: "1.2.0", 1)
+                          && !UpdateManifest.isNewer("1.2.0", 1, than: "1.2.0", 2)
+                          && !UpdateManifest.isNewer("1.2.0", 9, than: "1.2.0", 9))
+            } catch {
+                check("update checks built (S-042)", false, "\(error)")
+            }
 
             emit(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)

@@ -6,7 +6,8 @@ import NetIslandKit
 /// direction arrows in the speed theme's hues. Lives beside the island, not
 /// instead of it: the island, the card and the optional system-island pill
 /// keep working untouched. Clicking the item opens a small menu (Open Card,
-/// Settings…, Quit) so the app is reachable from the menu bar too.
+/// Settings…, Check for Updates, Quit) so the app is reachable from the menu
+/// bar too.
 @MainActor
 final class MenuBarReadout: NSObject {
     static let shared = MenuBarReadout()
@@ -90,6 +91,9 @@ final class MenuBarReadout: NSObject {
         let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
+        let updates = NSMenuItem(title: "Check for Updates", action: #selector(checkForUpdates), keyEquivalent: "u")
+        updates.target = self
+        menu.addItem(updates)
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit NetIsland", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
@@ -103,6 +107,10 @@ final class MenuBarReadout: NSObject {
 
     @objc private func openSettings() {
         _ = SettingsOpener.shared.openIfPossible()
+    }
+
+    @objc private func checkForUpdates() {
+        UpdateCenter.shared.checkFromMenu()
     }
 
     @objc private func quit() {

@@ -8,14 +8,18 @@ live in UserDefaults, with no database and no server.
 - `Sources/NetIsland/` the app. `App.swift` has the scenes and the delegate.
   `IslandWindow.swift` the borderless island panel; `IslandModel.swift` the
   1 Hz sampler; `UI/IslandShape.swift` + `UI/IslandView.swift` the notch look.
+  `UpdateCenter.swift` + `UpdateSettings.swift` the online-update flow
+  (verification in `NetIslandKit/Updater/`, runbook in `docs/RELEASE.md`).
 - `Sources/NetIslandKit/` rules and data logic with no SwiftUI (`Traffic.swift`
   sysctl sampling, `SpeedFormat.swift`, `Fullscreen.swift`, `WindowList.swift`
-  shared window-list parse, `GeoIP.swift`, `NotchGeometry.swift`). Tests in
-  `Tests/NetIslandKitTests/`.
+  shared window-list parse, `GeoIP.swift`, `NotchGeometry.swift`, `Updater/`
+  the signed update pipeline). Tests in `Tests/NetIslandKitTests/`.
 - `Package.swift` a Swift package. There is no Xcode project.
 - `build.sh` builds, signs, and installs `~/Applications/NetIsland.app`.
 - `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.
-- `docs/` the brief, the design plan, and the user stories.
+  `tools/update_keys.sh` + `tools/sign_update.sh` make and sign releases (docs/RELEASE.md).
+- `docs/` the brief, the design plan, the user stories, and `RELEASE.md`
+  (release + signing runbook).
 
 ## Build and check
 

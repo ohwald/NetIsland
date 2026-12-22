@@ -38,6 +38,9 @@ struct SettingsView: View {
             Section("Appearance") {
                 AppearanceSettings()
             }
+            Section("Updates") {
+                UpdateSettings()
+            }
         }
         .formStyle(.grouped)
         .fitsContent()

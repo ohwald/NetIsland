@@ -6,6 +6,8 @@
 # Usage: ./build.sh            release build, install
 #        ./build.sh --debug    debug build, install
 #        ./build.sh --open     install, then quit the running copy and open the new one
+#        VERSION=1.2.0         marketing version baked into Info.plist (default 0.1)
+#        UPDATE_FEED_URL=<https url>   enable online updates (docs/RELEASE.md)
 set -euo pipefail
 here=${0:A:h}
 name="NetIsland"
@@ -92,7 +94,14 @@ mkdir -p "$HOME/Applications"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/$name"
-sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
+version="${VERSION:-0.1}"
+sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" -e "s/__VERSION__/$version/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
+# The update feed (docs/RELEASE.md): only builds made with UPDATE_FEED_URL
+# can check for updates. No key = the updater stays off.
+feed="${UPDATE_FEED_URL:-}"
+if [[ -n "$feed" ]]; then
+  /usr/libexec/PlistBuddy -c "Add :NetIslandUpdateFeedURL string $feed" "$app/Contents/Info.plist"
+fi
 # The icon: Icon/AppIcon.icon -> Resources/Assets.car + AppIcon.icns, rebuilt when it changed.
 if [[ -d "$here/Icon/AppIcon.icon" ]]; then
   car="$here/Resources/Assets.car"

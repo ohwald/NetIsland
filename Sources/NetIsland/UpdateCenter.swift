@@ -1,0 +1,177 @@
+import AppKit
+import NetIslandKit
+import SwiftUI
+
+/// The update flow behind every surface: the Settings section, the menu bar
+/// item and app-menu command, and the launch auto-check. Phases:
+/// idle → checking → idle (offer / message / error set) → downloading →
+/// ready → the app relaunches into `installedURL` and exits.
+@MainActor
+@Observable
+final class UpdateCenter {
+    static let shared = UpdateCenter()
+
+    enum Phase: Equatable { case idle, checking, downloading, ready }
+
+    private(set) var phase: Phase = .idle
+    private(set) var offer: UpdateOffer?
+    /// Set after an up-to-date check: "You're up to date."
+    private(set) var message: String?
+    private(set) var error: String?
+    /// The verified, already-swapped-in bundle; set while phase is .ready.
+    private(set) var installedURL: URL?
+
+    private let checker: UpdateChecker?
+    /// Auto-check at most once a day.
+    private let autoCheckInterval: TimeInterval = 24 * 60 * 60
+
+    var isConfigured: Bool { checker != nil }
+
+    var currentVersionText: String {
+        let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "–"
+        if let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String, !build.isEmpty {
+            return "\(version) (\(build))"
+        }
+        return version
+    }
+
+    private init() {
+        checker = UpdateChecker.configured()
+    }
+
+    // MARK: Launch
+
+    /// Snapshot, grid, and self-test runs never touch the network.
+    static var checksAllowed: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["APP_SNAPSHOT"] == nil
+            && environment["APP_GRID"] == nil
+            && !CommandLine.arguments.contains("--selftest")
+    }
+
+    private var autoCheckEnabled: Bool {
+        UserDefaults.standard.object(forKey: "checkForUpdatesAutomatically") == nil
+            || UserDefaults.standard.bool(forKey: "checkForUpdatesAutomatically")
+    }
+
+    /// Called once from applicationDidFinishLaunching. Silent: only an
+    /// available update speaks (through the same alert the menu uses).
+    func start() {
+        guard Self.checksAllowed, isConfigured, autoCheckEnabled else { return }
+        if let last = UserDefaults.standard.object(forKey: "lastUpdateCheck") as? Date,
+           Date().timeIntervalSince(last) < autoCheckInterval { return }
+        Task {
+            guard let offer = try? await check() else { return }
+            present(offer)
+        }
+    }
+
+    // MARK: Check
+
+    /// Shared core for the Settings button, the menu items, and the
+    /// auto-check.
+    @discardableResult
+    func check() async throws -> UpdateOffer? {
+        guard let checker else { throw UpdateError.notConfigured }
+        // Stamp the attempt, not the success: an offline launch must not
+        // re-check on every start.
+        UserDefaults.standard.set(Date(), forKey: "lastUpdateCheck")
+        phase = .checking
+        error = nil
+        message = nil
+        do {
+            let offer = try await checker.check()
+            self.offer = offer
+            message = offer == nil ? "You're up to date." : nil
+            phase = .idle
+            return offer
+        } catch let caught {
+            phase = .idle
+            error = caught.localizedDescription
+            throw caught
+        }
+    }
+
+    /// Menu bar item / app-menu path: the Settings window may be closed, so
+    /// the outcome speaks through alerts.
+    func checkFromMenu() {
+        Task {
+            do {
+                if let offer = try await check() {
+                    present(offer)
+                } else {
+                    say("You're up to date", "NetIsland \(currentVersionText) is the latest version.")
+                }
+            } catch let caught {
+                say("Update check failed", caught.localizedDescription)
+            }
+        }
+    }
+
+    // MARK: Install
+
+    func downloadAndInstall() async throws {
+        guard let offer else { return }
+        phase = .downloading
+        error = nil
+        do {
+            installedURL = try await UpdateInstaller.install(offer)
+            phase = .ready
+        } catch let caught {
+            phase = .idle
+            error = caught.localizedDescription
+            throw caught
+        }
+    }
+
+    /// Phase .ready: the disk already holds the verified version; this
+    /// relaunches the app into it. `open -n` forces a fresh instance — the
+    /// old one is still alive for a moment, and a plain launch would only
+    /// activate it. Spawn is a Process argument array, never a shell; the
+    /// child outlives this process as it terminates.
+    func restartToInstall() {
+        guard let url = installedURL else { return }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        process.arguments = ["-n", url.path]
+        try? process.run()
+        NSApp.terminate(nil)
+    }
+
+    // MARK: Alerts (the menu-triggered flow)
+
+    private func present(_ offer: UpdateOffer) {
+        let alert = NSAlert()
+        alert.messageText = "NetIsland \(offer.version) is available"
+        alert.informativeText = offer.notes ?? "Download, verify, and restart to install."
+        alert.addButton(withTitle: "Download and Install")
+        alert.addButton(withTitle: "Not Now")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        Task {
+            do {
+                try await downloadAndInstall()
+                if phase == .ready { offerRestart() }
+            } catch let caught {
+                say("Update failed", caught.localizedDescription)
+            }
+        }
+    }
+
+    private func offerRestart() {
+        let alert = NSAlert()
+        alert.messageText = "Restart to install NetIsland \(offer?.version ?? "")?"
+        alert.informativeText = "The new version is verified and in place. The app relaunches right away."
+        alert.addButton(withTitle: "Restart and Install")
+        alert.addButton(withTitle: "Later")
+        if alert.runModal() == .alertFirstButtonReturn {
+            restartToInstall()
+        }
+    }
+
+    private func say(_ title: String, _ body: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = body
+        alert.runModal()
+    }
+}

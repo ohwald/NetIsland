@@ -6,7 +6,8 @@ let package = Package(
     platforms: [.macOS(.v26)],
     targets: [
         // Rules and data logic with no SwiftUI, so tests run without the app.
-        .target(name: "NetIslandKit"),
+        // CryptoKit is the Ed25519 engine behind UpdateManifest (Updater/).
+        .target(name: "NetIslandKit", linkerSettings: [.linkedFramework("CryptoKit")]),
         .executableTarget(
             name: "NetIsland",
             dependencies: ["NetIslandKit"],

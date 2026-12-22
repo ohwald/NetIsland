@@ -748,6 +748,24 @@ MenuBarAgent AX tree exposes the visible run with true screen frames
 (docs/research/platform.md probe). M11 (S-031) builds the measurement
 source; S-033/S-034 turn this trade-off into the user-selectable ladder.
 
+## M15 Online updates (2026-12-23)
+
+### S-042 Check for and install signed updates
+As the user, NetIsland offers newer releases from a signed update feed and installs them with one click — nothing unsigned ever runs.
+Screens: settings-light.png / settings-dark.png (Updates section)
+Depends: —
+Acceptance:
+- [unit] Manifest verify: a valid Ed25519 signature passes; a tampered field, wrong key, unknown format, or bad base64 is refused. Version rule: strictly newer only (build breaks version ties). Evaluate: https-only release URL, feed-host pinning, older/equal → nil. Stage/install round-trips against a real ditto zip with ad-hoc codesign.
+- [self] SelfTest: a manifest signed by a live key verifies, a tampered one is refused, the version rule holds.
+- [snap] The Updates section renders in Settings light and dark.
+UX:
+- Flow: Settings > Updates "Check for Updates" (or menu bar item / app menu ⌘U) -> Checking… -> "You're up to date." or "NetIsland X is available." -> Download and Install -> Restart to Install -> app relaunches into the new version
+- Surface: inline section in Settings (form row states); menu-triggered results speak through alerts since the Settings window may be closed
+- States: unconfigured copy shows one caption line; checking and downloading show a small progress; errors show inline with a warning icon and the same buttons retry
+- Words: "Check for Updates", "Download and Install", "Restart to Install", "You're up to date.", "Check for updates automatically"
+- Access: every state is text plus standard controls (VoiceOver reads them); errors carry a word, not color alone
+Status: done — [unit] UpdateTests + [self] SelfTest update checks + [snap] settings-light/dark.png; the feed goes live with the first GitHub release (docs/RELEASE.md)
+
 ### A. Needs a different network or hardware (not available on this Mac)
 - [ ] **S-001** Large download vs Stats — need a link sustaining >10 MB/s; this Clash TUN tops out at <0.1 MB/s. Start a download; island and Stats must agree within a few percent.
 - [ ] **S-005** VPN on — enable a tunnel; island must follow the utun/ppp interface, not the physical NIC.
