@@ -37,6 +37,8 @@ public enum UpdateError: Error, Equatable, Sendable, LocalizedError {
     case notAppBundle
     case toolFailed(tool: String, status: Int32)
     case replaceFailed
+    case versionMismatch
+    case translocated
 
     public var errorDescription: String? {
         switch self {
@@ -66,6 +68,10 @@ public enum UpdateError: Error, Equatable, Sendable, LocalizedError {
             }
         case .replaceFailed:
             return "The new version could not be moved into place."
+        case .versionMismatch:
+            return "The downloaded app's version does not match its signed manifest."
+        case .translocated:
+            return "This copy runs from a temporary App Translocation path. Move NetIsland to your Applications folder, relaunch, and update again."
         }
     }
 }

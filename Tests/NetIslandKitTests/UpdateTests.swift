@@ -149,6 +149,8 @@ import Testing
         <key>CFBundleName</key><string>NetIsland</string>
         <key>CFBundleExecutable</key><string>NetIsland</string>
         <key>CFBundlePackageType</key><string>APPL</string>
+        <key>CFBundleShortVersionString</key><string>9.9.9</string>
+        <key>CFBundleVersion</key><string>202612230000</string>
         </dict></plist>
         """
         try plist.write(to: app.appendingPathComponent("Contents/Info.plist"), atomically: true, encoding: .utf8)
@@ -240,6 +242,31 @@ import Testing
         #expect(throws: UpdateError.self) {
             try UpdateInstaller.stage(zip: zip, destination: fixture.root.appendingPathComponent("stage"),
                                       expectedBundleID: fixture.bundleID)
+        }
+    }
+
+    @Test func installRefusesAManifestThatLiesAboutTheStagedVersion() async throws {
+        let fixture = try makeFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let running = fixture.root.appendingPathComponent("Running/NetIsland.app", isDirectory: true)
+        try FileManager.default.createDirectory(at: running, withIntermediateDirectories: true)
+        let hash = try UpdateInstaller.sha256Hex(of: fixture.zip)
+        // Same version string, different build than the app inside the zip.
+        let offer = UpdateOffer(version: "9.9.9", build: 202612239999, zipURL: fixture.zip,
+                                sha256: hash, notes: nil)
+        await #expect(throws: UpdateError.self) {
+            _ = try await UpdateInstaller.install(offer, runningBundle: running, bundleID: fixture.bundleID)
+        }
+        #expect(!FileManager.default.fileExists(atPath: running.appendingPathComponent("Contents/Info.plist").path))
+    }
+
+    @Test func installRefusesAnAppTranslocatedCopy() async {
+        let running = URL(fileURLWithPath: "/private/var/folders/xx/AppTranslocation/AAAA/d/NetIsland.app")
+        let offer = UpdateOffer(version: "9.9.9", build: 1,
+                                zipURL: URL(string: "https://releases.example.com/NetIsland-9.9.9.zip")!,
+                                sha256: String(repeating: "0", count: 64), notes: nil)
+        await #expect(throws: UpdateError.self) {
+            _ = try await UpdateInstaller.install(offer, runningBundle: running, bundleID: "com.nux.netisland")
         }
     }
 

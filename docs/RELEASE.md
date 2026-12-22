@@ -42,24 +42,30 @@ the feed host itself stays trusted.
    key for `UpdateTrust.swift`. (Done on this Mac: the key lives at
    `~/.netisland/`, the public key is already compiled in.)
 2. Create the GitHub repo. The feed is the stable "latest release" asset
-   URL: `https://github.com/<owner>/<repo>/releases/latest/download`.
+   URL of the manifest — this exact string is `UPDATE_FEED_URL` everywhere
+   (build, signing, docs):
+   `https://github.com/<owner>/<repo>/releases/latest/download/latest.json`.
+   The zip asset URL is derived from its directory by `sign_update.sh`.
 3. Before pushing, check `git status`: no `.pem`, no `.release/` may be
    staged (`.gitignore` blocks both — keep it that way).
 
 ## Cutting a release
 
 ```zsh
-VERSION=1.2.0 UPDATE_FEED_URL=https://github.com/<owner>/<repo>/releases/latest/download ./build.sh
-UPDATE_FEED_URL=https://github.com/<owner>/<repo>/releases/latest/download \
-  tools/sign_update.sh 1.2.0 "One line per change."
+FEED=https://github.com/<owner>/<repo>/releases/latest/download/latest.json
+VERSION=1.2.0 UPDATE_FEED_URL=$FEED ./build.sh
+UPDATE_FEED_URL=$FEED tools/sign_update.sh 1.2.0 "One line per change."
 gh release create v1.2.0 .release/NetIsland-1.2.0.zip .release/latest.json \
   --title "NetIsland 1.2.0" --notes "…"
 ```
 
-Every installed app checks
-`releases/latest/download/latest.json` (auto, at most once a day, or via
-Check for Updates), verifies the signature, then downloads, hash-pins, and
-swaps in `NetIsland-1.2.0.zip`.
+`sign_update.sh` derives the zip URL from the feed's directory, refuses a
+feed that does not end in `/latest.json`, and refuses a signing key whose
+public half is not compiled into `UpdateTrust.swift` (every app would
+refuse the manifest). Every installed app checks `$FEED` (auto, at most
+once a day, or via Check for Updates), verifies the signature, then
+downloads, hash-pins, and swaps in `NetIsland-1.2.0.zip`. The bundle in
+the zip must also carry the version and build the manifest promised.
 
 ## GitHub isolation rules
 
@@ -73,16 +79,21 @@ swaps in `NetIsland-1.2.0.zip`.
 
 ## Key rotation
 
-1. `tools/update_keys.sh --force` (new pair). Append the NEW raw public key
-   to `UpdateTrust.swift` so old + new are both trusted. Release as usual,
-   signed with the OLD key.
-2. The next release signs with the NEW key; every app that received step 1's
-   build accepts it.
-3. The release after that removes the old key from `UpdateTrust.swift`.
+1. `tools/update_keys.sh --force` — the old private key is KEPT as
+   `~/.netisland/update-signing.previous.pem`; a new pair becomes the
+   default. Append the NEW raw public key to `UpdateTrust.swift` (old + new
+   both trusted).
+2. Release that build signed with the OLD key:
+   `UPDATE_SIGNING_KEY=~/.netisland/update-signing.previous.pem
+   UPDATE_FEED_URL=$FEED tools/sign_update.sh 1.2.1 "…"`
+3. The next release signs with the NEW key (the default key path); every
+   app that received step 2's build accepts it.
+4. The release after that removes the old key from `UpdateTrust.swift` and
+   deletes `update-signing.previous.pem`.
 
-Apps older than step 1 trust only the old key and refuse new-key releases
+Apps older than step 2 trust only the old key and refuse new-key releases
 until they update — that window is unavoidable, so do not switch the
-signature to the new key before step 1's build has shipped.
+signature to the new key before step 2's build has shipped.
 
 ## If the private key leaks
 

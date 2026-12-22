@@ -63,6 +63,8 @@ final class UpdateCenter {
         if let last = UserDefaults.standard.object(forKey: "lastUpdateCheck") as? Date,
            Date().timeIntervalSince(last) < autoCheckInterval { return }
         Task {
+            // The daily auto-check yields to any work the user started.
+            guard phase == .idle else { return }
             guard let offer = try? await check() else { return }
             present(offer)
         }
@@ -103,9 +105,11 @@ final class UpdateCenter {
     func checkFromMenu() {
         // A staged install's remaining step is the restart, not a re-check.
         if phase == .ready { offerRestart(); return }
-        // A check or download already in flight owns the state.
-        guard phase == .idle else { return }
         Task {
+            // Re-checked inside the task: between the click and this body
+            // the auto-check may have started one, and a busy phase must
+            // never be misreported as "up to date".
+            guard phase == .idle else { return }
             do {
                 if let offer = try await check() {
                     present(offer)
@@ -121,7 +125,9 @@ final class UpdateCenter {
     // MARK: Install
 
     func downloadAndInstall() async throws {
-        guard let offer else { return }
+        guard let offer, phase == .idle else { return }
+        // Set synchronously before the first await: a second click's task
+        // sees .downloading and never runs a second swap.
         phase = .downloading
         error = nil
         do {
@@ -140,7 +146,9 @@ final class UpdateCenter {
     /// activate it. Spawn is a Process argument array, never a shell; the
     /// child outlives this process as it terminates.
     func restartToInstall() {
+        // Consume the URL: a double click cannot spawn two instances.
         guard let url = installedURL else { return }
+        installedURL = nil
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
         process.arguments = ["-n", url.path]

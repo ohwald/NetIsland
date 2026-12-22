@@ -77,6 +77,10 @@ public enum UpdateInstaller {
                                runningBundle: URL = Bundle.main.bundleURL,
                                bundleID: String = Bundle.main.bundleIdentifier ?? "") async throws -> URL {
         guard runningBundle.pathExtension == "app" else { throw UpdateError.notAppBundle }
+        // A quarantined copy launched from Downloads runs App Translocated
+        // from an ephemeral mount; swapping THAT would leave the real
+        // install untouched. Refuse with a clear fix.
+        guard !runningBundle.path.contains("/AppTranslocation/") else { throw UpdateError.translocated }
         let zip = try await download(offer)
         defer { try? FileManager.default.removeItem(at: zip) }
         // Stage beside the target: replaceItemAt is a same-volume rename,
@@ -87,6 +91,13 @@ public enum UpdateInstaller {
         // swap the app has moved out and the staging directory is empty.
         defer { try? FileManager.default.removeItem(at: staging) }
         let staged = try stage(zip: zip, destination: staging, expectedBundleID: bundleID)
+        // The bundle in the zip must be the version the signed manifest
+        // promised — catches a mis-built archive before it replaces anything.
+        guard let stagedBundle = Bundle(url: staged),
+              (stagedBundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) == offer.version,
+              (stagedBundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String).flatMap(Int.init) == offer.build else {
+            throw UpdateError.versionMismatch
+        }
         do {
             guard let replaced = try FileManager.default.replaceItemAt(runningBundle, withItemAt: staged) else {
                 throw UpdateError.replaceFailed
