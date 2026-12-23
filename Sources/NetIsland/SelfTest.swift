@@ -609,6 +609,12 @@ enum SelfTest {
                           && UpdateManifest.isNewer("1.2.0", 2, than: "1.2.0", 1)
                           && !UpdateManifest.isNewer("1.2.0", 1, than: "1.2.0", 2)
                           && !UpdateManifest.isNewer("1.2.0", 9, than: "1.2.0", 9))
+                check("daily auto-check is due only after 24h (S-042)",
+                      UpdateCenter.autoCheckDue(last: nil)
+                          && !UpdateCenter.autoCheckDue(last: Date())
+                          && UpdateCenter.autoCheckDue(last: Date().addingTimeInterval(-25 * 60 * 60)))
+                check("selftest never arms the update timer (S-042)",
+                      UpdateCenter.shared.dailyTimer == nil)
             } catch {
                 check("update checks built (S-042)", false, "\(error)")
             }

@@ -20,10 +20,12 @@ final class UpdateCenter {
     private(set) var error: String?
     /// The verified, already-swapped-in bundle; set while phase is .ready.
     private(set) var installedURL: URL?
+    /// Repeating daily timer; non-nil once start() armed the auto-check.
+    @ObservationIgnored private(set) var dailyTimer: Timer?
 
     private let checker: UpdateChecker?
-    /// Auto-check at most once a day.
-    private let autoCheckInterval: TimeInterval = 24 * 60 * 60
+    /// Auto-check at most once a day, and again every 24h while running.
+    static let autoCheckInterval: TimeInterval = 24 * 60 * 60
 
     var isConfigured: Bool { checker != nil }
 
@@ -54,14 +56,32 @@ final class UpdateCenter {
             || UserDefaults.standard.bool(forKey: "checkForUpdatesAutomatically")
     }
 
-    /// Called once from applicationDidFinishLaunching. Silent: only an
-    /// available update speaks (through the same alert the menu uses).
+    /// A long-lived menu-bar app must not have to relaunch to discover an
+    /// update: check at launch, then once every 24h on the main run loop.
+    /// Silent: only an available update speaks (through the menu's alert).
     func start() {
+        guard Self.checksAllowed, isConfigured, dailyTimer == nil else { return }
+        autoCheck()
+        let timer = Timer.scheduledTimer(withTimeInterval: Self.autoCheckInterval,
+                                         repeats: true) { @Sendable _ in
+            Task { @MainActor in UpdateCenter.shared.autoCheck() }
+        }
+        // A daily background check is never urgent; let the system coalesce it.
+        timer.tolerance = 60 * 60
+        dailyTimer = timer
+    }
+
+    static func autoCheckDue(last: Date?, now: Date = .now) -> Bool {
+        guard let last else { return true }
+        return now.timeIntervalSince(last) >= autoCheckInterval
+    }
+
+    private func autoCheck() {
         // Only an idle app auto-checks: a download in flight or a staged
         // install (.ready) must never be disturbed by the daily timer.
-        guard Self.checksAllowed, isConfigured, autoCheckEnabled, phase == .idle else { return }
-        if let last = UserDefaults.standard.object(forKey: "lastUpdateCheck") as? Date,
-           Date().timeIntervalSince(last) < autoCheckInterval { return }
+        guard autoCheckEnabled, phase == .idle else { return }
+        let last = UserDefaults.standard.object(forKey: "lastUpdateCheck") as? Date
+        guard Self.autoCheckDue(last: last) else { return }
         Task {
             // The daily auto-check yields to any work the user started.
             guard phase == .idle else { return }

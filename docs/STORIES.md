@@ -756,7 +756,7 @@ Screens: settings-light.png / settings-dark.png (Updates section)
 Depends: —
 Acceptance:
 - [unit] Manifest verify: a valid Ed25519 signature passes; a tampered field, wrong key, unknown format, or bad base64 is refused. Version rule: strictly newer only (build breaks version ties). Evaluate: https-only release URL, feed-host pinning, older/equal → nil. Stage/install round-trips against a real ditto zip with ad-hoc codesign.
-- [self] SelfTest: a manifest signed by a live key verifies, a tampered one is refused, the version rule holds.
+- [self] SelfTest: a manifest signed by a live key verifies, a tampered one is refused, the version rule holds. Auto-check runs at launch and on a 24h timer while the app stays running, at most once a day, silent on failure.
 - [snap] The Updates section renders in Settings light and dark.
 UX:
 - Flow: Settings > Updates "Check for Updates" (or menu bar item / app menu ⌘U) -> Checking… -> "You're up to date." or "NetIsland X is available." -> Download and Install -> Restart to Install -> app relaunches into the new version
@@ -764,7 +764,7 @@ UX:
 - States: unconfigured copy shows one caption line; checking and downloading show a small progress; errors show inline with a warning icon and the same buttons retry
 - Words: "Check for Updates", "Download and Install", "Restart to Install", "You're up to date.", "Check for updates automatically"
 - Access: every state is text plus standard controls (VoiceOver reads them); errors carry a word, not color alone
-Status: done — [unit] UpdateTests + [self] SelfTest update checks + [snap] settings-light/dark.png; the feed goes live with the first GitHub release (docs/RELEASE.md)
+Status: done — [unit] UpdateTests + [self] SelfTest update checks + [snap] settings-light/dark.png; live on GitHub Releases, with a real 0.1 -> 0.2 install verified (docs/RELEASE.md)
 
 ### A. Needs a different network or hardware (not available on this Mac)
 - [ ] **S-001** Large download vs Stats — need a link sustaining >10 MB/s; this Clash TUN tops out at <0.1 MB/s. Start a download; island and Stats must agree within a few percent.
