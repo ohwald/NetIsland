@@ -56,6 +56,13 @@ final class IslandModel {
     private(set) var islandHeight: CGFloat = 0
     /// Last 60 one-second samples for the card graph (oldest first).
     private(set) var history: [SpeedSample] = []
+    /// Sticky graph axis ceiling in bytes/s, shared by the card graph and
+    /// the capsule panel via the payload. Rises the moment a sample needs
+    /// more headroom; decays only after the whole window sits far below it
+    /// for a while — a per-second rescale makes peaks look like they breathe
+    /// on spiky traffic, which is exactly what the axis must not do.
+    private(set) var graphCeiling: Double = 5000
+    @ObservationIgnored private var ceilingLowStreak = 0
     /// Card expansion. `collapsing` hides card content before the shrink.
     private(set) var expanded = false
     private(set) var collapsing = false
@@ -855,6 +862,7 @@ final class IslandModel {
             offline: payload.offline,
             graphDown: history.map { Int(($0.down / 1024).rounded()) },
             graphUp: history.map { Int(($0.up / 1024).rounded()) },
+            graphCeilingKB: Int((graphCeiling / 1024).rounded()),
             peak: formatPeak(),
             rows: islandCardRows(),
             totalDown: speedTotal(totalsIn),
@@ -935,6 +943,39 @@ final class IslandModel {
     func recordSample(_ sample: SpeedSample) {
         history.append(sample)
         if history.count > 60 { history.removeFirst(history.count - 60) }
+        updateGraphCeiling()
+    }
+
+    /// How many consecutive seconds the window may sit at ≤ ¼ of the
+    /// ceiling before the ceiling decays one step.
+    static let ceilingIdleStreakLimit = 15
+
+    private func updateGraphCeiling() {
+        let windowMax = max(max(history.map(\.down).max() ?? 0,
+                                history.map(\.up).max() ?? 0), 4096)
+        let target = Self.scaledCeilingBytes(windowMax)
+        if target > graphCeiling {
+            // Traffic needs more headroom: rise at once.
+            graphCeiling = target
+            ceilingLowStreak = 0
+        } else if windowMax * 4 <= graphCeiling {
+            ceilingLowStreak += 1
+            if ceilingLowStreak >= Self.ceilingIdleStreakLimit {
+                graphCeiling = target
+                ceilingLowStreak = 0
+            }
+        } else {
+            ceilingLowStreak = 0
+        }
+    }
+
+    /// Quantized axis ceiling (1/2/5×10ᵏ): coarse steps + the sticky rule
+    /// above keep the scale stable while traffic wiggles inside a step.
+    static func scaledCeilingBytes(_ raw: Double) -> Double {
+        let magnitude = pow(10, floor(log10(raw)))
+        let fraction = raw / magnitude
+        let step: Double = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10
+        return step * magnitude
     }
 
     /// Snapshot-only fixture so the IPv6 row (and its middle truncation) is
@@ -965,5 +1006,6 @@ final class IslandModel {
             return SpeedSample(down: (14_000_000 + wave * 6_000_000) * taper,
                                up: (1_800_000 + cos(Double(i) / 7) * 900_000) * taper)
         }
+        updateGraphCeiling()
     }
 }

@@ -474,6 +474,25 @@ enum SelfTest {
                       && lastSnapshot?.minimalDigits == "19"
                       && lastSnapshot?.minimalUnit == "M",
                   "min=\(lastSnapshot?.minimalArrow ?? "")\(lastSnapshot?.minimalDigits ?? "")\(lastSnapshot?.minimalUnit ?? "")")
+            // S-007: sticky ceiling — rises instantly for a burst, holds
+            // while the burst stays in the window, decays one quantized
+            // step only after 15 s of the window idling well below it.
+            model.seedHistoryForSnapshot()
+            check("graph ceiling rides the seeded window (S-007)",
+                  model.graphCeiling == 20_000_000, "\(model.graphCeiling)")
+            model.recordSample(SpeedSample(down: 30_000_000, up: 0))
+            check("graph ceiling rises instantly for a burst (S-007)",
+                  model.graphCeiling == 50_000_000, "\(model.graphCeiling)")
+            for _ in 0..<61 { model.recordSample(SpeedSample(down: 1024, up: 0)) }
+            check("graph ceiling holds while the burst is in the window (S-007)",
+                  model.graphCeiling == 50_000_000, "\(model.graphCeiling)")
+            for _ in 0..<12 { model.recordSample(SpeedSample(down: 1024, up: 0)) }
+            check("graph ceiling still holds during the idle streak (S-007)",
+                  model.graphCeiling == 50_000_000, "\(model.graphCeiling)")
+            model.recordSample(SpeedSample(down: 1024, up: 0))
+            check("graph ceiling decays after 15 s idle-below (S-007)",
+                  model.graphCeiling == 5000, "\(model.graphCeiling)")
+
             check("no-notch pill fits flush inside 24 pt bar",
                   Island.pillTopMargin + Island.pillHeight <= 24,
                   "top=\(Island.pillTopMargin) h=\(Island.pillHeight)")
@@ -619,12 +638,12 @@ enum SelfTest {
                 // S-007: the graph axis quantizes to 1/2/5×10ᵏ steps — stable
                 // while traffic wiggles inside a step, honest jumps at crossings.
                 check("graph axis ceiling quantizes to 1/2/5 steps (S-007)",
-                      TrafficGraph.scaledCeiling(4096) == 5000
-                          && TrafficGraph.scaledCeiling(5000) == 5000
-                          && TrafficGraph.scaledCeiling(5001) == 10000
-                          && TrafficGraph.scaledCeiling(1_999_999) == 2_000_000
-                          && TrafficGraph.scaledCeiling(2_000_000) == 2_000_000
-                          && TrafficGraph.scaledCeiling(63_999) == 100_000)
+                      IslandModel.scaledCeilingBytes(4096) == 5000
+                          && IslandModel.scaledCeilingBytes(5000) == 5000
+                          && IslandModel.scaledCeilingBytes(5001) == 10000
+                          && IslandModel.scaledCeilingBytes(1_999_999) == 2_000_000
+                          && IslandModel.scaledCeilingBytes(2_000_000) == 2_000_000
+                          && IslandModel.scaledCeilingBytes(63_999) == 100_000)
             } catch {
                 check("update checks built (S-042)", false, "\(error)")
             }

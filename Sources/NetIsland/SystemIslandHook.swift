@@ -51,6 +51,9 @@ struct IslandCardSnapshot: Equatable, Sendable {
     var offline: Bool
     var graphDown: [Int]
     var graphUp: [Int]
+    /// Sticky axis ceiling in KB/s, computed in the model; the capsule panel
+    /// renders with exactly this scale instead of re-deriving its own.
+    var graphCeilingKB: Int?
     var peak: String
     var rows: [IslandCardRow]
     var totalDown: String

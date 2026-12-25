@@ -33,6 +33,9 @@ public struct NetSpeedActivityAttributesPayload: Codable, Hashable, Sendable {
         /// phase-locks its leftward slide to it. Optional so older archived
         /// payloads decode.
         public var sampleAt: Double?
+        /// Sticky axis ceiling in KB/s, computed in the model; the panel
+        /// renders with exactly this scale instead of re-deriving its own.
+        public var graphCeiling: Int?
         public var geoShares: [Share]
         public var appShares: [Share]
         public var domainShares: [Share]

@@ -96,7 +96,7 @@ Depends: S-006
 Acceptance:
 - [unit] Ring buffer holds 60 one-second samples; new sample drops the oldest.
 - [snap] Two distinguishable curves with axis-free minimal styling; empty state before 60 s is a partial curve, not a blank card.
-- [self] Axis ceiling quantizes to 1/2/5×10ᵏ steps, so the scale jumps rarely and never animates; the conveyor slides the frozen path left by the elapsed fraction of the current second (Reduce Motion: per-second steps).
+- [self] Axis ceiling is sticky: quantized to 1/2/5×10ᵏ steps, rises instantly on a burst, decays only after 15 s with the window at ≤ ¼ of it — spiky KB↔MB traffic never rescales the curve per second. The conveyor slides the frozen path left by the elapsed fraction of the current second (Reduce Motion: per-second steps); the capsule panel renders with the model's ceiling from the payload.
 Status: done — [self] "graph history caps at 60 samples" + "graph axis ceiling quantizes" + [snap] two seeded curves in card-*.png; rigid conveyor: newest sample enters at the right edge, peaks ride left with time (2026-12-25, user request — no per-redraw morph)
 
 ### S-008 Per-interface detail rows

@@ -34,6 +34,9 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
         /// Wall-clock second of the newest sample; the conveyor phase-locks
         /// its slide to it. Optional so archived payloads re-decode.
         var sampleAt: Double?
+        /// Sticky axis ceiling in KB/s, computed in the model; the panel
+        /// renders with exactly this scale instead of re-deriving its own.
+        var graphCeiling: Int?
         var geoShares: [Share]
         var appShares: [Share]
         var domainShares: [Share]
@@ -380,7 +383,8 @@ private struct NetworkExpandedInset: View {
                     .foregroundStyle(IslandTokens.secondary)
             }
 
-            SparklineView(down: down, up: up, sampleAt: net?.sampleAt)
+            SparklineView(down: down, up: up,
+                          sampleAt: net?.sampleAt, ceilingKB: net?.graphCeiling)
                 .frame(maxWidth: .infinity)
                 .frame(height: 60)
 
@@ -618,6 +622,9 @@ private struct SparklineView: View {
     let up: [Int]
     /// Wall-clock second of the newest sample; drives the conveyor phase.
     let sampleAt: Double?
+    /// Sticky axis ceiling in KB/s from the model. Nil on payloads from
+    /// older builds: fall back to a local quantized estimate.
+    let ceilingKB: Int?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -629,7 +636,8 @@ private struct SparklineView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let maxValue = Self.scaledCeiling(max(4, (down + up).max() ?? 0))
+            let maxValue = ceilingKB.map { max($0, 4) }
+                ?? Self.scaledCeiling(max(4, (down + up).max() ?? 0))
             // 60 one-second samples span the strip; the newest enters at the
             // right edge ("Now") and the oldest exits clipped on the left.
             let slot = geo.size.width / 59

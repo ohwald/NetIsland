@@ -70,13 +70,13 @@ struct TrafficGraph: View {
     /// AT the right edge — never offscreen, so a burst appears instantly as
     /// a vertical stroke at "now" instead of growing in. The TimelineView
     /// offset does all motion; this path only changes when a sample lands.
-    /// Scaled to `scaledCeiling` (floored at 4 KB/s so idle traffic still
-    /// reads as a line, not a zero edge). Slot = width / 59 matches the
-    /// 60-sample window, so a full strip spans exactly the graph width.
+    /// Scaled to the model's sticky ceiling, so the axis stays put while
+    /// traffic wiggles. Slot = width / 59 matches the 60-sample window, so
+    /// a full strip spans exactly the graph width.
     private func curve(_ keyPath: KeyPath<SpeedSample, Double>, width: CGFloat,
                        height: CGFloat) -> Path {
         let values = model.history.map { $0[keyPath: keyPath] }
-        let ceiling = Self.scaledCeiling(max(values.max() ?? 0, 4096))
+        let ceiling = model.graphCeiling
         let slotWidth = width / 59
         var path = Path()
         for (index, value) in values.enumerated() {
@@ -88,15 +88,6 @@ struct TrafficGraph: View {
         return path
     }
 
-    /// Quantized axis ceiling (1/2/5×10ᵏ): the scale changes only when a
-    /// sample crosses a step, and then instantly — an animated rescale would
-    /// move data the user is reading (the whole point of the conveyor).
-    static func scaledCeiling(_ raw: Double) -> Double {
-        let magnitude = pow(10, floor(log10(raw)))
-        let fraction = raw / magnitude
-        let step: Double = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10
-        return step * magnitude
-    }
 }
 
 /// Legend: which curve is which direction. Meaning never rests on color or

@@ -35,6 +35,9 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
         /// Wall-clock second of the newest sample; the conveyor phase-locks
         /// its slide to it. Optional so archived payloads re-decode.
         var sampleAt: Double?
+        /// Sticky axis ceiling in KB/s, computed in the model; the panel
+        /// renders with exactly this scale instead of re-deriving its own.
+        var graphCeiling: Int?
         var geoShares: [Share]
         var appShares: [Share]
         var domainShares: [Share]
@@ -212,6 +215,7 @@ enum SystemIslandActivity {
                     // Stamped at push time: the conveyor phase-locks to it,
                     // while the change-only dedup upstream stays content-only.
                     sampleAt: Date().timeIntervalSince1970,
+                    graphCeiling: snapshot.graphCeilingKB,
                     geoShares: snapshot.geoShares.map { .init(label: $0.label, percent: $0.percent) },
                     appShares: snapshot.appShares.map { .init(label: $0.label, percent: $0.percent) },
                     domainShares: snapshot.domainShares.map { .init(label: $0.label, percent: $0.percent) },
