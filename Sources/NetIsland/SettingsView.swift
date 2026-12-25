@@ -35,6 +35,9 @@ struct SettingsView: View {
                     FlankSourcePicker()
                 }
             }
+            Section("General") {
+                LaunchAtLoginSettings()
+            }
             Section("Appearance") {
                 AppearanceSettings()
             }
@@ -182,5 +185,24 @@ struct DodgeSettings: View {
                 tick += 1
             }
         }
+    }
+}
+
+/// Launch at login: SMAppService registration; fails softly (the toggle
+/// stays off) when the app runs unpackaged from `swift run`.
+struct LaunchAtLoginSettings: View {
+    @State private var launchAtLogin = LaunchAtLogin.isEnabled
+
+    var body: some View {
+        Toggle("Launch at login", isOn: Binding(
+            get: { launchAtLogin },
+            set: { newValue in
+                if LaunchAtLogin.setEnabled(newValue) {
+                    launchAtLogin = newValue
+                } else {
+                    launchAtLogin = LaunchAtLogin.isEnabled
+                }
+            }
+        ))
     }
 }

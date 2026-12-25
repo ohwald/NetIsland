@@ -107,6 +107,19 @@ struct TrafficTests {
         #expect(Traffic.total(in: []) == nil)
     }
 
+    @Test func totalExcludesPhysicalWhenQualifyingVPN() {
+        // Active VPN session: the physical NIC carries the encapsulated
+        // copy — do not add tunnel + physical. Count VPN interfaces only.
+        let speeds = [
+            InterfaceSpeed(name: "en0", bytesInPerSecond: 400_000, bytesOutPerSecond: 20_000),
+            InterfaceSpeed(name: "utun6", bytesInPerSecond: 300_000, bytesOutPerSecond: 18_000),
+        ]
+        #expect(Traffic.hasQualifyingTunnel(in: speeds))
+        let total = Traffic.total(in: speeds)
+        #expect(total?.bytesInPerSecond == 300_000)
+        #expect(total?.bytesOutPerSecond == 18_000)
+    }
+
     @Test func idleTunnelYieldsToBusierPhysical() {
         // A tunnel below the traffic floor must not hijack the display.
         let speeds = [

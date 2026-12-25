@@ -765,8 +765,11 @@ final class IslandModel {
             rows.append(speed)
         }
         interfaces = Array(rows.prefix(8))
-        rawTotalsIn = Double(now.filter { !InterfaceSpeed.hidden($0.name) }.reduce(0) { $0 + $1.bytesIn })
-        rawTotalsOut = Double(now.filter { !InterfaceSpeed.hidden($0.name) }.reduce(0) { $0 + $1.bytesOut })
+        // Cumulative counters use the VPN-aware set from Traffic.total so a
+        // full-tunnel session does not double-count encapsulated bytes.
+        let countedNames = Traffic.countedNames(in: speeds)
+        rawTotalsIn = Double(now.filter { countedNames.contains($0.name) }.reduce(0) { $0 + $1.bytesIn })
+        rawTotalsOut = Double(now.filter { countedNames.contains($0.name) }.reduce(0) { $0 + $1.bytesOut })
         // The kernel counters reset on reboot or interface reattach: a raw
         // total below the baseline re-anchors it, so the displayed total
         // never goes negative (S-037).

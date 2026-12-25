@@ -565,29 +565,26 @@ item updates hang MenuBarAgent on 27 (CodexBar#2306).
 
 ### S-035 Dismiss the card without a second island click
 As the user, closing the card costs nothing: a click anywhere outside it
-collapses it at once, and if I just move the pointer away the card closes
-itself after a short grace — I never have to hunt for the notch strip.
+collapses it at once — I never have to hunt for the notch strip. The card
+stays open while I read it: pointer-away auto-dismiss shipped with this
+story and was removed on the user's 2026-12-14 call (ported from
+ux-fixes-no-notarize).
 Screens: 02-expanded.png
 Depends: S-006, S-028
 Acceptance:
-- [self] A forced away-grace (0.05 s) collapses the card; cancelling the
-  pending trigger leaves it open; the real-event paths stay unarmed during
-  automation (49 checks, 2 new).
+- [self] An expanded card stays open with no outside click; the real-event
+  paths stay unarmed during automation (1 check, replaces the two
+  away-grace checks).
 - [manual] Click the desktop / another app / dead menu-bar space while the
-  card is open — it collapses at once. Move the pointer off the card — it
-  collapses after ~2.5 s; coming back within the grace keeps it open.
-  ⌥⌘N-expand with the pointer elsewhere also self-collapses.
+  card is open — it collapses at once. Moving the pointer off the card does
+  nothing, however long.
 - [snap] Card fixture unaffected — dismissal never arms in snapshot mode.
 Status: done — the report also exposed that the dodge gap's pass-through
 stayed armed on the CARD (clicks in its x-range fell through, which is why
 collapsing meant hunting for the notch strip); cleared on expand, FIXLOG.
 Note: own-app clicks never reach the global monitor by design — the card's
 own tap collapses, and the Settings window's controls keep working while
-the card is up. The away check polls the cursor at 2 Hz — NSTrackingArea
-exit events never arrived through the container/hosting view pair (the
-self-test drove the trigger directly and could not see that); verified
-live with synthetic CGEvents: inside keeps it open, ~2.5-3 s away
-collapses, hotkey-expand away self-collapses (FIXLOG).
+the card is up.
 
 ## M13 Flank source + totals reset (2026-11-15)
 

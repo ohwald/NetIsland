@@ -198,26 +198,13 @@ enum SelfTest {
             model.setExpanded(false)
             try? await Task.sleep(for: .seconds(0.9))
 
-            // Card dismissal (2026-11-15): the card collapses itself after
-            // the pointer stays away for the grace period, and a cancelled
-            // trigger leaves it open. Driven directly — automation never
-            // arms the real-event paths, so this exercises the trigger in
-            // isolation. Waits POLLED, not fixed: the collapse callback
-            // (+0.25 s staged hide) must land before a re-expand, or the
-            // resize(false) it fires races the frame assertions below.
+            // Card dismissal: outside click only — away-grace auto-dismiss
+            // was removed (2026-12-14 decision). An expanded card stays
+            // open until a real outside click or an explicit collapse.
             let controller = IslandWindowController.shared
-            controller.dismissalGrace = 0.05
             model.setExpanded(true)
-            controller.scheduleCardDismissal()
-            for _ in 0..<20 { guard model.expanded else { break }
-                try? await Task.sleep(for: .seconds(0.05)) }
-            check("card dismisses itself after the away-grace", !model.expanded)
-            try? await Task.sleep(for: .seconds(0.4))
-            model.setExpanded(true)
-            controller.scheduleCardDismissal()
-            controller.cancelCardDismissal()
-            try? await Task.sleep(for: .seconds(0.2))
-            check("a cancelled dismissal leaves the card open", model.expanded)
+            try? await Task.sleep(for: .seconds(0.3))
+            check("card stays open without an outside click", model.expanded)
             model.setExpanded(false)
             for _ in 0..<20 { guard model.expanded else { break }
                 try? await Task.sleep(for: .seconds(0.05)) }
@@ -234,8 +221,6 @@ enum SelfTest {
                    abs(panel.frame.minX - expected.minX) < 1 { break }
                 try? await Task.sleep(for: .seconds(0.1))
             }
-            controller.dismissalGrace = CardDismissal.grace
-
             // S-010: the public IP fetch is best-effort — recorded, not
             // failed, when the endpoint is unreachable (offline runs).
             if let fetched = try? await GeoIP.fetch() {

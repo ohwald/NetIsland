@@ -33,10 +33,16 @@ struct NetIslandApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Started from a terminal, the process is not a foreground app yet.
-        // The island itself never activates (nonactivating panel).
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate()
+        // Menu-bar agent: no Dock icon (LSUIElement + accessory policy, so
+        // launching never steals focus from the frontmost app). Automation
+        // keeps .regular — snapshot and self-test windows must behave like
+        // ordinary app windows.
+        if Snapshot.isActive || SelfTest.requested {
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate()
+        } else {
+            NSApp.setActivationPolicy(.accessory)
+        }
         UserDefaults.standard.register(defaults: ["dodgeIcons": true,
                                                   "checkForUpdatesAutomatically": true])
         // ActivityKit overlay (Xcode 27.3+): installs the seam closures; the
