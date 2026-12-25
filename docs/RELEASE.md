@@ -41,10 +41,10 @@ the feed host itself stays trusted.
 1. `tools/update_keys.sh` — creates the key pair and prints the raw public
    key for `UpdateTrust.swift`. (Done on this Mac: the key lives at
    `~/.netisland/`, the public key is already compiled in.)
-2. Create the GitHub repo. The feed is the stable "latest release" asset
-   URL of the manifest — this exact string is `UPDATE_FEED_URL` everywhere
-   (build, signing, docs):
-   `https://github.com/<owner>/<repo>/releases/latest/download/latest.json`.
+2. The canonical repo is `ohwald/NetIsland`. The feed is the stable
+   "latest release" asset URL of the manifest — this exact string is
+   `UPDATE_FEED_URL` everywhere (build, signing, docs):
+   `https://github.com/ohwald/NetIsland/releases/latest/download/latest.json`.
    The zip asset URL is derived from its directory by `sign_update.sh`.
 3. Before pushing, check `git status`: no `.pem`, no `.release/` may be
    staged (`.gitignore` blocks both — keep it that way).
@@ -52,7 +52,7 @@ the feed host itself stays trusted.
 ## Cutting a release
 
 ```zsh
-FEED=https://github.com/<owner>/<repo>/releases/latest/download/latest.json
+FEED=https://github.com/ohwald/NetIsland/releases/latest/download/latest.json
 VERSION=1.2.0 UPDATE_FEED_URL=$FEED ./build.sh
 UPDATE_FEED_URL=$FEED tools/sign_update.sh 1.2.0 "One line per change."
 gh release create v1.2.0 .release/NetIsland-1.2.0.zip .release/latest.json \

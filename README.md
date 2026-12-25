@@ -44,18 +44,22 @@ The captures use RFC 5737 / 3849 documentation addresses. No real IP, MAC addres
 
 ## Install
 
-1. Download `NetIsland-0.1.dmg` from [Releases](https://github.com/ohwald/NetIsland/releases/latest).
-2. Open the dmg and drag `NetIsland.app` into `Applications`.
-3. Gatekeeper will block the first launch; see below.
+1. Download `NetIsland.zip` from [Releases](https://github.com/ohwald/NetIsland/releases/latest) and unzip it.
+2. Move `NetIsland.app` into `Applications` (or `~/Applications`) and open it.
+3. Gatekeeper blocks the first launch of an unnotarized build; see below.
 
 ### Signing
 
-The dmg is signed with a local self-signed certificate. It has no Developer ID signature and has not been notarized, so macOS reports that it cannot verify the developer. Two ways past that:
+Current releases are signed with a local development certificate and are not notarized yet, so macOS reports that it cannot verify the developer. Two ways past that:
 
 - Right-click `NetIsland.app` in Finder, choose **Open**, then confirm **Open** once.
 - Or run `xattr -cr /Applications/NetIsland.app`.
 
-After that the app launches normally. Notarization needs an Apple Developer account.
+Notarized Developer ID builds are planned; see `docs/ROADMAP.md`.
+
+### Updates
+
+The app checks GitHub Releases for a signed update at most once a day, or from **Check for Updates** (⌘U). Every update is verified against an Ed25519 signature compiled into the app before anything is installed — no Sparkle, no telemetry; see `docs/RELEASE.md`.
 
 ## What it does
 
