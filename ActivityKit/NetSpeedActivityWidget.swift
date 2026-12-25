@@ -31,6 +31,9 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
         var totalUp: String
         var graphDown: [Int]
         var graphUp: [Int]
+        /// Wall-clock second of the newest sample; the conveyor phase-locks
+        /// its slide to it. Optional so archived payloads re-decode.
+        var sampleAt: Double?
         var geoShares: [Share]
         var appShares: [Share]
         var domainShares: [Share]
@@ -377,7 +380,7 @@ private struct NetworkExpandedInset: View {
                     .foregroundStyle(IslandTokens.secondary)
             }
 
-            SparklineView(down: down, up: up)
+            SparklineView(down: down, up: up, sampleAt: net?.sampleAt)
                 .frame(maxWidth: .infinity)
                 .frame(height: 60)
 
@@ -613,41 +616,69 @@ private struct ProportionalBar: View {
 private struct SparklineView: View {
     let down: [Int]
     let up: [Int]
+    /// Wall-clock second of the newest sample; drives the conveyor phase.
+    let sampleAt: Double?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Rigid conveyor like the card graph: between payloads the path is
+    /// frozen and only the offset moves, phase-locked to the sample time.
+    private var flowing: Bool {
+        !reduceMotion && sampleAt != nil && down.count >= 2
+    }
 
     var body: some View {
         GeometryReader { geo in
-            let maxValue = max(4, (down + up).max() ?? 0)
-            ZStack {
-                // Subtle horizontal reference gridlines (25%, 50%, 75%)
-                Path { p in
-                    for frac in [0.25, 0.5, 0.75] {
-                        let y = geo.size.height * frac
-                        p.move(to: CGPoint(x: 0, y: y))
-                        p.addLine(to: CGPoint(x: geo.size.width, y: y))
+            let maxValue = Self.scaledCeiling(max(4, (down + up).max() ?? 0))
+            // 60 one-second samples span the strip; the newest enters at the
+            // right edge ("Now") and the oldest exits clipped on the left.
+            let slot = geo.size.width / 59
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !flowing)) { timeline in
+                let phase = flowing
+                    ? min(max(CGFloat(timeline.date.timeIntervalSince1970 - (sampleAt ?? 0)), 0), 1)
+                    : 0
+                ZStack {
+                    // Subtle horizontal reference gridlines (25%, 50%, 75%)
+                    Path { p in
+                        for frac in [0.25, 0.5, 0.75] {
+                            let y = geo.size.height * frac
+                            p.move(to: CGPoint(x: 0, y: y))
+                            p.addLine(to: CGPoint(x: geo.size.width, y: y))
+                        }
                     }
+                    .stroke(Color.white.opacity(0.07), lineWidth: 1)
+
+                    area(down, maxValue: maxValue, slot: slot, in: geo.size)
+                        .fill(IslandTokens.accent.opacity(0.18))
+                    curve(down, maxValue: maxValue, slot: slot, in: geo.size)
+                        .stroke(IslandTokens.accent, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+
+                    area(up, maxValue: maxValue, slot: slot, in: geo.size)
+                        .fill(IslandTokens.uplink.opacity(0.15))
+                    curve(up, maxValue: maxValue, slot: slot, in: geo.size)
+                        .stroke(IslandTokens.uplink, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
                 }
-                .stroke(Color.white.opacity(0.07), lineWidth: 1)
-
-                area(down, maxValue: maxValue, in: geo.size)
-                    .fill(IslandTokens.accent.opacity(0.18))
-                curve(down, maxValue: maxValue, in: geo.size)
-                    .stroke(IslandTokens.accent, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
-
-                area(up, maxValue: maxValue, in: geo.size)
-                    .fill(IslandTokens.uplink.opacity(0.15))
-                curve(up, maxValue: maxValue, in: geo.size)
-                    .stroke(IslandTokens.uplink, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                .offset(x: -phase * slot) // grid: ok conveyor slide — continuous time flow, not a layout nudge
             }
         }
+        .clipped()
+        // A payload swap is a ring-buffer shift, not a shape change: the
+        // system's default content animation would morph every peak upward.
+        // Same transaction kill the capsule rows above already use.
+        .transaction { $0.animation = nil }
     }
 
-    private func curve(_ values: [Int], maxValue: Int, in size: CGSize) -> Path {
+    private func x(_ i: Int, count: Int, slot: CGFloat, width: CGFloat) -> CGFloat {
+        width - CGFloat(count - 1 - i) * slot
+    }
+
+    private func curve(_ values: [Int], maxValue: Int, slot: CGFloat, in size: CGSize) -> Path {
         var path = Path()
         let count = values.count
-        guard count > 1, size.width > 0, size.height > 0 else { return path }
+        guard count > 1, slot > 0, size.height > 0 else { return path }
         func pt(_ i: Int, _ v: Int) -> CGPoint {
             CGPoint(
-                x: size.width * CGFloat(i) / CGFloat(count - 1),
+                x: x(i, count: count, slot: slot, width: size.width),
                 y: size.height * (1 - CGFloat(v) / CGFloat(maxValue))
             )
         }
@@ -656,13 +687,24 @@ private struct SparklineView: View {
         return path
     }
 
-    private func area(_ values: [Int], maxValue: Int, in size: CGSize) -> Path {
-        var path = curve(values, maxValue: maxValue, in: size)
-        guard values.count > 1, size.width > 0, size.height > 0 else { return path }
-        path.addLine(to: CGPoint(x: size.width, y: size.height))
-        path.addLine(to: CGPoint(x: 0, y: size.height))
+    private func area(_ values: [Int], maxValue: Int, slot: CGFloat, in size: CGSize) -> Path {
+        var path = curve(values, maxValue: maxValue, slot: slot, in: size)
+        let count = values.count
+        guard count > 1, slot > 0, size.height > 0 else { return path }
+        path.addLine(to: CGPoint(x: x(count - 1, count: count, slot: slot, width: size.width), y: size.height))
+        path.addLine(to: CGPoint(x: x(0, count: count, slot: slot, width: size.width), y: size.height))
         path.closeSubpath()
         return path
+    }
+
+    /// Quantized axis ceiling (1/2/5×10ᵏ, KB/s): the scale changes only when
+    /// a sample crosses a step, instantly — an animated rescale would move
+    /// data the user is reading.
+    private static func scaledCeiling(_ raw: Int) -> Int {
+        let magnitude = pow(10, floor(log10(Double(raw))))
+        let fraction = Double(raw) / magnitude
+        let step: Double = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10
+        return Int(step * magnitude)
     }
 }
 

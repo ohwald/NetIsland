@@ -29,6 +29,10 @@ public struct NetSpeedActivityAttributesPayload: Codable, Hashable, Sendable {
         public var totalUp: String
         public var graphDown: [Int]
         public var graphUp: [Int]
+        /// Wall-clock second of the newest sample; the widget's conveyor
+        /// phase-locks its leftward slide to it. Optional so older archived
+        /// payloads decode.
+        public var sampleAt: Double?
         public var geoShares: [Share]
         public var appShares: [Share]
         public var domainShares: [Share]

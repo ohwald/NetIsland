@@ -32,6 +32,9 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
         var totalUp: String
         var graphDown: [Int]
         var graphUp: [Int]
+        /// Wall-clock second of the newest sample; the conveyor phase-locks
+        /// its slide to it. Optional so archived payloads re-decode.
+        var sampleAt: Double?
         var geoShares: [Share]
         var appShares: [Share]
         var domainShares: [Share]
@@ -206,6 +209,9 @@ enum SystemIslandActivity {
                     totalUp: snapshot.totalUp,
                     graphDown: snapshot.graphDown,
                     graphUp: snapshot.graphUp,
+                    // Stamped at push time: the conveyor phase-locks to it,
+                    // while the change-only dedup upstream stays content-only.
+                    sampleAt: Date().timeIntervalSince1970,
                     geoShares: snapshot.geoShares.map { .init(label: $0.label, percent: $0.percent) },
                     appShares: snapshot.appShares.map { .init(label: $0.label, percent: $0.percent) },
                     domainShares: snapshot.domainShares.map { .init(label: $0.label, percent: $0.percent) },
