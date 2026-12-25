@@ -241,6 +241,9 @@ final class IslandWindowController: NSObject {
         model.onExpandedChange = { [weak self] expanded in
             MainActor.assumeIsolated { self?.resize(expanded: expanded) }
         }
+        model.onPeekChange = { [weak self] in
+            MainActor.assumeIsolated { self?.applyPeek() }
+        }
         model.onCollapseLanded = { [weak self] in
             MainActor.assumeIsolated {
                 // The retract spring is settled (retractResponse lands inside
@@ -254,6 +257,7 @@ final class IslandWindowController: NSObject {
                     panel.setFrame(target, display: true)
                 }
                 self.updateGapRange()
+                self.applyPeek()
             }
         }
         model.onRegionChange = { [weak self] in
@@ -434,6 +438,33 @@ final class IslandWindowController: NSObject {
         syncSystemIslandPassThrough()
     }
 
+    // MARK: Notch peek (2026-12-26 user request)
+
+    /// The peek's one-line band under the notch strip.
+    static let peekRowHeight: CGFloat = 18
+
+    /// Hovering the notch slides the strip down one hint row — session
+    /// totals plus a click invite — so the notch reads as clickable. The
+    /// peek never arms in snapshots; Reduce Motion and snapshot runs set
+    /// the frame directly (same rule as resize).
+    private func applyPeek() {
+        guard let panel, let screen = (panel.screen ?? Self.notchScreen),
+              !model.expanded, !model.pill else { return }
+        guard var target = collapsedFrame(on: screen) else { return }
+        if model.peeking { target.size.height += Self.peekRowHeight }
+        frameSpring.stop()
+        let instant = Snapshot.isActive
+            || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            || !panel.isVisible
+        if instant {
+            panel.setFrame(target, display: true)
+        } else {
+            frameSpring.spring(panel: panel, from: panel.frame, to: target,
+                               response: Motion.retractResponse) { }
+        }
+        updateGapRange()
+    }
+
     // MARK: Card dismissal (outside click only; 2026-12-14 decision)
 
     /// Global clicks outside the panel collapse the expanded card at once.
@@ -573,7 +604,14 @@ final class IslandWindowController: NSObject {
     /// Re-derives the pass-through gap from the current panel width and
     /// dodge offset.
     private func updateGapRange() {
+        // While peeking the whole strip is ours: the dodge gap pass-through
+        // would eat clicks and hover in its x-range exactly when the strip
+        // invites them.
         guard let container = panel?.contentView as? GapPassThroughContainer else { return }
+        if model.peeking {
+            container.gapRange = 0..<0
+            return
+        }
         container.gapRange = Self.gapRange(width: container.bounds.width,
                                            dodgeRight: model.dodgeRight)
     }

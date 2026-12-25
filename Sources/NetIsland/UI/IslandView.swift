@@ -31,6 +31,16 @@ struct IslandView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .overlay(alignment: .bottom) {
+            // The peek's one-line invitation under the notch (S-043): the
+            // frame spring leads, the row fades in on the settled band.
+            if model.peeking, !model.expanded {
+                PeekHintRow(model: model)
+                    .transition(.opacity)
+            }
+        }
+        .animation(animating ? Motion.dismissFade(reduceMotion: reduceMotion) : nil,
+                   value: model.peeking)
         // No crossfade on the branch swap: the window-frame spring carries
         // the pull-out (the black shape leads), the card content stages its
         // own bloom below, and a fade here only read as 渐隐渐出
@@ -360,5 +370,31 @@ struct IslandView: View {
         let region = model.region.map { " Region \($0.shortText)." } ?? ""
         let action = model.expanded ? "Double-tap to collapse." : "Click for details."
         return "Network speed. Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit).\(region) \(model.interfaceName). \(action)"
+    }
+}
+
+/// The peek's one-line invitation: today's totals on the left, the click
+/// invite on the right. It sits on the island black — the hover that arms
+/// the peek also materializes the wing, so the ink always has its surface.
+private struct PeekHintRow: View {
+    let model: IslandModel
+
+    var body: some View {
+        let down = SpeedFormat.format(model.totalsIn)
+        let up = SpeedFormat.format(model.totalsOut)
+        HStack(spacing: Space.sm) {
+            Text("\(down.value) \(down.unit) ↓   \(up.value) \(up.unit) ↑")
+                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                .foregroundStyle(Surface.islandSecondary)
+            Spacer(minLength: Space.sm)
+            Label("Click to expand", systemImage: "chevron.down")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Surface.islandText)
+                .labelStyle(.titleAndIcon)
+        }
+        .padding(.horizontal, Space.sm)
+        .padding(.vertical, Space.xs)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Surface.island)
     }
 }

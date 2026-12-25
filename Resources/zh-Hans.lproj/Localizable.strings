@@ -80,6 +80,7 @@
 
 /* 卡片 */
 "Connection" = "连接";
+"Click to expand" = "点击展开";
 "Download" = "下载";
 "Upload" = "上传";
 "Speed" = "速度";

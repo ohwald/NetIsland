@@ -607,6 +607,57 @@ enum SelfTest {
                 persist: false
             )
 
+            // S-043: hovering the notch peeks the strip one hint row down
+            // (session totals + a click invite); unhovering retracts it.
+            // Frame-driven — drive the hover and poll the panel. Scoped to
+            // notchLeft with its own save/restore so the run stays
+            // deterministic whatever mode the user has.
+            let savedModeForPeek = UserDefaults.standard.object(forKey: "displayMode")
+            model.setDisplayMode(.notchLeft, persist: false)
+            model.setExpanded(false)
+            // The overflow/suppression monitors may have left their flags
+            // set during the mode-switch section above; a parked hover peeks
+            // only on clean flanks, so reset them for this scoped run.
+            model.setMenuBarOverflowExpanded(false)
+            model.setFlanksSuppressed(false)
+            if !model.pill, model.displayMode.showsNSPanelFlanks,
+               let panel = IslandWindowController.shared.panel {
+                try? await Task.sleep(for: .seconds(0.4))
+                let restHeight = panel.frame.height
+                model.setHovered(true)
+                var peeked = false
+                for _ in 0..<20 {
+                    if model.peeking, panel.frame.height > restHeight + 4 { peeked = true; break }
+                    try? await Task.sleep(for: .seconds(0.05))
+                }
+                check("hovering the notch peeks the strip one row down (S-043)",
+                      peeked && model.peeking,
+                      "peeking=\(model.peeking) rest=\(restHeight) now=\(panel.frame.height)")
+                model.setHovered(false)
+                var restored = false
+                for _ in 0..<20 {
+                    if !model.peeking, abs(panel.frame.height - restHeight) < 1.5 { restored = true; break }
+                    try? await Task.sleep(for: .seconds(0.05))
+                }
+                check("unhovering the notch retracts the peek (S-043)",
+                      restored && !model.peeking,
+                      "peeking=\(model.peeking) rest=\(restHeight) now=\(panel.frame.height)")
+            } else {
+                emit("SKIP notch peek checks (no notch panel)")
+            }
+            if let savedModeForPeek {
+                UserDefaults.standard.set(savedModeForPeek, forKey: "displayMode")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "displayMode")
+            }
+            let supportsPeekPill: Bool
+            if #available(macOS 27.3, *) { supportsPeekPill = true } else { supportsPeekPill = false }
+            model.setDisplayMode(
+                DisplayMode.resolved(UserDefaults.standard.string(forKey: "displayMode"),
+                                     supportsSystemPill: supportsPeekPill),
+                persist: false
+            )
+
             // S-042: the update pipeline's pure core, with a throwaway key —
             // a signed manifest verifies, a tampered one is refused, and the
             // version rule offers strictly newer releases only.

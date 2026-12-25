@@ -83,6 +83,12 @@ final class IslandModel {
     @ObservationIgnored private var revealTask: Task<Void, Never>?
     /// Pointer over the collapsed flanks: the island material shows.
     private(set) var hovered = false
+    /// Pointer parked on the notch: the strip peeks one hint row below the
+    /// notch — session totals plus a click invite — so the notch reads as
+    /// clickable (2026-12-26 user request). The window controller animates
+    /// the frame; the view renders the row.
+    private(set) var peeking = false
+    var onPeekChange: (() -> Void)?
     /// A fullscreen app covers the notch screen: the island hides.
     private(set) var fullscreen = false
     /// The single mutually exclusive collapsed presentation mode:
@@ -329,7 +335,11 @@ final class IslandModel {
         // Re-open mid-collapse is a REVERSAL, not a no-op: `expanded` stays
         // true through the flight, so the equality guard must let it through.
         guard expanded != value || (value && collapsing) else { return }
-        if value { refreshPublicIPIfNeeded() }
+        if value {
+            refreshPublicIPIfNeeded()
+            // The card owns the strip; a peek must not survive into it.
+            peeking = false
+        }
         revealTask?.cancel()
         revealTask = nil
         guard value else {
@@ -348,6 +358,9 @@ final class IslandModel {
                 guard let self, self.collapsing else { return }
                 self.expanded = false
                 self.collapsing = false
+                // The pointer may be parked on the strip again: re-derive
+                // the peek from the last hover before the landing callback.
+                if !self.pill { self.setPeeking(self.hovered) }
                 self.onCollapseLanded?()
             }
             return
@@ -378,6 +391,17 @@ final class IslandModel {
     func setHovered(_ value: Bool) {
         guard hovered != value, !expanded, !Snapshot.isActive else { return }
         hovered = value
+        setPeeking(value)
+    }
+
+    /// Arms/disarms the peek. Retracting is always allowed — an expanded
+    /// card must never leave a stale peek behind; arming needs a collapsed
+    /// strip with its flanks actually shown, never in snapshot runs.
+    func setPeeking(_ value: Bool) {
+        guard peeking != value, !pill, !Snapshot.isActive,
+              !(value && (expanded || menuBarOverflowExpanded || flanksSuppressed)) else { return }
+        peeking = value
+        onPeekChange?()
     }
 
     /// Snapshot fixture: pins the hover state so the wing material renders.
