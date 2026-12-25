@@ -615,6 +615,16 @@ enum SelfTest {
                           && UpdateCenter.autoCheckDue(last: Date().addingTimeInterval(-25 * 60 * 60)))
                 check("selftest never arms the update timer (S-042)",
                       UpdateCenter.shared.dailyTimer == nil)
+
+                // S-007: the graph axis quantizes to 1/2/5×10ᵏ steps — stable
+                // while traffic wiggles inside a step, honest jumps at crossings.
+                check("graph axis ceiling quantizes to 1/2/5 steps (S-007)",
+                      TrafficGraph.scaledCeiling(4096) == 5000
+                          && TrafficGraph.scaledCeiling(5000) == 5000
+                          && TrafficGraph.scaledCeiling(5001) == 10000
+                          && TrafficGraph.scaledCeiling(1_999_999) == 2_000_000
+                          && TrafficGraph.scaledCeiling(2_000_000) == 2_000_000
+                          && TrafficGraph.scaledCeiling(63_999) == 100_000)
             } catch {
                 check("update checks built (S-042)", false, "\(error)")
             }

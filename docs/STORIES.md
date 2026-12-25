@@ -96,7 +96,8 @@ Depends: S-006
 Acceptance:
 - [unit] Ring buffer holds 60 one-second samples; new sample drops the oldest.
 - [snap] Two distinguishable curves with axis-free minimal styling; empty state before 60 s is a partial curve, not a blank card.
-Status: done — [self] "graph history caps at 60 samples" + [snap] two seeded curves in card-*.png; [manual] partial curve before 60 s (snapshots seed a full minute)
+- [self] Axis ceiling quantizes to 1/2/5×10ᵏ steps, so the scale jumps rarely and never animates; the conveyor slides the frozen path left by the elapsed fraction of the current second (Reduce Motion: per-second steps).
+Status: done — [self] "graph history caps at 60 samples" + "graph axis ceiling quantizes" + [snap] two seeded curves in card-*.png; rigid conveyor: newest sample enters at the right edge, peaks ride left with time (2026-12-25, user request — no per-redraw morph)
 
 ### S-008 Per-interface detail rows
 As the user, each active interface shows one row: type badge (Wi-Fi/Ethernet/VPN), name, IP, live speed.
