@@ -49,6 +49,9 @@ struct IslandCardSnapshot: Equatable, Sendable {
     var minimalDigits: String
     var minimalUnit: String
     var offline: Bool
+    /// The graph ring in slot order (KB/s): a sample's slot is its count mod
+    /// `IslandModel.graphRingCapacity`, so the capsule panel can morph each
+    /// segment by a pure leftward slide. 60 visible, the rest off the strip.
     var graphDown: [Int]
     var graphUp: [Int]
     /// Sticky axis ceiling in KB/s, computed in the model; the capsule panel
@@ -90,8 +93,11 @@ struct IslandCardSnapshot: Equatable, Sendable {
 enum SystemIslandHook {
     /// Install the overlay. Called once at app launch.
     static var activate: (() -> Void)?
-    /// Push a card snapshot. Units are the full display form ("KB/s", "MB/s").
-    static var update: ((IslandCardSnapshot) -> Void)?
+    /// Push a card snapshot and the sample count it was taken at (the graph
+    /// ring's head). Units are the full display form ("KB/s", "MB/s"). The
+    /// count rides beside the snapshot: it changes every second and must not
+    /// defeat the change-only comparison.
+    static var update: ((IslandCardSnapshot, Int) -> Void)?
     /// Tear the activity down (quit, user toggle off).
     static var deactivate: (() -> Void)?
 }

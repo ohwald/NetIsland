@@ -27,12 +27,18 @@ public struct NetSpeedActivityAttributesPayload: Codable, Hashable, Sendable {
         public var sessionSince: String
         public var totalDown: String
         public var totalUp: String
+        /// The graph ring in slot order (KB/s): a sample's slot is its count
+        /// mod the ring capacity, so it keeps one slot for its life and the
+        /// panel's per-segment morph is a pure leftward slide.
+
         public var graphDown: [Int]
         public var graphUp: [Int]
-        /// Wall-clock second of the newest sample; the widget's conveyor
-        /// phase-locks its leftward slide to it. Optional so older archived
-        /// payloads decode.
-        public var sampleAt: Double?
+        /// Sample count of the newest sample (the head of the graph ring) and
+        /// the samples advanced since the previous push. The panel slides
+        /// every ring segment left by that many slots over that many seconds.
+        /// Optional so archived payloads re-decode.
+        public var graphTick: Int?
+        public var graphStep: Int?
         /// Sticky axis ceiling in KB/s, computed in the model; the panel
         /// renders with exactly this scale instead of re-deriving its own.
         public var graphCeiling: Int?

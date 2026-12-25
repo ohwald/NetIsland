@@ -94,10 +94,11 @@ As the user, the card opens on a ~60 s rolling graph, upload and download as sep
 Screens: 02-expanded.png
 Depends: S-006
 Acceptance:
-- [unit] Ring buffer holds 60 one-second samples; new sample drops the oldest.
+- [self] The graph buffer holds one ring of samples; a new sample drops the oldest. The graphs read its newest 60.
 - [snap] Two distinguishable curves with axis-free minimal styling; empty state before 60 s is a partial curve, not a blank card.
-- [self] Axis ceiling is sticky: quantized to 1/2/5×10ᵏ steps, rises instantly on a burst, decays only after 15 s with the window at ≤ ¼ of it — spiky KB↔MB traffic never rescales the curve per second. The conveyor slides the frozen path left by the elapsed fraction of the current second (Reduce Motion: per-second steps); the capsule panel renders with the model's ceiling from the payload.
-Status: done — [self] "graph history caps at 60 samples" + "graph axis ceiling quantizes" + [snap] two seeded curves in card-*.png; rigid conveyor: newest sample enters at the right edge, peaks ride left with time (2026-12-25, user request — no per-redraw morph)
+- [self] Axis ceiling is sticky: quantized to 1/2/5×10ᵏ steps, rises instantly on a burst, decays only after 15 s with the window at ≤ ¼ of it — spiky KB↔MB traffic never rescales the curve per second. The card's conveyor slides the frozen path left by the elapsed fraction of the current second (Reduce Motion: per-second steps).
+- [self] The capsule panel's strip is a rigid conveyor too: each sample keeps one ring slot (count mod 73), so the system's per-push shape morph only slides segments left by the push's step, one slot per second; peaks never rise or fall in place.
+Status: done — [self] "graph history caps at the ring size", "graph ring files each sample under its own slot", "graph axis ceiling quantizes" + [snap] two seeded curves in card-*.png; rigid conveyor in the card and the capsule panel: newest sample enters at the right edge, peaks ride left with time (2026-12-25, user request — no per-redraw morph)
 
 ### S-008 Per-interface detail rows
 As the user, each active interface shows one row: type badge (Wi-Fi/Ethernet/VPN), name, IP, live speed.

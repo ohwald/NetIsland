@@ -175,9 +175,9 @@ enum SelfTest {
                   !reported.isEmpty && displayed == reported,
                   "displayed=\(displayed ?? "nil") ipconfig=\(reported)")
 
-            // S-007: the graph buffer holds at most 60 samples.
-            for _ in 0..<70 { model.apply(previous: idleNow, now: tunnel, elapsed: 1) }
-            check("graph history caps at 60 samples", model.history.count == 60)
+            // S-007: the graph buffer holds one ring of samples and no more.
+            for _ in 0..<80 { model.apply(previous: idleNow, now: tunnel, elapsed: 1) }
+            check("graph history caps at the ring size", model.history.count == IslandModel.graphRingCapacity)
 
             // S-006: click-to-expand is verified interactively (AXPress on the
             // running app grew the window 354->340x340) and by the app-level
@@ -443,7 +443,7 @@ enum SelfTest {
             var seamCalls = 0
             var lastSnapshot: IslandCardSnapshot?
             let savedUpdate = SystemIslandHook.update
-            SystemIslandHook.update = { snapshot in
+            SystemIslandHook.update = { snapshot, _ in
                 seamCalls += 1
                 lastSnapshot = snapshot
             }
@@ -483,10 +483,28 @@ enum SelfTest {
             model.recordSample(SpeedSample(down: 30_000_000, up: 0))
             check("graph ceiling rises instantly for a burst (S-007)",
                   model.graphCeiling == 50_000_000, "\(model.graphCeiling)")
-            for _ in 0..<61 { model.recordSample(SpeedSample(down: 1024, up: 0)) }
+
+            // S-007: each sample files under its own ring slot (count mod
+            // capacity), so the capsule panel's per-slot segments keep their
+            // sample between pushes and only ever slide left.
+            let burstKB = Int((30_000_000.0 / 1024).rounded())
+            model.publishSystemIsland(force: true)
+            let slot = model.sampleTick % IslandModel.graphRingCapacity
+            check("graph ring files each sample under its own slot (S-007)",
+                  lastSnapshot?.graphDown.count == IslandModel.graphRingCapacity
+                      && lastSnapshot?.graphDown[slot] == burstKB
+                      && (lastSnapshot?.graphDown.filter { $0 == burstKB }.count ?? 0) == 1,
+                  "slot=\(slot) at slot=\(String(describing: lastSnapshot?.graphDown[slot])) burst=\(burstKB)")
+            model.recordSample(SpeedSample(down: 1024, up: 0))
+            model.publishSystemIsland(force: true)
+            check("the next sample takes the next ring slot (S-007)",
+                  lastSnapshot?.graphDown[(slot + 1) % IslandModel.graphRingCapacity] == 1
+                      && lastSnapshot?.graphDown[slot] == burstKB)
+            // 59 more idle samples: the burst has just left the minute.
+            for _ in 0..<59 { model.recordSample(SpeedSample(down: 1024, up: 0)) }
             check("graph ceiling holds while the burst is in the window (S-007)",
                   model.graphCeiling == 50_000_000, "\(model.graphCeiling)")
-            for _ in 0..<12 { model.recordSample(SpeedSample(down: 1024, up: 0)) }
+            for _ in 0..<13 { model.recordSample(SpeedSample(down: 1024, up: 0)) }
             check("graph ceiling still holds during the idle streak (S-007)",
                   model.graphCeiling == 50_000_000, "\(model.graphCeiling)")
             model.recordSample(SpeedSample(down: 1024, up: 0))

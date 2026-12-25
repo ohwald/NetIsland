@@ -75,7 +75,7 @@ struct TrafficGraph: View {
     /// a full strip spans exactly the graph width.
     private func curve(_ keyPath: KeyPath<SpeedSample, Double>, width: CGFloat,
                        height: CGFloat) -> Path {
-        let values = model.history.map { $0[keyPath: keyPath] }
+        let values = model.speedWindow.map { $0[keyPath: keyPath] }
         let ceiling = model.graphCeiling
         let slotWidth = width / 59
         var path = Path()

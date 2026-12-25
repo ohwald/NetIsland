@@ -30,11 +30,18 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
         var sessionSince: String
         var totalDown: String
         var totalUp: String
+        /// The graph ring in slot order (KB/s): a sample's slot is its count
+        /// mod the ring capacity, so it keeps one slot for its life and the
+        /// panel's per-segment morph is a pure leftward slide.
+
         var graphDown: [Int]
         var graphUp: [Int]
-        /// Wall-clock second of the newest sample; the conveyor phase-locks
-        /// its slide to it. Optional so archived payloads re-decode.
-        var sampleAt: Double?
+        /// Sample count of the newest sample (the head of the graph ring) and
+        /// the samples advanced since the previous push. The panel slides
+        /// every ring segment left by that many slots over that many seconds.
+        /// Optional so archived payloads re-decode.
+        var graphTick: Int?
+        var graphStep: Int?
         /// Sticky axis ceiling in KB/s, computed in the model; the panel
         /// renders with exactly this scale instead of re-deriving its own.
         var graphCeiling: Int?
@@ -80,7 +87,7 @@ enum SystemIslandActivity {
     private static let retryDelays: [UInt64] = [30, 60, 120, 240, 480, 600]
     static func install() {
         SystemIslandHook.activate = { activate() }
-        SystemIslandHook.update = { snapshot in update(snapshot) }
+        SystemIslandHook.update = { snapshot, tick in update(snapshot, tick: tick) }
         SystemIslandHook.deactivate = { deactivate() }
     }
 
@@ -177,7 +184,13 @@ enum SystemIslandActivity {
         }
     }
 
-    private static func update(_ snapshot: IslandCardSnapshot) {
+    /// Sample count of the last push. Unchanged snapshots never reach this
+    /// far, so the step also counts the samples a paced-out push skipped.
+    private static var lastPushedTick: Int?
+
+    private static func update(_ snapshot: IslandCardSnapshot, tick: Int) {
+        let step = lastPushedTick.map { max(tick - $0, 1) } ?? 1
+        lastPushedTick = tick
         let box = ActivityBox(activity: activity)
         Task { @MainActor in
             guard let activity = box.activity else { return }
@@ -212,9 +225,8 @@ enum SystemIslandActivity {
                     totalUp: snapshot.totalUp,
                     graphDown: snapshot.graphDown,
                     graphUp: snapshot.graphUp,
-                    // Stamped at push time: the conveyor phase-locks to it,
-                    // while the change-only dedup upstream stays content-only.
-                    sampleAt: Date().timeIntervalSince1970,
+                    graphTick: tick,
+                    graphStep: step,
                     graphCeiling: snapshot.graphCeilingKB,
                     geoShares: snapshot.geoShares.map { .init(label: $0.label, percent: $0.percent) },
                     appShares: snapshot.appShares.map { .init(label: $0.label, percent: $0.percent) },

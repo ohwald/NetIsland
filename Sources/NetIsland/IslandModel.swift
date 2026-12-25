@@ -54,8 +54,14 @@ final class IslandModel {
     /// Collapsed island strip size for the current screen (set by the window
     /// controller; the view and hit-testing read it).
     private(set) var islandHeight: CGFloat = 0
-    /// Last 60 one-second samples for the card graph (oldest first).
+    /// Recent one-second samples, oldest first. Longer than the visible
+    /// minute: the capsule panel's graph slides samples in from the right
+    /// and out on the left (see `graphRingCapacity`). The card reads
+    /// `speedWindow`.
     private(set) var history: [SpeedSample] = []
+    /// Count of samples recorded so far. A sample's slot in the capsule
+    /// panel's graph ring is its count mod `graphRingCapacity`.
+    private(set) var sampleTick = 0
     /// Sticky graph axis ceiling in bytes/s, shared by the card graph and
     /// the capsule panel via the payload. Rises the moment a sample needs
     /// more headroom; decays only after the whole window sits far below it
@@ -510,8 +516,21 @@ final class IslandModel {
     /// (S-021). The graph itself floors its own scale at 4 KB/s so idle
     /// traffic still reads as a line; the label reports the true maximum.
     var peakSpeed: Double {
-        history.reduce(0.0) { max($0, max($1.down, $1.up)) }
+        speedWindow.reduce(0.0) { max($0, max($1.down, $1.up)) }
     }
+
+    /// The newest 60 samples: the minute the graphs show.
+    var speedWindow: ArraySlice<SpeedSample> { history.suffix(60) }
+
+    /// Slots in the capsule panel's graph ring. The panel animates by
+    /// morphing each shape from the previous push, so every sample must keep
+    /// one slot for its whole life: 60 visible, one waiting to enter on the
+    /// right, and `graphParkSlots` leaving on the left and as many parked on
+    /// the right. Parked slots are the next to be overwritten; keeping them
+    /// off the strip lets a push that advanced several samples at once (the
+    /// 3 s pacing) move every slot by the same distance.
+    static let graphRingCapacity = 73
+    static let graphParkSlots = 6
     /// Hardware MAC of the active Interface (IOKit); nil for a tunnel that
     /// has no link-layer address.
     var macAddress: String? { hardwareMACs[interfaceName] }
@@ -860,8 +879,8 @@ final class IslandModel {
             minimalDigits: minimal.digits,
             minimalUnit: minimal.unit,
             offline: payload.offline,
-            graphDown: history.map { Int(($0.down / 1024).rounded()) },
-            graphUp: history.map { Int(($0.up / 1024).rounded()) },
+            graphDown: graphRing(\.down),
+            graphUp: graphRing(\.up),
             graphCeilingKB: Int((graphCeiling / 1024).rounded()),
             peak: formatPeak(),
             rows: islandCardRows(),
@@ -906,7 +925,7 @@ final class IslandModel {
         }
         lastSystemIslandPush = Date()
         lastIslandSnapshot = snapshot
-        SystemIslandHook.update?(snapshot)
+        SystemIslandHook.update?(snapshot, sampleTick)
     }
 
     private static let sessionTimeFormatter: DateFormatter = {
@@ -939,11 +958,26 @@ final class IslandModel {
         return "\(text.value) \(text.unit.replacingOccurrences(of: "/s", with: ""))"
     }
 
-    /// Graph buffer: one sample per poll, 60 kept, oldest drops first.
+    /// Graph buffer: one sample per poll, oldest drops first.
     func recordSample(_ sample: SpeedSample) {
         history.append(sample)
-        if history.count > 60 { history.removeFirst(history.count - 60) }
+        if history.count > Self.graphRingCapacity {
+            history.removeFirst(history.count - Self.graphRingCapacity)
+        }
+        sampleTick += 1
         updateGraphCeiling()
+    }
+
+    /// The graph ring in slot order for the capsule panel (KB/s). Slots no
+    /// sample has reached yet read 0; the panel never draws those.
+    private func graphRing(_ keyPath: KeyPath<SpeedSample, Double>) -> [Int] {
+        var ring = [Int](repeating: 0, count: Self.graphRingCapacity)
+        let count = history.count
+        for (offset, sample) in history.enumerated() {
+            let tick = sampleTick - (count - 1 - offset)
+            ring[tick % Self.graphRingCapacity] = Int((sample[keyPath: keyPath] / 1024).rounded())
+        }
+        return ring
     }
 
     /// How many consecutive seconds the window may sit at ≤ ¼ of the
@@ -951,8 +985,8 @@ final class IslandModel {
     static let ceilingIdleStreakLimit = 15
 
     private func updateGraphCeiling() {
-        let windowMax = max(max(history.map(\.down).max() ?? 0,
-                                history.map(\.up).max() ?? 0), 4096)
+        let windowMax = max(max(speedWindow.map(\.down).max() ?? 0,
+                                speedWindow.map(\.up).max() ?? 0), 4096)
         let target = Self.scaledCeilingBytes(windowMax)
         if target > graphCeiling {
             // Traffic needs more headroom: rise at once.
@@ -1000,12 +1034,15 @@ final class IslandModel {
     /// idle at the end, so appending live samples doesn't draw a cliff.
     /// Only ever called from snapshot mode.
     func seedHistoryForSnapshot() {
-        history = (0..<60).map { i in
+        let count = Self.graphRingCapacity
+        history = (0..<count).map { i in
             let wave = sin(Double(i) / 9)
-            let taper = i >= 55 ? Double(59 - i) / 5 : 1
+            let age = count - 1 - i
+            let taper = age < 5 ? Double(age) / 5 : 1
             return SpeedSample(down: (14_000_000 + wave * 6_000_000) * taper,
                                up: (1_800_000 + cos(Double(i) / 7) * 900_000) * taper)
         }
+        sampleTick = count
         updateGraphCeiling()
     }
 }
