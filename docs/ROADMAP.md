@@ -16,18 +16,18 @@ notarization run on the maintainer's Mac first, and CI stays keyless.
 - [ ] Review `ux-fixes-no-notarize` (pre-island UX work: sleep, login
       item, VPN totals, units, dismiss, zh-Hans) for portable ideas.
 
-## P1 — Developer ID signing + notarization (needs: the certificate)
+## P1 — Developer ID signing + notarization (done 2026-12-25)
 
-- [ ] `build.sh`: add `--options runtime --timestamp` to both codesign
-      calls — the app **and** `NetIslandActivity.appex`.
-- [ ] Gate the change: `tools/selftest.sh`, snapshots, and a manual pass
-      (menu-bar reading, hot keys, Check for Updates) under hardened
-      runtime.
-- [ ] Notarize: `notarytool submit --wait` (App Store Connect API key or
-      Apple ID app password), then `stapler staple` the `.app`, then zip.
-- [ ] Cut the first Developer ID release. Release notes must mention the
-      one-time Accessibility re-grant: TCC keys on the signing identity, so
-      installs of the development-signed 0.1/0.2 grant once more.
+- [x] Certificate: Developer ID Application "Chao Yang" (53QUM8BL24),
+      web-route CSR generated on this Mac (key in `~/.netisland`).
+- [x] `build.sh`: Developer ID preferred in the identity probe; both the
+      app and `NetIslandActivity.appex` sign with `--options runtime
+      --timestamp`.
+- [x] Notarize: `notarytool` with the App Store Connect API key
+      (keychain profile `NetIslandNotary`) — submitted, Accepted first
+      try; `stapler staple` + `spctl` = "Notarized Developer ID".
+- [x] First Developer ID release: v0.3 (release notes carry the one-time
+      Accessibility re-grant note for development-signed 0.1/0.2 installs).
 - [ ] Optional later: notarize from CI with an App Store Connect API key —
       the signing certificate itself never leaves this Mac, and CI builds
       stay unsigned.
