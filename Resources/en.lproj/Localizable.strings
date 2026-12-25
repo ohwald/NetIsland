@@ -1,0 +1,119 @@
+/* NetIsland English (source of the keys). Keys are the English UI strings;
+   SwiftUI Text/Toggle/Picker labels and String(localized:) resolve against
+   this table. Shared by the app and the activity extension. */
+
+/* Settings — display modes */
+"Display mode" = "Display mode";
+"Show speeds in" = "Show speeds in";
+"System capsule (Dynamic Island)" = "System capsule (Dynamic Island)";
+"Left of notch" = "Left of notch";
+"Notch flanks (left & right)" = "Notch flanks (left & right)";
+"Menu bar icons" = "Menu bar icons";
+"Show island on" = "Show island on";
+"Notched display" = "Notched display";
+"Main display (pill)" = "Main display (pill)";
+"Notch layout" = "Notch layout";
+"Hide speeds when menu bar icons expand" = "Hide speeds when menu bar icons expand";
+"Dodge menu bar icons" = "Dodge menu bar icons";
+"Accessibility" = "Accessibility";
+"Granted" = "Granted";
+"Open System Settings…" = "Open System Settings…";
+
+/* Settings — speeds */
+"Speeds show" = "Speeds show";
+"All interfaces (total)" = "All interfaces (total)";
+"Split by interface" = "Split by interface";
+"Follow active" = "Follow active";
+
+/* Settings — general */
+"General" = "General";
+"Launch at login" = "Launch at login";
+
+/* Settings — appearance */
+"Appearance" = "Appearance";
+"Speeds" = "Speeds";
+"System" = "System";
+"Blue" = "Blue";
+"Indigo" = "Indigo";
+"Violet" = "Violet";
+"Pink" = "Pink";
+"Red" = "Red";
+"Orange" = "Orange";
+"Yellow" = "Yellow";
+"Mint" = "Mint";
+"Teal" = "Teal";
+"Graphite" = "Graphite";
+"Ink" = "Ink";
+"Pulse" = "Pulse";
+"Neon" = "Neon";
+"Aurora" = "Aurora";
+"Accent color" = "Accent color";
+"Speed colors" = "Speed colors";
+"Speed theme %@" = "Speed theme %@";
+"%@: download and upload direction colors" = "%@: download and upload direction colors";
+
+/* Settings — updates */
+"Updates" = "Updates";
+"Check for updates automatically" = "Check for updates automatically";
+"Check for Updates" = "Check for Updates";
+"Checking…" = "Checking…";
+"You're up to date" = "You're up to date";
+"You're up to date." = "You're up to date.";
+"NetIsland %@ is the latest version." = "NetIsland %@ is the latest version.";
+"NetIsland %@ is available" = "NetIsland %@ is available";
+"Download, verify, and restart to install." = "Download, verify, and restart to install.";
+"Download and Install" = "Download and Install";
+"Restart to Install" = "Restart to Install";
+"Restart to install NetIsland %@?" = "Restart to install NetIsland %@?";
+"The new version is verified and in place. The app relaunches right away." = "The new version is verified and in place. The app relaunches right away.";
+"Later" = "Later";
+"Not Now" = "Not Now";
+"Update check failed" = "Update check failed";
+"Update failed" = "Update failed";
+"No update feed is configured in this copy." = "No update feed is configured in this copy.";
+
+/* Menu */
+"Settings…" = "Settings…";
+"Quit" = "Quit";
+"Open Settings" = "Open Settings";
+"Quit NetIsland" = "Quit NetIsland";
+
+/* Card */
+"Connection" = "Connection";
+"Download" = "Download";
+"Upload" = "Upload";
+"Speed" = "Speed";
+"Interfaces" = "Interfaces";
+"Total Download" = "Total Download";
+"Total Upload" = "Total Upload";
+"Addresses" = "Addresses";
+"MAC Address" = "MAC Address";
+"IPv6" = "IPv6";
+"IPv4" = "IPv4";
+"Connected" = "Connected";
+"Disconnected" = "Disconnected";
+"Copied" = "Copied";
+"Reset" = "Reset";
+"Region" = "Region";
+"Public" = "Public";
+"Peak %@" = "Peak %@";
+"since %@" = "since %@";
+"Download %@ %@. Upload %@ %@." = "Download %@ %@. Upload %@ %@.";
+
+/* Interface type labels */
+"VPN" = "VPN";
+"Wi-Fi" = "Wi-Fi";
+"Ethernet" = "Ethernet";
+
+/* Help */
+"Zero the totals (the kernel counters since boot become the new baseline)" = "Zero the totals (the kernel counters since boot become the new baseline)";
+
+/* Live activity capsule */
+"Down" = "Down";
+"Up" = "Up";
+"Now" = "Now";
+"Off" = "Off";
+"Cancel" = "Cancel";
+"Restart session stats?" = "Restart session stats?";
+"RTT %@" = "RTT %@";
+"%@ conn" = "%@ conn";
