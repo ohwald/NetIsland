@@ -28,6 +28,9 @@ struct Theme: Identifiable, Hashable {
     /// Accent-colored text and symbols on a plain or tinted background: the
     /// deep shade in light mode, the light shade in dark mode, so both read.
     var accentText: Color { shades.map { Color(light: $0.deep, dark: $0.light) } ?? .accentColor }
+    /// Accent-color theme, localized at the display edge: `name` is the
+    /// English key in the strings tables.
+    var displayName: String { String(localized: String.LocalizationValue(name)) }
     /// Text and symbols on an accent fill.
     var onAccent: Color { darkText ? Color(hex: 0x16161C) : .white }
 
@@ -76,6 +79,9 @@ struct SpeedTheme: Identifiable, Hashable {
 
     let id: String
     let name: String
+    /// Speed theme, localized at the display edge: `name` is the English
+    /// key in the strings tables.
+    var displayName: String { String(localized: String.LocalizationValue(name)) }
     let down: Direction
     let up: Direction
     /// False for Ink: both directions share one hue, so the curves keep the

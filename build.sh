@@ -134,6 +134,13 @@ if [[ -d "$activity_src" ]]; then
   done
   if (( ok )); then
     mkdir -p "$appex/Contents/MacOS"
+    mkdir -p "$appex/Contents/Resources"
+    if [[ -d "$here/Resources" ]]; then
+      for lproj in "$here/Resources"/*.lproj; do
+        [[ -d "$lproj" ]] || continue
+        cp -R "$lproj" "$appex/Contents/Resources/"
+      done
+    fi
     # WidgetKit extensions are NOT plain executables: Xcode links them with
     # the Foundation entry point _NSExtensionMain, which enters the XPC
     # bootstrap. Without it WidgetBundle.main() returns on macOS 26+ and the
@@ -169,6 +176,14 @@ if [[ -d "$activity_src" ]]; then
     rm -rf "$appex"
   fi
   rm -rf "$objdir"
+fi
+# Localized UI strings (en + zh-Hans), shared by the app and the activity
+# extension; the plists advertise both so macOS picks by system language.
+if [[ -d "$here/Resources" ]]; then
+  for lproj in "$here/Resources"/*.lproj; do
+    [[ -d "$lproj" ]] || continue
+    cp -R "$lproj" "$app/Contents/Resources/"
+  done
 fi
 xattr -cr "$app"
 # Hardened runtime + secure timestamp: notarization requires both on every

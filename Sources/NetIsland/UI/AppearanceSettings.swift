@@ -17,7 +17,7 @@ struct AppearanceSettings: View {
                             }
                         }
                     }
-                    Text(store.theme.name)
+                    Text(store.theme.displayName)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -31,7 +31,7 @@ struct AppearanceSettings: View {
                             }
                         }
                     }
-                    Text(store.speedTheme.name)
+                    Text(store.speedTheme.displayName)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -100,8 +100,8 @@ private struct AccentSwatch: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .help(theme.name)
-        .accessibilityLabel(theme.name)
+        .help(theme.displayName)
+        .accessibilityLabel(theme.displayName)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -137,8 +137,8 @@ private struct SpeedThemeSwatch: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .help("\(theme.name): download and upload direction colors")
-        .accessibilityLabel("Speed theme \(theme.name)")
+        .help("\(theme.displayName): download and upload direction colors")
+        .accessibilityLabel("Speed theme \(theme.displayName)")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

@@ -304,9 +304,9 @@ final class IslandModel {
     /// CoreWLAN interface — macOS can carry several, e.g. a USB wireless
     /// adapter), or Ethernet.
     func typeLabel(for speed: InterfaceSpeed) -> String {
-        if speed.isVPN { return "VPN" }
-        if wifiInterfaceNames.contains(speed.name) { return "Wi-Fi" }
-        return "Ethernet"
+        if speed.isVPN { return String(localized: "VPN") }
+        if wifiInterfaceNames.contains(speed.name) { return String(localized: "Wi-Fi") }
+        return String(localized: "Ethernet")
     }
 
     @ObservationIgnored private var wifiInterfaceNames: Set<String> {

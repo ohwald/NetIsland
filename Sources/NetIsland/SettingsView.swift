@@ -78,11 +78,13 @@ struct DisplayModeSettings: View {
     }
 
     private func label(for mode: DisplayMode) -> String {
+        // Plain-String context (Picker option built by hand): localize here,
+        // SwiftUI would only auto-localize a literal Text.
         switch mode {
-        case .systemPill:   return "System capsule (Dynamic Island)"
-        case .notchLeft:    return "Left of notch"
-        case .notchFlanks:  return "Notch flanks (left & right)"
-        case .menuBarIcons: return "Menu bar icons"
+        case .systemPill:   return String(localized: "System capsule (Dynamic Island)")
+        case .notchLeft:    return String(localized: "Left of notch")
+        case .notchFlanks:  return String(localized: "Notch flanks (left & right)")
+        case .menuBarIcons: return String(localized: "Menu bar icons")
         }
     }
 }

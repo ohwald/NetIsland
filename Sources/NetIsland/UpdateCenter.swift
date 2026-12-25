@@ -110,7 +110,7 @@ final class UpdateCenter {
         do {
             let offer = try await checker.check()
             self.offer = offer
-            message = offer == nil ? "You're up to date." : nil
+            message = offer == nil ? String(localized: "You're up to date.") : nil
             phase = .idle
             return offer
         } catch let caught {
@@ -134,10 +134,11 @@ final class UpdateCenter {
                 if let offer = try await check() {
                     present(offer)
                 } else {
-                    say("You're up to date", "NetIsland \(currentVersionText) is the latest version.")
+                    say(String(localized: "You're up to date"),
+                        String(localized: "NetIsland \(currentVersionText) is the latest version."))
                 }
             } catch let caught {
-                say("Update check failed", caught.localizedDescription)
+                say(String(localized: "Update check failed"), caught.localizedDescription)
             }
         }
     }
@@ -180,27 +181,27 @@ final class UpdateCenter {
 
     private func present(_ offer: UpdateOffer) {
         let alert = NSAlert()
-        alert.messageText = "NetIsland \(offer.version) is available"
-        alert.informativeText = offer.notes ?? "Download, verify, and restart to install."
-        alert.addButton(withTitle: "Download and Install")
-        alert.addButton(withTitle: "Not Now")
+        alert.messageText = String(localized: "NetIsland \(offer.version) is available")
+        alert.informativeText = offer.notes ?? String(localized: "Download, verify, and restart to install.")
+        alert.addButton(withTitle: String(localized: "Download and Install"))
+        alert.addButton(withTitle: String(localized: "Not Now"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         Task {
             do {
                 try await downloadAndInstall()
                 if phase == .ready { offerRestart() }
             } catch let caught {
-                say("Update failed", caught.localizedDescription)
+                say(String(localized: "Update failed"), caught.localizedDescription)
             }
         }
     }
 
     private func offerRestart() {
         let alert = NSAlert()
-        alert.messageText = "Restart to install NetIsland \(offer?.version ?? "")?"
-        alert.informativeText = "The new version is verified and in place. The app relaunches right away."
-        alert.addButton(withTitle: "Restart to Install")
-        alert.addButton(withTitle: "Later")
+        alert.messageText = String(localized: "Restart to install NetIsland \(offer?.version ?? "")?")
+        alert.informativeText = String(localized: "The new version is verified and in place. The app relaunches right away.")
+        alert.addButton(withTitle: String(localized: "Restart to Install"))
+        alert.addButton(withTitle: String(localized: "Later"))
         if alert.runModal() == .alertFirstButtonReturn {
             restartToInstall()
         }

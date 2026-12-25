@@ -90,6 +90,8 @@ struct CardView: View {
     /// The glance numbers. At the hot tier (≥ 1 MB/s) the digits go bold and
     /// take the direction hue — the card speaks the same loudness language
     /// as the menu bar flanks.
+    // Labels arrive as plain English keys; localize at the render point so
+    // the call sites above stay readable.
     private func headlineValue(_ label: String, arrow: String,
                                _ formatted: (value: String, unit: String),
                                direction: SpeedTheme.Direction, bps: Double,
@@ -109,7 +111,7 @@ struct CardView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Surface.islandSecondary)
             }
-            Text(label)
+            Text(String(localized: String.LocalizationValue(label)))
                 .font(.caption)
                 .foregroundStyle(Surface.islandSecondary)
         }
@@ -118,7 +120,7 @@ struct CardView: View {
     // MARK: Sections (S-021) — titled groups, each a VoiceOver heading.
 
     private func sectionHeader(_ title: String) -> some View {
-        Text(title)
+        Text(String(localized: String.LocalizationValue(title)))
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(Surface.islandSecondary)
             .accessibilityAddTraits(.isHeader)
@@ -190,7 +192,7 @@ struct CardView: View {
 
     private func addressRow(_ label: String, _ value: String) -> some View {
         HStack(spacing: Space.sm) {
-            Text(label).font(.caption).foregroundStyle(Surface.islandSecondary)
+            Text(String(localized: String.LocalizationValue(label))).font(.caption).foregroundStyle(Surface.islandSecondary)
             Spacer()
             copyButton(value)
         }
@@ -213,7 +215,7 @@ struct CardView: View {
     private func totalRow(_ label: String, _ bytes: Double, arrow: String) -> some View {
         let text = SpeedFormat.format(bytes)
         return HStack(spacing: Space.sm) {
-            Text(label).font(.caption).foregroundStyle(Surface.islandSecondary)
+            Text(String(localized: String.LocalizationValue(label))).font(.caption).foregroundStyle(Surface.islandSecondary)
             Spacer()
             Text("\(arrow)\(text.value) \(text.unit.replacingOccurrences(of: "/s", with: ""))")
                 .font(.system(size: 11, weight: .medium).monospacedDigit())
