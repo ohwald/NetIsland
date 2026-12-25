@@ -27,6 +27,11 @@ identity="${SIGN_IDENTITY:-}"
 # is not stable, so "first Apple Development match" flipped between teams
 # (seen live 27.3 with two identities installed).
 remember="$scratch/signing-identity"
+# Developer ID wins whenever present: it is the distribution identity and
+# the only one notarization accepts. Dev and local fall back below.
+if [[ -z "$identity" ]]; then
+  identity=$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 -o '"Developer ID Application: [^"]*"' | tr -d '"' || true)
+fi
 if [[ -z "$identity" && -f "$remember" ]]; then
   remembered=$(cat "$remember" 2>/dev/null || true)
   if [[ -n "$remembered" ]] && security find-identity -v -p codesigning 2>/dev/null | grep -qF "\"$remembered\""; then
@@ -157,7 +162,8 @@ if [[ -d "$activity_src" ]]; then
     # pkd refuses unsandboxed plug-ins (27.3), so the appex carries the
     # app-sandbox entitlement; the payload reaches the widget through
     # ActivityContent, so no app group is needed.
-    codesign --force --entitlements "$activity_dir/NetIslandActivity-entitlements.plist" \
+    codesign --force --options runtime --timestamp \
+      --entitlements "$activity_dir/NetIslandActivity-entitlements.plist" \
       --sign "$identity" "$appex" 2>/dev/null || true
   else
     rm -rf "$appex"
@@ -165,7 +171,9 @@ if [[ -d "$activity_src" ]]; then
   rm -rf "$objdir"
 fi
 xattr -cr "$app"
-codesign --force --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
+# Hardened runtime + secure timestamp: notarization requires both on every
+# piece of code, app and extension alike.
+codesign --force --options runtime --timestamp --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
 echo "installed $app (signed: ${identity})"
 
 if [[ " $* " == *" --open "* ]]; then
