@@ -59,7 +59,7 @@ Notarized Developer ID builds are planned; see `docs/ROADMAP.md`.
 
 ### Updates
 
-The app checks GitHub Releases for a signed update at most once a day, or from **Check for Updates** (⌘U). Every update is verified against an Ed25519 signature compiled into the app before anything is installed — no Sparkle, no telemetry; see `docs/RELEASE.md`.
+The app checks GitHub Releases for a signed update at most once a day, or from **Check for Updates** (⌘U). Every update is verified against an Ed25519 signature compiled into the app before anything is installed: no Sparkle, no telemetry; see `docs/RELEASE.md`.
 
 ## What it does
 
@@ -76,6 +76,7 @@ Speeds are computed on this Mac. The app needs no account and sends no analytics
 
 - **Speeds and totals**: `sysctl NET_RT_IFLIST2` and `getifaddrs` read this Mac's interface counters and addresses.
 - **Region and public IP**: one parameter-free HTTPS GET to `https://ipwho.is/` while online. The result is cached in memory, keyed by network; it is never written to disk, and offline no request is made.
+- **Updates**: checking for updates sends a parameter-free HTTPS GET to `github.com` (`.../releases/latest/download/latest.json`) with no device identifier and no analytics payload. Downloading an update fetches the zip from the same host. GitHub records standard web access logs (including IP addresses) for these requests; turn off automatic checks to avoid them.
 - **Windows**: `CGWindowListCopyWindowInfo` reads bounds, layer and number. It does not read titles or content.
 - **Accessibility**: requested only when you turn on menu bar icon dodging, and used only to read icon frames.
 

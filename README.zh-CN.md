@@ -72,6 +72,7 @@ MacBook 刘海区的常驻网速监控。收起态一眼看到上传/下载速�
 
 - **网速与累计流量**：`sysctl NET_RT_IFLIST2` 与 `getifaddrs` 读取本机网络接口计数与地址。
 - **地区与公网 IP**：联网时向 `https://ipwho.is/` 发起一次无参数的 HTTPS GET；结果按当前网络缓存在内存中，不写盘，失败或离线时不发起请求。
+- **检查更新**：向 `github.com`（`.../releases/latest/download/latest.json`）发起不带参数、不带设备标识的 HTTPS GET（自动检查每天最多一次，也可手动 ⌘U 触发），下载更新时从同一站点拉取 zip。应用不上报任何更新统计；GitHub 会按其隐私政策记录标准 Web 访问日志（含 IP 地址）。关闭自动检查即可避免此类请求。
 - **窗口位置**：`CGWindowListCopyWindowInfo` 只读取窗口 bounds / layer / number，不读取标题或内容。
 - **辅助功能**：仅在开启「菜单栏图标避让」时才请求，用于读取菜单栏图标的位置（frame）。
 
