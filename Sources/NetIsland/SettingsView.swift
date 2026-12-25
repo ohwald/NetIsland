@@ -43,10 +43,11 @@ struct SettingsView: View {
             }
             Section("Updates") {
                 UpdateSettings()
+                SupportSettings()
             }
         }
         .formStyle(.grouped)
-        .fitsContent()
+        .fitsContent(max: 830)
         .frame(width: 520)
         .noInitialFocus()
     }

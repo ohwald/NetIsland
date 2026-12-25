@@ -126,16 +126,21 @@ channels; never cripple the free build to push store sales.
 
 ## P6 — support and crash feedback (user-initiated only)
 
-- [ ] Local diagnostic export (zero dependencies, no background upload):
-      bundle app version/build, macOS version, CPU arch and recent NetIsland
-      `.ips` files from `~/Library/Logs/DiagnosticReports` into a zip, with
-      `/Users/<name>` paths scrubbed to `~`.
-- [ ] "Report on GitHub" action: open a pre-filled
-      `github.com/ohwald/NetIsland/issues/new` URL with version and OS
-      details; content opens in the browser for the user to review, edit
-      and submit. Add a non-modal prompt after an abnormal exit that only
-      offers this export; never send anything automatically.
-- [ ] Channels: GitHub Issues + Discussions for public bugs; enable GitHub
-      Private Vulnerability Reporting for security issues (`SECURITY.md`
-      added). Consider a public support email so paid MAS buyers without a
-      GitHub account can reach support.
+- [x] Local diagnostic export (`DiagnosticsReport.swift` +
+      `DiagnosticsSupport.swift`, zero dependencies, no background upload):
+      bundles `diagnostics.txt` (version/build, macOS, arch, recent crash file
+      names) and up to 3 recent `.ips` files from `Logs/DiagnosticReports`,
+      scrubbing every `/Users/<name>` path to `~` before zipping to the
+      user-chosen NSSavePanel destination via `/usr/bin/ditto`.
+- [x] "Report on GitHub" action (`SupportSettings` section in Settings +
+      menu item **Export Diagnostics…** `⌥⌘R`): opens a pre-filled
+      `github.com/ohwald/NetIsland/issues/new` URL (via URLComponents query
+      encoding) in the browser for the user to review and submit. An unclean
+      exit sets a quiet note inside Settings only — no startup pop-up, no
+      automatic upload. Automation runs never touch the session-exit marker.
+- [x] GitHub Private Vulnerability Reporting enabled (2026-12-25) with
+      `SECURITY.md` added.
+- [x] Localized the Support section strings into `Localizable.strings`
+      (EN + zh-Hans).
+- [ ] Consider a public support email so paid MAS buyers without a GitHub
+      account can reach support.

@@ -118,3 +118,12 @@
 "Restart session stats?" = "重新开始本次统计？";
 "RTT %@" = "RTT %@";
 "%@ conn" = "连接 %@";
+
+/* 支持与诊断 */
+"Saved: %@" = "已保存：%@";
+"Export Diagnostics…" = "导出诊断报告…";
+"Report on GitHub…" = "在 GitHub 上反馈…";
+"Last session did not exit cleanly." = "上次会话未正常退出，你可以导出诊断报告随反馈提供。";
+"Prepared locally. Nothing is uploaded automatically." = "均在本机生成，不会自动上传。";
+"Opens a pre-filled GitHub issue in your browser. Nothing is sent until you submit it." = "在浏览器中打开预填好的 GitHub 反馈页面，你提交前不会发送任何内容。";
+"Could not export diagnostics" = "无法导出诊断报告";

@@ -26,6 +26,10 @@ struct NetIslandApp: App {
                     UpdateCenter.shared.checkFromMenu()
                 }
                 .keyboardShortcut("u", modifiers: .command)
+                Button("Export Diagnostics…") {
+                    DiagnosticsSupport.presentExportPanel()
+                }
+                .keyboardShortcut("r", modifiers: [.command, .option])
             }
         }
     }
@@ -62,6 +66,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Auto-check for updates, at most once a day; snapshot/selftest runs
         // never touch the network (UpdateCenter.checksAllowed).
         UpdateCenter.shared.start()
+        // Automation runs do not touch the user's session-exit marker.
+        if !SelfTest.requested && !Snapshot.isActive {
+            DiagnosticsSupport.markSessionStart()
+        }
     }
 
     /// The island panel hiding itself (fullscreen, M4) must not quit the app.
@@ -103,6 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {
+        if !SelfTest.requested && !Snapshot.isActive { DiagnosticsSupport.markCleanExit() }
         SystemIslandHook.deactivate?()
         if SelfTest.requested { exit(SelfTest.exitCode) }
     }

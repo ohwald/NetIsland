@@ -59,6 +59,39 @@ enum SelfTest {
             check("counters carry traffic",
                   counters.contains { $0.bytesIn > 0 || $0.bytesOut > 0 })
 
+            // P6 diagnostics: local-only summary and zip round-trip (scrubbed,
+            // written to a temp dir, verified by unzipping, then removed).
+            let scrubbed = DiagnosticsContext.scrubPaths(#"{"p":"/Users/tester/Library","sys":"/usr/bin"}"#)
+            check("diagnostics scrubPaths hides user names and keeps system paths",
+                  !scrubbed.contains("tester") && scrubbed.contains(#""p":"~/Library""#) && scrubbed.contains("/usr/bin"))
+            let diagContext = DiagnosticsContext(version: "1.0", build: "1", macOS: "27.0", arch: "arm64")
+            let issueURL = diagContext.githubIssueURL()
+            let issueComponents = issueURL.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
+            check("diagnostics issue URL is https on github.com with encoded body",
+                  issueURL?.scheme == "https" && issueURL?.host() == "github.com"
+                  && issueComponents?.queryItems?.contains { $0.name == "body" && !($0.value ?? "").isEmpty } == true)
+            do {
+                let fm = FileManager.default
+                let tmpZip = fm.temporaryDirectory.appendingPathComponent("selftest-diag-\(UUID().uuidString).zip")
+                let tmpOut = fm.temporaryDirectory.appendingPathComponent("selftest-diag-out-\(UUID().uuidString)")
+                defer {
+                    try? fm.removeItem(at: tmpZip)
+                    try? fm.removeItem(at: tmpOut)
+                }
+                _ = try DiagnosticsSupport.writeZip(to: tmpZip)
+                let unzip = Process()
+                unzip.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+                unzip.arguments = ["-x", "-k", tmpZip.path, tmpOut.path]
+                try unzip.run()
+                unzip.waitUntilExit()
+                let summary = try String(contentsOf: tmpOut.appendingPathComponent("diagnostics.txt"), encoding: .utf8)
+                check("diagnostics zip round-trip writes diagnostics.txt without username",
+                      unzip.terminationStatus == 0 && summary.contains("App version:")
+                      && !summary.contains(NSUserName().isEmpty ? "___none___" : "/Users/\(NSUserName())"))
+            } catch {
+                check("diagnostics zip round-trip writes diagnostics.txt without username", false, "\(error)")
+            }
+
             // S-002/S-004: the model reaches ready after two samples, and the
             // island panel exists with notch geometry.
             model.sample()

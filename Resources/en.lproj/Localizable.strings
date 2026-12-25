@@ -118,3 +118,12 @@
 "Restart session stats?" = "Restart session stats?";
 "RTT %@" = "RTT %@";
 "%@ conn" = "%@ conn";
+
+/* Support & diagnostics */
+"Saved: %@" = "Saved: %@";
+"Export Diagnostics…" = "Export Diagnostics…";
+"Report on GitHub…" = "Report on GitHub…";
+"Last session did not exit cleanly." = "Last session did not exit cleanly.";
+"Prepared locally. Nothing is uploaded automatically." = "Prepared locally. Nothing is uploaded automatically.";
+"Opens a pre-filled GitHub issue in your browser. Nothing is sent until you submit it." = "Opens a pre-filled GitHub issue in your browser. Nothing is sent until you submit it.";
+"Could not export diagnostics" = "Could not export diagnostics";
