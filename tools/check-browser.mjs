@@ -148,7 +148,10 @@ const TAP_JS = `(() => {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) continue;
     if (r.right < 0 || r.bottom < 0 || r.left >= window.innerWidth) continue;
-    if (r.width < 24 || r.height < 24) bad.push((el.id ? '#' + el.id : el.tagName.toLowerCase()) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+    if (r.width < 24 || r.height < 24) {
+      const href = el.getAttribute('href');
+      bad.push((el.id ? '#' + el.id : el.tagName.toLowerCase() + (href ? '[' + href + ']' : '')) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+    }
   }
   return bad;
 })()`;
@@ -172,8 +175,8 @@ for (const [width, height] of SIZES) {
 
     await evalJs(`document.getElementById('lang-toggle').click()`);
     await sleep(80);
-    const zhText = await evalJs(`document.querySelector('[data-i18n="nav.features"]').textContent`);
-    check(`${label} zh: toggle switches to Chinese`, zhText === '功能', zhText);
+    const zhText = await evalJs(`document.querySelector('[data-i18n="nav_modes"]').textContent`);
+    check(`${label} zh: toggle switches to Chinese`, zhText === '显示样式', zhText);
     v = await evalJs(OVERFLOW_JS);
     check(`${label} zh: no horizontal overflow`, v.scroll <= v.inner, `scrollWidth ${v.scroll} > ${v.inner}`);
     tap = await evalJs(TAP_JS);
