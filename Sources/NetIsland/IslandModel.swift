@@ -21,6 +21,10 @@ final class IslandModel {
     /// Bytes per second, download (received) and upload (sent).
     private(set) var download = 0.0
     private(set) var upload = 0.0
+    /// Per-direction presentation tier, hysteresis-resolved per sample
+    /// (`SpeedTier.resolve`): idle dims the flank ink, hot goes bold.
+    private(set) var downloadTier: SpeedTier = .idle
+    private(set) var uploadTier: SpeedTier = .idle
     private(set) var interfaceName = ""
     /// All non-hidden interfaces, busiest first (the card's detail rows).
     private(set) var interfaces: [InterfaceSpeed] = []
@@ -110,8 +114,12 @@ final class IslandModel {
     @ObservationIgnored private var revealTask: Task<Void, Never>?
     /// Pointer over the collapsed flanks: the island material shows.
     private(set) var hovered = false
-    /// Debounces pointer-exit dither along the notch bottom edge (~80 ms).
+    /// Debounces pointer-exit dither along the notch bottom edge
+    /// (Motion.hoverExitDelay).
     @ObservationIgnored private var hoverExitTask: Task<Void, Never>?
+    /// Arms the peek after Motion.hoverIntentDelay, so a pointer that only
+    /// brushes the notch never pops the row.
+    @ObservationIgnored private var hoverEnterTask: Task<Void, Never>?
     /// Pointer parked on the notch: the strip peeks one hint row below the
     /// notch — live download speed, region, and a click invite — so the notch
     /// reads as clickable (2026-12-26 user request). The window controller
@@ -309,7 +317,10 @@ final class IslandModel {
         resolvedWidth = widthTier.fixedTier ?? .medium
         notchPosition = NotchPositionPreference.resolved(defaults.string(forKey: "notchPosition"))
 
-        if !Snapshot.isActive && !SelfTest.requested {
+        // A capture run loads the store it was given (tools/snap.sh passes a
+        // fixed one), so its numbers are the same on every Mac. The
+        // self-test starts from an empty ledger and records its own fixtures.
+        if !SelfTest.requested {
             usageLedger = UsageStore.load()
             refreshUsageSummaries()
         }
@@ -582,6 +593,9 @@ final class IslandModel {
             refreshWifiSignal()
             // The card owns the strip; a peek must not survive into it.
             peeking = false
+            // No pending intent task may land after the expansion.
+            hoverEnterTask?.cancel()
+            hoverEnterTask = nil
         }
         revealTask?.cancel()
         revealTask = nil
@@ -640,10 +654,19 @@ final class IslandModel {
         if value {
             hoverExitTask?.cancel()
             hoverExitTask = nil
-            guard !hovered else { return }
+            guard !hovered else {
+                // Still hovered, but a jitter out and back inside the exit
+                // delay cancelled the pending peek: arm it again.
+                if !peeking, hoverEnterTask == nil { armPeek() }
+                return
+            }
+            // The wing material flips at once; only the peek waits for the
+            // pointer to rest (Motion.hoverIntentDelay).
             hovered = true
-            setPeeking(true)
+            armPeek()
         } else {
+            hoverEnterTask?.cancel()
+            hoverEnterTask = nil
             guard hovered else { return }
             if SelfTest.requested {
                 hoverExitTask?.cancel()
@@ -654,12 +677,28 @@ final class IslandModel {
             }
             guard hoverExitTask == nil else { return }
             hoverExitTask = Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(80))
+                try? await Task.sleep(for: Motion.hoverExitDelay)
                 guard let self, !Task.isCancelled else { return }
                 self.hoverExitTask = nil
                 self.hovered = false
                 self.setPeeking(false)
             }
+        }
+    }
+
+    /// Arms the peek once the pointer has rested on the island for
+    /// `Motion.hoverIntentDelay`. The self-test path is immediate for
+    /// determinism.
+    private func armPeek() {
+        if SelfTest.requested {
+            setPeeking(true)
+            return
+        }
+        hoverEnterTask = Task { [weak self] in
+            try? await Task.sleep(for: Motion.hoverIntentDelay)
+            guard let self, !Task.isCancelled else { return }
+            self.hoverEnterTask = nil
+            self.setPeeking(true)
         }
     }
 
@@ -888,12 +927,12 @@ final class IslandModel {
     func start() {
         guard timer == nil else { return }
         hardwareMACs = Traffic.hardwareMACs() // stable for the session
-        // .userInitiated keeps the 1 Hz sampler un-napped while the island
-        // is visible. NO idleSystemSleepDisabled: a speed widget
-        // must never keep the system from sleeping — the fullscreen pause
-        // below is the other half of staying out of the system's way.
+        // Keeps the 1 Hz sampler un-napped while the island is visible, and
+        // still lets the Mac sleep when it is idle. `.userInitiated` would
+        // not: it includes `idleSystemSleepDisabled`, which held a
+        // PreventUserIdleSystemSleep assertion for as long as the app ran.
         activity = ProcessInfo.processInfo.beginActivity(
-            options: [.userInitiated],
+            options: [.userInitiatedAllowingIdleSystemSleep],
             reason: "NetIsland samples network counters at 1 Hz"
         )
         startTimer()
@@ -1013,6 +1052,7 @@ final class IslandModel {
         guard changed else { return }
         networkSatisfied = satisfied
         bearer = satisfied ? nextBearer : .offline
+        addressesStale = true
         if !Snapshot.isActive, !SelfTest.requested {
             LocalNotifier.shared.observeConnection(satisfied: satisfied, bearer: bearer)
         }
@@ -1132,9 +1172,12 @@ final class IslandModel {
             everActive: everActive, followActive: flankSource == .active
         )
         vpnSplit.record(previous: previous, now: now)
-        isReady = true
+        // Values that did not change are not written: an @Observable
+        // property notifies on assignment, equal or not, and this runs once
+        // a second for as long as the app is open.
+        if !isReady { isReady = true }
         everActive = tick.everActive
-        interfaces = tick.interfaces
+        if interfaces != tick.interfaces { interfaces = tick.interfaces }
         rawTotalsIn = tick.rawTotalsIn
         rawTotalsOut = tick.rawTotalsOut
         // The kernel counters reset on reboot or interface reattach: a raw
@@ -1164,12 +1207,14 @@ final class IslandModel {
                 refreshWifiSignal()
             }
         }
-        addresses = Traffic.addresses()
-        flankRows = tick.flankRows
+        refreshAddresses(interfaceNames: tick.interfaces.map(\.name))
+        if flankRows != tick.flankRows { flankRows = tick.flankRows }
         guard let active = tick.active, let headline = tick.headline else {
             // Nothing moved on any interface: keep the interface name.
             download = 0
             upload = 0
+            downloadTier = SpeedTier.resolve(download, previous: downloadTier)
+            uploadTier = SpeedTier.resolve(upload, previous: uploadTier)
             recordSample(SpeedSample(down: 0, up: 0))
             publishSystemIsland()
             publishMenuBar()
@@ -1177,10 +1222,62 @@ final class IslandModel {
         }
         download = headline.bytesInPerSecond
         upload = headline.bytesOutPerSecond
-        interfaceName = active.name
+        downloadTier = SpeedTier.resolve(download, previous: downloadTier)
+        uploadTier = SpeedTier.resolve(upload, previous: uploadTier)
+        if interfaceName != active.name { interfaceName = active.name }
         recordSample(SpeedSample(down: download, up: upload))
         publishSystemIsland()
         publishMenuBar()
+    }
+
+    /// How often the interface addresses are re-read between network
+    /// changes. They change only when the network does, while the sample
+    /// that used to re-read them runs once a second.
+    private static let addressesRefreshInterval: TimeInterval = 5
+    @ObservationIgnored private var addressesRefreshedAt = Date.distantPast
+    @ObservationIgnored private var addressesInterfaceKey = ""
+    /// Set by a network-path change, so the next sample re-reads at once.
+    @ObservationIgnored private var addressesStale = false
+
+    /// Snapshot fixture: fixed headline speeds, for a capture taken with the
+    /// sampler stopped, so the collapsed island does not read 0.0 KB/s.
+    func seedSpeedsForSnapshot(down: Double, up: Double) {
+        download = down
+        upload = up
+        downloadTier = SpeedTier.of(down)
+        uploadTier = SpeedTier.of(up)
+        // The interface rows agree with the headline: the busiest interface
+        // carries it and the others idle.
+        guard let busiest = interfaces.first else { return }
+        interfaces = [InterfaceSpeed(name: busiest.name, bytesInPerSecond: down, bytesOutPerSecond: up)]
+            + interfaces.dropFirst().map { InterfaceSpeed(name: $0.name, bytesInPerSecond: 0, bytesOutPerSecond: 0) }
+    }
+
+    /// Replaces this Mac's interface and hardware addresses with
+    /// documentation values for the rest of a capture run.
+    func seedNetworkForSnapshot() {
+        var seeded: [String: [String]] = [:]
+        var macs: [String: String] = [:]
+        for (offset, interface) in interfaces.enumerated() {
+            seeded[interface.name] = ["192.0.2.\(10 + offset)"]
+            macs[interface.name] = String(format: "02:00:00:00:00:%02X", 1 + offset)
+        }
+        addresses = seeded
+        hardwareMACs = macs
+    }
+
+    private func refreshAddresses(interfaceNames: [String]) {
+        // A capture run keeps its seeded addresses.
+        guard !Snapshot.isActive else { return }
+        let key = interfaceNames.joined(separator: "\u{1F}")
+        let now = Date()
+        guard addressesStale || key != addressesInterfaceKey
+                || now.timeIntervalSince(addressesRefreshedAt) >= Self.addressesRefreshInterval else { return }
+        addressesStale = false
+        addressesInterfaceKey = key
+        addressesRefreshedAt = now
+        let next = Traffic.addresses()
+        if next != addresses { addresses = next }
     }
 
     /// Last snapshot pushed through the seam — change-only updates: the
@@ -1373,14 +1470,15 @@ final class IslandModel {
     /// Snapshot-only fixture so the IPv6 row (and its middle truncation) is
     /// reviewable on a machine with no global-unicast IPv6.
     func seedIPv6ForSnapshot() {
-        snapshotIPv6 = "2409:8a1e:9734:5c70:e853:b48c:b498:cc56"
+        snapshotIPv6 = "2001:db8:34:5678::1"
     }
 
-    /// Snapshot/preview fixture: pins a region so the island and card show
-    /// the real layout. Only ever called from snapshot mode.
+    /// Snapshot fixture: pins a region so the island and the card show their
+    /// region slot. Documentation values only (RFC 5737, a fictional city):
+    /// captures end up in the README and on the site, so they must never
+    /// show the real location of the Mac that made them.
     func seedRegionForSnapshot() {
-        let location = GeoLocation(ip: region?.ip ?? "203.0.113.9",
-                                   city: "Hong Kong", countryCode: "HK")
+        let location = GeoLocation(ip: "203.0.113.9", city: "Springfield", countryCode: "US")
         setRegion(location)
         if let signature = networkSignature() {
             regionCache[signature] = location

@@ -100,6 +100,11 @@
 "Peak %@" = "峰值 %@";
 "since %@" = "自 %@ 起";
 "Download %@ %@. Upload %@ %@." = "下载 %@ %@，上传 %@ %@。";
+"Download %@ %@, Upload %@ %@" = "下载 %@ %@，上传 %@ %@";
+"%@: Download %@ %@. Upload %@ %@." = "%@：下载 %@ %@。上传 %@ %@。";
+"Region %@." = "地区 %@。";
+"Network speed" = "网速";
+"Click for details." = "点击查看详情。";
 
 /* 接口类型 */
 "VPN" = "VPN";
@@ -127,7 +132,7 @@
 "Updates are delivered by the App Store." = "更新由 App Store 提供。";
 "Saved: %@" = "已保存：%@";
 "Export Diagnostics…" = "导出诊断报告…";
-"Report on GitHub…" = "在 GitHub 上反馈…";
+"Report a Problem…" = "反馈问题…";
 "Last session did not exit cleanly." = "上次会话未正常退出，你可以导出诊断报告随反馈提供。";
 "Prepared locally. Nothing is uploaded automatically." = "均在本机生成，不会自动上传。";
 "Opens a pre-filled GitHub issue in your browser. Nothing is sent until you submit it." = "在浏览器中打开预填好的 GitHub 反馈页面，你提交前不会发送任何内容。";
@@ -163,6 +168,7 @@
 "Public IP & region" = "公网 IP 与地区";
 "Off by default. Fetches your public IP and region from an HTTPS JSON endpoint you provide. Responses stay in memory only." = "默认关闭。从你指定的 HTTPS JSON 端点获取公网 IP 与地区，响应仅保存在内存中。";
 "HTTPS endpoint" = "HTTPS 端点";
+"Enter the HTTPS URL of a service that returns your public IP as JSON." = "请输入一个以 JSON 返回你公网 IP 的服务的 HTTPS 地址。";
 "Enter a valid https:// URL." = "请输入有效的 https:// 地址。";
 "Local traffic breakdown (nettop)" = "本地流量细分（nettop）";
 "Runs local nettop for per-app and protocol shares. Makes no network requests." = "仅在本机运行 nettop 统计应用与协议占比，不产生任何网络请求。";
@@ -224,6 +230,7 @@
 "VPN Disconnected" = "VPN 已断开";
 "Tunnel %@ is no longer active." = "隧道 %@ 已停止活跃。";
 "Network" = "网络";
+"Network Speed" = "网速";
 
 /* Wi-Fi 信号详情 */
 "Wi-Fi signal details" = "Wi-Fi 信号详情";

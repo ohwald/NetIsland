@@ -12,10 +12,12 @@ enum Island {
     /// rows and a Connection row, MAC Address and IPv6 rows, and the
     /// Settings/Quit footer — the old 340 clipped them all. The craft
     /// pass raised the row rhythm (sections 20, rows
-    /// 8), so the height grew with it.
-    static let cardHeight: CGFloat = 596
+    /// 8), so the height grew with it. The usage section added a header
+    /// and three rows; 680 fits every block through the addresses on every
+    /// notched MacBook (the shortest, the 13-inch Air, is 956 pt tall).
+    static let cardHeight: CGFloat = 680
     /// Card content never grows past this height; it scrolls beyond it.
-    static let cardMaxHeight: CGFloat = 600
+    static let cardMaxHeight: CGFloat = 684
 
     /// Pill fallback (displays without a notch): 22 pt capsule at top 1 pt
     /// sits flush inside the standard 24 pt non-notch menu bar (0 pt overhang;

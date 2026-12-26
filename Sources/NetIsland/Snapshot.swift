@@ -12,9 +12,11 @@ import SwiftUI
 enum Snapshot {
     /// True while snapshot mode runs: views settle animations so captures
     /// are deterministic.
-    static var isActive: Bool {
+    static let isActive: Bool = {
+        // Read once for the process: the environment is a bridged dictionary
+        // rebuilt on every access, and this is consulted several times per sample.
         !(ProcessInfo.processInfo.environment["APP_SNAPSHOT"] ?? "").isEmpty
-    }
+    }()
 
     static func runIfRequested() {
         let env = ProcessInfo.processInfo.environment
@@ -34,6 +36,9 @@ enum Snapshot {
             // Seed before any capture: the island strip shows the region too.
             if only?.contains("island") ?? true || only?.contains("card") ?? true {
                 IslandWindowController.shared.model.seedRegionForSnapshot()
+                // No real address, hardware address or network name of this
+                // Mac may reach a published capture.
+                IslandWindowController.shared.model.seedNetworkForSnapshot()
             }
             // Agent fixture: render the collapsed surface as it
             // looks while macOS's hidden status icons are expanded. The
@@ -86,6 +91,20 @@ enum Snapshot {
                 } else {
                     print("SNAPSHOT no island panel")
                 }
+                // The window alone, in the notch-flanks layout: the README's
+                // and the site's "collapsed state".
+                let model = IslandWindowController.shared.model
+                // From here on the run shows seeded values only: no live
+                // sample may overwrite them between the seed and the capture.
+                model.stop()
+                model.seedSpeedsForSnapshot(down: 4_600_000, up: 318_200)
+                model.setDisplayMode(.notchFlanks, persist: false)
+                IslandWindowController.shared.refreshDodge()
+                try? await Task.sleep(for: .seconds(0.4))
+                if let island = IslandWindowController.shared.panel {
+                    capture(to: "\(dir)/island-window.png", window: island)
+                }
+                model.applyDisplayMode()
             }
             for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", NSAppearance.Name.darkAqua)] {
                 NSApp.appearance = NSAppearance(named: appearance)
@@ -102,8 +121,11 @@ enum Snapshot {
                         // so the review shows the real layout.
                         model.seedRegionForSnapshot()
                     }
+                    model.setDisplayMode(.notchFlanks, persist: false)
                     model.setExpanded(true)
                     try? await Task.sleep(for: .seconds(0.9))
+                    // The window alone: the README's and the site's "detail card".
+                    if name == "light" { capture(to: "\(dir)/card-window.png", window: island) }
                     if let screen = island?.screen ?? NSScreen.main {
                         let primaryHeight = NSScreen.screens[0].frame.maxY
                         let region = NSRect(x: screen.frame.midX - 200,
@@ -112,6 +134,7 @@ enum Snapshot {
                         capture(to: "\(dir)/card-\(name).png", window: island, region: region)
                     }
                     IslandWindowController.shared.model.setExpanded(false)
+                    model.applyDisplayMode()
                     try? await Task.sleep(for: .seconds(0.8))
                 }
                 if only?.contains("settings") ?? true {
@@ -166,7 +189,19 @@ enum Snapshot {
             print("SNAPSHOT no window")
             return
         }
-        if !panelStyle(window) { NSApp.activate(); window.makeKeyAndOrderFront(nil) }
+        if !panelStyle(window) {
+            NSApp.activate()
+            window.makeKeyAndOrderFront(nil)
+            // An inactive window draws gray traffic lights and dimmed
+            // switches. Give it a moment to become key; the system declines
+            // the activation while another app holds the foreground, and
+            // then the capture is taken as it is and said so below.
+            for _ in 0..<10 where !window.isKeyWindow {
+                Thread.sleep(forTimeInterval: 0.2)
+            }
+        }
+        // Said out loud: an inactive capture does not count as reviewed.
+        print("SNAPSHOT key=\(window.isKeyWindow) active=\(NSApp.isActive)")
         let size = window.contentView?.bounds.size ?? .zero
         GridProbes.shared.write(to: path.replacingOccurrences(of: ".png", with: "-layout.json"), window: size)
         try? FileManager.default.removeItem(atPath: path)

@@ -127,7 +127,8 @@ public enum Traffic {
                     let index = Int(raw.loadUnaligned(fromByteOffset: offset + indexOffset, as: UInt16.self))
                     let bytesIn = raw.loadUnaligned(fromByteOffset: offset + inOffset, as: UInt64.self)
                     let bytesOut = raw.loadUnaligned(fromByteOffset: offset + outOffset, as: UInt64.self)
-                    if let name = interfaceName(index), !InterfaceSpeed.hidden(name) {
+                    if let name = interfaceName(in: raw, messageAt: offset, length: msglen, index: index),
+                       !InterfaceSpeed.hidden(name) {
                         result.append(InterfaceCounters(name: name, bytesIn: bytesIn, bytesOut: bytesOut))
                     }
                 }
@@ -135,6 +136,46 @@ public enum Traffic {
             }
         }
         return result
+    }
+
+    /// The interface's name, read from the link address that follows each
+    /// `if_msghdr2` in the sysctl buffer we already have. `if_indextoname`
+    /// walks the whole interface list again on every call, which cost one
+    /// syscall per interface per second; it stays only as the fallback for a
+    /// message that carries no link address.
+    static func interfaceName(in raw: UnsafeRawBufferPointer, messageAt offset: Int, length: Int,
+                              index: Int) -> String? {
+        // ifm_addrs is a bitmask of the addresses that follow the header,
+        // in `rt_sockaddr` slot order; RTAX_IFP is the interface's own link
+        // address, which holds the name.
+        var slots = Int32(raw.loadUnaligned(fromByteOffset: offset + 4, as: Int32.self))
+        var cursor = offset + roundUp(MemoryLayout<if_msghdr2>.size)
+        let end = offset + length
+        var slot = 0
+        while slots != 0, cursor + MemoryLayout<sockaddr_dl>.size <= end {
+            if slots & 1 != 0 {
+                let saLen = Int(raw.loadUnaligned(fromByteOffset: cursor, as: UInt8.self))
+                if slot == RTAX_IFP {
+                    let family = Int32(raw.loadUnaligned(fromByteOffset: cursor + 1, as: UInt8.self))
+                    guard family == AF_LINK else { break }
+                    let link = raw.loadUnaligned(fromByteOffset: cursor, as: sockaddr_dl.self)
+                    let start = cursor + MemoryLayout<sockaddr_dl>.offset(of: \.sdl_data)! // grid: ok MemoryLayout key path, not a view offset
+                    let nameLength = Int(link.sdl_nlen)
+                    guard start + nameLength <= end, nameLength > 0 else { break }
+                    return String(decoding: raw[start..<(start + nameLength)], as: UTF8.self)
+                }
+                cursor += roundUp(saLen)
+            }
+            slots >>= 1
+            slot += 1
+        }
+        return interfaceName(index)
+    }
+
+    /// Rounds a sockaddr length up to the route socket's 4-byte alignment
+    /// (the kernel's ROUNDUP macro, net/route.h).
+    static func roundUp(_ length: Int) -> Int {
+        length > 0 ? (1 + ((length - 1) | (MemoryLayout<UInt32>.size - 1))) : MemoryLayout<UInt32>.size
     }
 
     /// `if_indextoname` into a fixed buffer; nil when the index has no name.

@@ -8,12 +8,17 @@
 # results from the log file the app leaves at the end.
 set -u
 result=/tmp/NetIsland-selftest-result.txt
+# The run reads and writes the real Settings domain (SettingsJournal puts
+# the person's values back), but its traffic fixtures must not land in the
+# real usage history: the ledger goes to a file that is deleted afterwards.
+work=$(mktemp -d /tmp/netisland-selftest.XXXXXX)
+trap 'rm -rf "$work"' EXIT
 # A stale instance would double every window the checks look at.
 pkill -x NetIsland 2>/dev/null || true
 sleep 0.5
 rm -rf ~/Library/Saved\ Application\ State/com.nux.netisland.savedState
 rm -f $result
-open ~/Applications/NetIsland.app --args --selftest
+open --env APP_USAGE_STORE="$work/usage.json" ~/Applications/NetIsland.app --args --selftest
 # The app quits after writing the log; if it dies first, stop waiting and
 # report the missing log below.
 for i in {0..60}; do

@@ -274,15 +274,20 @@ enum AXExtras {
     }
 
     private static func attributeFrame(of element: AXUIElement) -> CGRect? {
-        var position: CFTypeRef?
-        var size: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &position) == .success,
-              AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &size) == .success,
-              let position = position, let size = size else { return nil }
+        // Position and size in ONE round trip: every Accessibility call is
+        // a synchronous message to another process, and the icon run is read
+        // once a second while the overflow monitor is on.
+        var values: CFArray?
+        guard AXUIElementCopyMultipleAttributeValues(
+            element, [kAXPositionAttribute, kAXSizeAttribute] as CFArray, [], &values) == .success,
+            let pair = values as? [Any], pair.count == 2 else { return nil }
+        // A failed attribute comes back as its AXError, not as an AXValue.
+        let types = pair.map { CFGetTypeID($0 as CFTypeRef) }
+        guard types == [AXValueGetTypeID(), AXValueGetTypeID()] else { return nil }
         var point = CGPoint.zero
         var sizeValue = CGSize.zero
-        guard AXValueGetValue(position as! AXValue, .cgPoint, &point),
-              AXValueGetValue(size as! AXValue, .cgSize, &sizeValue) else { return nil }
+        guard AXValueGetValue(pair[0] as! AXValue, .cgPoint, &point),
+              AXValueGetValue(pair[1] as! AXValue, .cgSize, &sizeValue) else { return nil }
         return CGRect(origin: point, size: sizeValue)
     }
 }

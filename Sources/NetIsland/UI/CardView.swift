@@ -324,6 +324,7 @@ struct CardView: View {
             Text(speed.name)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(valueInk)
+                .lineLimit(1)
             Spacer(minLength: Space.sm)
             if let ip = model.ipText(for: speed.name) {
                 copyButton(ip)
@@ -336,6 +337,12 @@ struct CardView: View {
             speedLabel(down: down, up: up, shared: shared)
                 .font(.system(size: 11, weight: .medium).monospacedDigit())
                 .foregroundStyle(valueInk)
+                // A speed never wraps. With two units in one row ("1.9 MB/s"
+                // beside "659.1 KB/s") the label is at its widest; the row
+                // gives up its slack and truncates the address instead.
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(1)
                 .frame(minWidth: 124, alignment: .trailing)
         }
     }
@@ -445,10 +452,15 @@ struct CardView: View {
                             shared: String?) -> some View {
         HStack(spacing: 2) {
             Text("↓").foregroundStyle(Palette.speed.down.onIsland)
-            Text(shared != nil ? down.value : "\(down.value) \(down.unit)")
+            // Two units in one row ("4.6 MB/s" beside "318.2 KB/s") do not
+            // fit beside the name and the address; the row then uses the
+            // short units the compact flank uses ("4.6M", "318.2K").
+            Text(shared != nil ? down.value
+                 : "\(down.value) \(SpeedFormat.shortUnit(down.unit))")
             Text("↑").foregroundStyle(Palette.speed.up.onIsland)
                 .padding(.leading, Space.xs)
-            Text(shared != nil ? "\(up.value) \(shared!)" : "\(up.value) \(up.unit)")
+            Text(shared != nil ? "\(up.value) \(shared!)"
+                 : "\(up.value) \(SpeedFormat.shortUnit(up.unit))")
         }
     }
 }

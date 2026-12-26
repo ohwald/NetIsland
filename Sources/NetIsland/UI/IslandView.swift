@@ -36,6 +36,13 @@ struct IslandView: View {
             // frame spring leads, the row fades in on the settled band.
             if model.peeking, !model.expanded {
                 PeekHintRow(model: model)
+                    // The row keeps the hover alive and takes the click:
+                    // moving onto the invited row must not retract it (the
+                    // re-enter cancels the pending exit), and clicking it
+                    // expands the card like the notch itself.
+                    .contentShape(.rect)
+                    .onHover { model.setHovered($0) }
+                    .onTapGesture { model.setExpanded(true) }
                     .transition(.opacity)
             }
         }
@@ -97,6 +104,7 @@ struct IslandView: View {
                         flank("↓", down, direction: Palette.speed.down,
                               bps: model.download, keyPath: \.down,
                               leading: false, tier: tier,
+                              speedTier: model.downloadTier,
                               materialized: model.pill
                                   || (model.hovered && !model.leftOnly))
                             .frame(width: flankW)
@@ -110,6 +118,7 @@ struct IslandView: View {
                             flank("↑", up, direction: Palette.speed.up,
                                   bps: model.upload, keyPath: \.up,
                                   leading: false, tier: tier,
+                                  speedTier: model.uploadTier,
                                   materialized: model.pill)
                                 .frame(width: flankW)
                         } else {
@@ -136,6 +145,7 @@ struct IslandView: View {
                         flank("↑", up, direction: Palette.speed.up,
                               bps: model.upload, keyPath: \.up,
                               leading: true, tier: tier,
+                              speedTier: model.uploadTier,
                               materialized: model.pill)
                             .frame(width: flankW)
                             .contentShape(.rect)
@@ -172,9 +182,14 @@ struct IslandView: View {
         }
         .frame(height: model.islandHeight)
         .frame(maxWidth: .infinity)
-        // One button element for VoiceOver — no per-fragment chatter.
+        // One button element for VoiceOver, no per-fragment chatter. The
+        // label and the hint never change; the live numbers ride in the
+        // value. A label rewritten every second makes VoiceOver re-announce
+        // without end.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText)
+        .accessibilityLabel("Network speed")
+        .accessibilityHint("Click for details.")
+        .accessibilityValue(Text(accessibilityText))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { model.setExpanded(true) } // default action = AXPress
         .animation(animating ? Motion.hoverGrow(reduceMotion: reduceMotion) : nil,
@@ -193,14 +208,15 @@ struct IslandView: View {
     /// hue (adaptive natively, the dark variant on black); digits keep
     /// native ink except at the hot tier, where they go bold and take the
     /// hue too. Tiers are per direction: a hot download never dims an idle
-    /// upload.
+    /// upload. They arrive hysteresis-resolved from the model
+    /// (`SpeedTier.resolve`), so a stream hovering at the idle floor never
+    /// flickers the ink, and the flip fades.
     @ViewBuilder
     private func flank(_ arrow: String, _ formatted: (value: String, unit: String),
                        direction: SpeedTheme.Direction, bps: Double,
                        keyPath: KeyPath<SpeedSample, Double>,
                        leading: Bool, tier widthTier: ResolvedFlankWidth,
-                       materialized: Bool) -> some View {
-        let speedTier = SpeedTier.of(bps)
+                       speedTier: SpeedTier, materialized: Bool) -> some View {
         let dimmed = speedTier == .idle && !materialized
         let hot = speedTier == .hot
         let hue: Color = materialized ? direction.onIsland : direction.adaptive
@@ -280,6 +296,9 @@ struct IslandView: View {
             }
         }
         .font(.system(size: 11, weight: .semibold).monospacedDigit())
+        // Tier flips (idle dim ⇄ active ink) fade instead of stepping.
+        .animation(animating ? Motion.tierFade(reduceMotion: reduceMotion) : nil,
+                   value: dimmed)
         .frame(maxWidth: .infinity, maxHeight: .infinity,
                alignment: leading ? .leading : .trailing)
     }
@@ -314,7 +333,9 @@ struct IslandView: View {
         .contentShape(.rect)
         .onTapGesture { model.setExpanded(true) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(splitAccessibilityText)
+        .accessibilityLabel("Network speed")
+        .accessibilityHint("Click for details.")
+        .accessibilityValue(Text(splitAccessibilityText))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { model.setExpanded(true) }
     }
@@ -351,7 +372,7 @@ struct IslandView: View {
         model.flankRows.map { row in
             let down = SpeedFormat.format(row.bytesInPerSecond, unit: model.speedUnit)
             let up = SpeedFormat.format(row.bytesOutPerSecond, unit: model.speedUnit)
-            return "\(row.name): Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit)."
+            return String(localized: "\(row.name): Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit).")
         }.joined(separator: " ")
     }
 
@@ -391,12 +412,14 @@ struct IslandView: View {
     // MARK: Shared
 
     private var accessibilityText: String {
-        if !model.isReady { return "Network speed" }
         let down = SpeedFormat.format(model.download, unit: model.speedUnit)
         let up = SpeedFormat.format(model.upload, unit: model.speedUnit)
-        let region = model.region.map { " Region \($0.shortText)." } ?? ""
-        let action = model.expanded ? "Double-tap to collapse." : "Click for details."
-        return "Network speed. Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit).\(region) \(model.interfaceName). \(action)"
+        var parts = [String(localized: "Download \(down.value) \(down.unit), Upload \(up.value) \(up.unit)")]
+        if let region = model.region {
+            parts.append(String(localized: "Region \(region.shortText)."))
+        }
+        if model.isReady { parts.append(model.interfaceName) }
+        return parts.joined(separator: " ")
     }
 }
 

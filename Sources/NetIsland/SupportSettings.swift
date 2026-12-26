@@ -23,7 +23,7 @@ struct SupportSettings: View {
                 }
             }
             .help("Prepared locally. Nothing is uploaded automatically.")
-            Button("Report on GitHub…") {
+            Button("Report a Problem…") {
                 DiagnosticsSupport.reportOnGitHub()
             }
             .help("Opens a pre-filled GitHub issue in your browser. Nothing is sent until you submit it.")
@@ -61,19 +61,23 @@ struct NetworkServicesSettings: View {
     var body: some View {
         Toggle("Public IP & region", isOn: $publicIPEnabled)
             .help("Off by default. Fetches your public IP and region from an HTTPS JSON endpoint you provide. Responses stay in memory only.")
-            .onChange(of: publicIPEnabled) { _, isOn in
-                if isOn && publicIPEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    publicIPEndpoint = "https://ipwho.is/"
-                }
+            // No endpoint is suggested: which service sees your public IP is
+            // your choice, and the app names no vendor.
+            .onChange(of: publicIPEnabled) { _, _ in
                 IslandWindowController.shared.model.reloadPublicIPSettings()
             }
         if publicIPEnabled {
             TextField("HTTPS endpoint", text: $publicIPEndpoint,
-                      prompt: Text("https://ipwho.is/"))
+                      prompt: Text(verbatim: "https://example.com/json"))
                 .textFieldStyle(.roundedBorder)
                 .onChange(of: publicIPEndpoint) { _, _ in
                     IslandWindowController.shared.model.reloadPublicIPSettings()
                 }
+            if publicIPEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text("Enter the HTTPS URL of a service that returns your public IP as JSON.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             if !publicIPEndpoint.isEmpty && EndpointValidation.validateHTTPS(publicIPEndpoint) == nil {
                 Text("Enter a valid https:// URL.")
                     .font(.caption)

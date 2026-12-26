@@ -69,6 +69,22 @@ nonisolated enum Motion {
         reduceMotion ? nil : .easeOut(duration: 0.2)
     }
 
+    /// Hover intent: the peek arms only after the pointer rests this long
+    /// on the notch — brushing it on the way to a menu bar icon never pops
+    /// the row (the wing material still flips at once).
+    static let hoverIntentDelay: Duration = .milliseconds(90)
+
+    /// Pointer-exit debounce: the peek retracts this long after hover-out,
+    /// so dithering across the notch's bottom edge — or onto the peeked
+    /// row — never bounces the strip.
+    static let hoverExitDelay: Duration = .milliseconds(120)
+
+    /// Speed-tier ink flips (idle dim ⇄ active ink) fade quickly instead of
+    /// stepping. Under Reduce Motion the state flips with no animation.
+    static func tierFade(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeOut(duration: 0.15)
+    }
+
     /// The one-piece collapse clock: the window shrink (AppKit) and the
     /// card-mounted hold (model) share this single duration, so the flanks
     /// swap in exactly as the shape lands.

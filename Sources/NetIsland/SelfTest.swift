@@ -30,13 +30,50 @@ enum SelfTest {
         log.append(line)
     }
 
+    /// Every Settings key this self-test writes to the real Settings domain.
+    /// `SettingsJournal` puts them back even when a run dies before its own
+    /// restore blocks execute.
+    private static let touchedSettings = [
+        "publicIPEnabled", "publicIPEndpoint", "islandPlacement", "avoidOverflowIcons",
+        "totalsBaselineIn", "totalsBaselineOut", "totalsResetDate", "systemIsland",
+        "menuBarItem", "displayMode",
+    ]
+
     static func runIfRequested() {
         guard requested else { return }
+        // A journal left by a run that died is restored first, so the one
+        // this run opens below saves the person's real values, not that
+        // run's leftovers.
+        SettingsJournal.restore()
         // Print each line at once, so a crash keeps the lines before it.
         setvbuf(stdout, nil, _IOLBF, 0)
         Task {
             try? await Task.sleep(for: .seconds(1.2))
             let model = IslandWindowController.shared.model
+
+            // `SettingsJournal` is what makes this run's Settings writes
+            // crash-safe. Prove it round-trips through its file before the
+            // first real write, then open the run's own journal.
+            let probeKey = "selftestJournalProbe", absentKey = "selftestJournalAbsent"
+            let savedProbe = UserDefaults.standard.object(forKey: probeKey)
+            let savedAbsent = UserDefaults.standard.object(forKey: absentKey)
+            UserDefaults.standard.set("original", forKey: probeKey)
+            UserDefaults.standard.removeObject(forKey: absentKey)
+            SettingsJournal.begin(keys: [probeKey, absentKey])
+            UserDefaults.standard.set("changed", forKey: probeKey)
+            UserDefaults.standard.set(true, forKey: absentKey)
+            let restoredKeys = SettingsJournal.restore()
+            check("settings journal restores written and absent keys",
+                  restoredKeys.count == 2
+                      && UserDefaults.standard.string(forKey: probeKey) == "original"
+                      && UserDefaults.standard.object(forKey: absentKey) == nil
+                      && SettingsJournal.fileURL().map { !FileManager.default.fileExists(atPath: $0.path) } == true,
+                  "restored=\(restoredKeys)")
+            if let savedProbe { UserDefaults.standard.set(savedProbe, forKey: probeKey) }
+            else { UserDefaults.standard.removeObject(forKey: probeKey) }
+            if let savedAbsent { UserDefaults.standard.set(savedAbsent, forKey: absentKey) }
+            else { UserDefaults.standard.removeObject(forKey: absentKey) }
+            SettingsJournal.begin(keys: touchedSettings)
 
             // Smoke step: the real 1 Hz sampler, the 5 s dodge timer,
             // NWPathMonitor's background-queue -> main-actor hop, and the
@@ -149,7 +186,7 @@ enum SelfTest {
             for _ in 0..<40 where model.regionInFlight {
                 try? await Task.sleep(for: .milliseconds(200))
             }
-            let region = GeoLocation(ip: "203.0.113.9", city: "Hong Kong", countryCode: "HK")
+            let region = GeoLocation(ip: "203.0.113.9", city: "Springfield", countryCode: "US")
             UserDefaults.standard.set(false, forKey: "publicIPEnabled")
             model.regionCache["en0/1.2.3.4"] = region
             model.refreshRegion(signature: "en0/1.2.3.4")
@@ -663,6 +700,27 @@ enum SelfTest {
                   "down=\(MenuBarReadout.shared.currentDown) up=\(MenuBarReadout.shared.currentUp) unit=\(MenuBarReadout.shared.currentUnit)")
             check("menu bar item carries the action menu",
                   (MenuBarReadout.shared.statusItem?.menu?.items.count ?? 0) >= 3)
+            // Fixed draw columns: value and unit rollovers must not change
+            // the item's width (no neighbour re-layout), and the spoken
+            // label stays put while the numbers move to the value.
+            MenuBarReadout.shared.update(down: "9.9", downUnit: "KB/s",
+                                         up: "0.4", upUnit: "KB/s", offline: false)
+            let rolloverLength = MenuBarReadout.shared.statusItem?.length
+            let rolloverLabel = MenuBarReadout.shared.statusItem?.button?.accessibilityLabel()
+            let rolloverValue = MenuBarReadout.shared.statusItem?.button?
+                .accessibilityValue() as? String
+            MenuBarReadout.shared.update(down: "10.0", downUnit: "KB/s",
+                                         up: "512.0", upUnit: "KB/s", offline: false)
+            MenuBarReadout.shared.update(down: "1.0", downUnit: "MB/s",
+                                         up: "0.4", upUnit: "MB/s", offline: false)
+            check("menu bar readout width is identical across value and unit rollovers",
+                  rolloverLength != nil
+                      && rolloverLength == MenuBarReadout.shared.statusItem?.length)
+            check("menu bar readout keeps one accessibility label while the value tracks the numbers",
+                  MenuBarReadout.shared.statusItem?.button?.accessibilityLabel() == rolloverLabel
+                      && rolloverLabel != nil
+                      && (MenuBarReadout.shared.statusItem?.button?
+                            .accessibilityValue() as? String) != rolloverValue)
             MenuBarReadout.shared.setEnabled(false)
             check("menu bar item disappears when turned off",
                   MenuBarReadout.shared.statusItem == nil)
@@ -740,6 +798,21 @@ enum SelfTest {
                 check("hovering the notch peeks the strip one row down",
                       peeked && model.peeking,
                       "peeking=\(model.peeking) rest=\(restFrame) now=\(panel.frame)")
+                // Both hover paths stay immediate under SelfTest.requested,
+                // and the production delays behind them are real (non-zero).
+                model.setHovered(false)
+                check("self-test hover-out retracts immediately",
+                      !model.peeking
+                          && Motion.hoverIntentDelay > .zero
+                          && Motion.hoverExitDelay > .zero)
+                model.setHovered(true)
+                check("self-test hover-in peeks immediately", model.peeking)
+                // The peeked row carries its own hover gesture: moving onto
+                // it re-sends setHovered(true) and must keep the peek.
+                model.setHovered(true)
+                check("moving onto the peeked row keeps the peek", model.peeking)
+                model.setHovered(false)
+                check("leaving the peeked row retracts it immediately", !model.peeking)
                 model.setHovered(false)
                 var restored = false
                 for _ in 0..<20 {
@@ -921,12 +994,18 @@ enum SelfTest {
                 model.setDisplayMode(.menuBarIcons, persist: false)
                 let menuItems = MenuBarReadout.shared.statusItem?.menu?.items ?? []
                 let menuActions = Set(menuItems.compactMap { $0.action.map { NSStringFromSelector($0) } })
-                check("menuBarIcons menu exposes Open Card, Settings, Export Diagnostics, Report on GitHub, and Quit",
+                let reportItem = menuItems.first {
+                    $0.action.map { NSStringFromSelector($0) } == "reportOnGitHub"
+                }
+                check("menuBarIcons menu exposes Open Card, Settings, Export Diagnostics, Report a Problem, and Quit",
                       menuActions.contains("openCard")
                           && menuActions.contains("openSettings")
                           && menuActions.contains("exportDiagnostics")
                           && menuActions.contains("reportOnGitHub")
                           && menuActions.contains("quit"))
+                check("Report a Problem carries the Option-Command-B shortcut",
+                      reportItem?.keyEquivalent == "b"
+                          && reportItem?.keyEquivalentModifierMask == [.command, .option])
                 MenuBarReadout.shared.openCard()
                 check("MenuBarReadout.openCard expands the detail card in menuBarIcons mode",
                       model.expanded)
@@ -982,9 +1061,15 @@ enum SelfTest {
                         try? fm.removeItem(at: fakeOut)
                     }
                     let fakeIPS = fakeDir.appendingPathComponent("NetIsland-2026-12-26-test.ips")
-                    try #"{"path":"/Users/secretperson/Library/Application Support/NetIsland/usage.json","bin":"/usr/bin/ditto"}"#
-                        .write(to: fakeIPS, atomically: true, encoding: .utf8)
-                    _ = try DiagnosticsSupport.writeZip(to: fakeZip, crashReports: [fakeIPS])
+                    // The real `.ips` shape: a one-line JSON header, then the
+                    // JSON body, carrying the identifiers a real one carries.
+                    let header = #"{"app_name":"NetIsland","incident_id":"11111111-2222-3333-4444-555555555555","timestamp":"2026-12-26 19:55:00.123 +0800"}"#
+                    let body = #"{"captureTime":"2026-12-26 19:54:33.9444 +0800","procPath":"/Users/secretperson/Library/Application Support/NetIsland/usage.json","bootSessionUUID":"AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE","userID":501,"modelCode":"MacBookPro18,2","bin":"/usr/bin/ditto"}"#
+                    try (header + "\n" + body).write(to: fakeIPS, atomically: true, encoding: .utf8)
+                    // Not a crash report at all: it must not be shared as it is.
+                    let oddIPS = fakeDir.appendingPathComponent("NetIsland-2026-12-26-odd.ips")
+                    try "Not a crash report: /Users/secretperson/Desktop".write(to: oddIPS, atomically: true, encoding: .utf8)
+                    _ = try DiagnosticsSupport.writeZip(to: fakeZip, crashReports: [fakeIPS, oddIPS])
                     let unzip = Process()
                     unzip.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
                     unzip.arguments = ["-x", "-k", fakeZip.path, fakeOut.path]
@@ -999,6 +1084,18 @@ enum SelfTest {
                               && !diagText.contains("secretperson")
                               && !ipsText.contains("secretperson")
                               && ipsText.contains("~/Library/Application Support/NetIsland/usage.json")
+                              // Identifiers go, the time zone goes, what
+                              // debugging needs stays.
+                              && !ipsText.contains("11111111-2222")
+                              && !ipsText.contains("AAAAAAAA-BBBB")
+                              && !ipsText.contains("userID")
+                              && !ipsText.contains("+0800")
+                              && ipsText.contains("2026-12-26 11:54:33.9444 +0000")
+                              && ipsText.contains("MacBookPro18,2")
+                              // The unreadable report is left out, and the
+                              // note says so.
+                              && !fm.fileExists(atPath: fakeOut.appendingPathComponent("NetIsland-2026-12-26-odd.ips").path)
+                              && diagText.contains("Left out: 1 crash report(s) that could not be redacted.")
                               && ipsText.contains("/usr/bin/ditto"))
                 } catch {
                     check("feedback E2E: zip bundles diagnostics.txt + scrubbed .ips without leaking username", false, "\(error)")
@@ -1039,6 +1136,8 @@ enum SelfTest {
         try? log.joined(separator: "\n").write(
             to: URL(fileURLWithPath: "/tmp/NetIsland-selftest-result.txt"),
             atomically: true, encoding: .utf8)
+        // Every block above restored its own keys; the journal is not needed.
+        SettingsJournal.end()
         for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
         NSApp.terminate(nil)
     }

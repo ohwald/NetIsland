@@ -1,5 +1,6 @@
 import AppKit
 import NetIslandKit
+import os
 import SwiftUI
 
 // NetIsland — the island panel is an NSPanel (IslandWindow.swift), not a
@@ -33,6 +34,10 @@ struct NetIslandApp: App {
                     DiagnosticsSupport.presentExportPanel()
                 }
                 .keyboardShortcut("r", modifiers: [.command, .option])
+                Button("Report a Problem…") {
+                    DiagnosticsSupport.reportOnGitHub()
+                }
+                .keyboardShortcut("b", modifiers: [.command, .option])
             }
         }
     }
@@ -69,6 +74,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             "notchPosition": NotchPositionPreference.auto.rawValue,
             "usageBillingStartDay": 1,
         ])
+        // A self-test that died before its end left its Settings writes in
+        // place. Put the person's own values back before anything reads them.
+        let restored = SettingsJournal.restore()
+        if !restored.isEmpty {
+            Logger(subsystem: "com.nux.netisland", category: "settings")
+                .notice("Restored Settings left behind by an interrupted self-test: \(restored.sorted().joined(separator: ", "), privacy: .public)")
+        }
         // ActivityKit overlay (Xcode 27.3+): installs the seam closures; the
         // single DisplayMode decides whether to activate it (strictly mutually
         // exclusive with NSPanel flanks and the menu bar icon readout).

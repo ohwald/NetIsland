@@ -266,6 +266,21 @@ struct TrafficTests {
         #expect(first.allSatisfy { names.contains($0.name) })
     }
 
+    @Test func countersNameInterfacesExactlyAsTheSystemDoes() {
+        // The name is read from the sysctl buffer itself; the system's own
+        // index → name lookup is the oracle it has to agree with.
+        var expected: Set<String> = []
+        for index in 1...255 {
+            var buffer = [CChar](repeating: 0, count: Int(IF_NAMESIZE))
+            guard if_indextoname(UInt32(index), &buffer) != nil else { continue }
+            let name = String(decoding: buffer.prefix(while: { $0 != 0 }).map { UInt8(bitPattern: $0) },
+                              as: UTF8.self)
+            if !InterfaceSpeed.hidden(name) { expected.insert(name) }
+        }
+        #expect(!expected.isEmpty)
+        #expect(Set(Traffic.counters().map(\.name)) == expected)
+    }
+
     // MARK: Tick deltas
 
     @Test func tickDeltaIgnoresCounterReset() {

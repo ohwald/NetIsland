@@ -201,20 +201,23 @@ final class IslandWindowController: NSObject {
             MainActor.assumeIsolated { self?.applyNotchLayoutPreferenceChange() }
         }
         syncSystemIslandPassThrough()
-        let dodgeTimer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshDodge() }
-        }
-        RunLoop.main.add(dodgeTimer, forMode: .common)
-        self.dodgeTimer = dodgeTimer
+        // The poll is re-armed after every measurement (`armDodgePoll`);
+        // its first run keeps the old five-second delay. It is the backstop
+        // for slower changes: the clock's width, indicators, Live
+        // Activities, and apps that add a status item while launching.
+        dodgePolling = true
+        armDodgePoll(after: Self.dodgeTightPoll)
         // A frontmost switch swaps the app-menu run instantly — the
         // run's width is the left flank's constraint, so remeasure NOW
-        // instead of waiting the 5 s poll. The poll stays as the backstop
-        // for slower changes (clock width, indicators, Live Activities).
-        frontmostObserver = NotificationCenter.default.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification,
-            object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshDodge() }
+        // instead of waiting for the poll. Apps that add a status item
+        // while launching are picked up by the poll: their icon joins the
+        // free end of the run, away from the island. (Observing every
+        // launch and quit was tried and removed: on a Mac where helpers
+        // come and go all the time it cost more than the poll saved.)
+        workspaceObservers = [NSWorkspace.didActivateApplicationNotification].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshDodge() }
+            }
         }
         refreshDodge()
         model.start()
@@ -461,12 +464,21 @@ final class IslandWindowController: NSObject {
     /// The expand/collapse window spring (the notch pull-out).
     private var frameSpring = SpringFrameAnimator()
     private var dodgeTimer: Timer?
+    /// The backstop poll's two intervals. Tight while the status icons are
+    /// within `dodgeTightSlack` of the flank, so a new icon could reach the
+    /// island soon; relaxed once four or more icons would have to appear at
+    /// once. Reading the menu bar through Accessibility is the app's
+    /// largest idle cost, so it is spent only where it can matter.
+    static let dodgeTightPoll: TimeInterval = 5
+    static let dodgeRelaxedPoll: TimeInterval = 30
+    static let dodgeTightSlack: CGFloat = 96
+    /// False once the self-test stops the cadence; `refreshDodge` may still
+    /// be called directly, but then it does not re-arm the poll.
+    private var dodgePolling = false
+    private var workspaceObservers: [NSObjectProtocol] = []
     /// Polls macOS's "show hidden menu bar items" toggle while the matching
     /// Settings switch is on.
     private var overflowTimer: Timer?
-    /// Fires the dodge remeasure on frontmost switches — the app
-    /// menu run, the left flank's constraint, changes with the frontmost app.
-    private var frontmostObserver: NSObjectProtocol?
     /// Ask for Accessibility at most once per launch when the AX read is
     /// denied — a re-signed ad-hoc build loses its previous TCC grant.
     private var askedForAccessibility = false
@@ -481,8 +493,23 @@ final class IslandWindowController: NSObject {
 
     /// Self-test: stops the dodge cadence so frame checks are deterministic.
     func stopDodgeTimer() {
+        dodgePolling = false
         dodgeTimer?.invalidate()
         dodgeTimer = nil
+    }
+
+    /// (Re-)arms the one-shot backstop poll. `refreshDodge` calls it on
+    /// every exit path, so the poll never stops by accident while the
+    /// window is alive.
+    private func armDodgePoll(after interval: TimeInterval) {
+        dodgeTimer?.invalidate()
+        guard dodgePolling else { return }
+        let timer = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshDodge() }
+        }
+        timer.tolerance = interval * 0.2
+        RunLoop.main.add(timer, forMode: .common)
+        dodgeTimer = timer
     }
 
     /// Settings changed the overflow-avoidance switch, or the display
@@ -644,6 +671,16 @@ final class IslandWindowController: NSObject {
     /// an ineligible tick costs no AX read, matching the old early return
     /// (which also left the debounce state untouched).
     func refreshDodge() {
+        // Free space between the right flank and the nearest status icon.
+        // With the card open nothing is measured and the long interval is
+        // fine; with no icons at all it is effectively infinite.
+        var slack: CGFloat = model.expanded ? .greatestFiniteMagnitude : 0
+        defer {
+            // Every exit path re-arms the backstop poll: tight unless the
+            // icon run is far from the flank.
+            armDodgePoll(after: slack >= Self.dodgeTightSlack
+                         ? Self.dodgeRelaxedPoll : Self.dodgeTightPoll)
+        }
         guard let panel, !model.expanded, !model.pill,
               model.displayMode.showsNSPanelFlanks,
               let screen = (panel.screen ?? Self.notchScreen ?? NSScreen.main),
@@ -659,12 +696,19 @@ final class IslandWindowController: NSObject {
                   || UserDefaults.standard.bool(forKey: "dodgeIcons") else { return }
         let geometry = Self.geometry(on: screen, flankWidth: model.activeFlankWidth,
                                      pillWidth: model.activePillWidth)
+        let icons = Self.measuredIcons(geometry: geometry)
+        // Same frame space as `MenuDodge.tick`: icon frames are top-left
+        // origin, x shared with the screen, and only the run right of the
+        // cutout counts.
+        let notchRight = geometry.rightArea?.minX ?? 0
+        let nearest = icons.filter { $0.minX > notchRight }.map(\.minX).min()
+        if let nearest { slack = nearest - notchRight - model.activeFlankWidth }
         let plan = dodgeConductor.tick(MenuDodge.Context(
             eligible: true,
             geometry: geometry,
             primaryHeight: NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY,
             ownWindow: panel.windowNumber,
-            axIcons: Self.measuredIcons(geometry: geometry),
+            axIcons: icons,
             legacyWindows: WindowList.onScreen(),
             slot: model.regionSlotWidth,
             menuRunEnd: AXExtras.frontmostMenuRunEnd(),

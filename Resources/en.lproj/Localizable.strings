@@ -100,6 +100,11 @@
 "Peak %@" = "Peak %@";
 "since %@" = "since %@";
 "Download %@ %@. Upload %@ %@." = "Download %@ %@. Upload %@ %@.";
+"Download %@ %@, Upload %@ %@" = "Download %@ %@, Upload %@ %@";
+"%@: Download %@ %@. Upload %@ %@." = "%@: Download %@ %@. Upload %@ %@.";
+"Region %@." = "Region %@.";
+"Network speed" = "Network speed";
+"Click for details." = "Click for details.";
 
 /* Interface type labels */
 "VPN" = "VPN";
@@ -127,7 +132,7 @@
 "Updates are delivered by the App Store." = "Updates are delivered by the App Store.";
 "Saved: %@" = "Saved: %@";
 "Export Diagnostics…" = "Export Diagnostics…";
-"Report on GitHub…" = "Report on GitHub…";
+"Report a Problem…" = "Report a Problem…";
 "Last session did not exit cleanly." = "Last session did not exit cleanly.";
 "Prepared locally. Nothing is uploaded automatically." = "Prepared locally. Nothing is uploaded automatically.";
 "Opens a pre-filled GitHub issue in your browser. Nothing is sent until you submit it." = "Opens a pre-filled GitHub issue in your browser. Nothing is sent until you submit it.";
@@ -163,6 +168,7 @@
 "Public IP & region" = "Public IP & region";
 "Off by default. Fetches your public IP and region from an HTTPS JSON endpoint you provide. Responses stay in memory only." = "Off by default. Fetches your public IP and region from an HTTPS JSON endpoint you provide. Responses stay in memory only.";
 "HTTPS endpoint" = "HTTPS endpoint";
+"Enter the HTTPS URL of a service that returns your public IP as JSON." = "Enter the HTTPS URL of a service that returns your public IP as JSON.";
 "Enter a valid https:// URL." = "Enter a valid https:// URL.";
 "Local traffic breakdown (nettop)" = "Local traffic breakdown (nettop)";
 "Runs local nettop for per-app and protocol shares. Makes no network requests." = "Runs local nettop for per-app and protocol shares. Makes no network requests.";
@@ -215,6 +221,7 @@
 "Network" = "Network";
 "Network Disconnected" = "Network Disconnected";
 "Network Reconnected" = "Network Reconnected";
+"Network Speed" = "Network Speed";
 "Network disconnected or reconnected" = "Network disconnected or reconnected";
 "Notification permission" = "Notification permission";
 "Notifications" = "Notifications";
