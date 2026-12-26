@@ -100,9 +100,14 @@ enum DiagnosticsSupport {
         defer { try? fm.removeItem(at: staging) }
 
         var includedNames: [String] = []
+        var leftOut = 0
         for crashURL in (crashReports ?? recentCrashReports()) {
             guard let raw = try? String(contentsOf: crashURL, encoding: .utf8) else { continue }
-            let scrubbed = DiagnosticsContext.scrubPaths(raw)
+            // A report this cannot redact is left out, never shared as it is.
+            guard let scrubbed = DiagnosticsContext.scrubbedCrashReport(raw) else {
+                leftOut += 1
+                continue
+            }
             let out = staging.appendingPathComponent(crashURL.lastPathComponent)
             try scrubbed.write(to: out, atomically: true, encoding: .utf8)
             includedNames.append(crashURL.lastPathComponent)
@@ -112,6 +117,7 @@ enum DiagnosticsSupport {
                                                  lastExitUnexpected: lastExitWasUnexpected())
         let text = context.issueBody() + "\n\nIncluded files: diagnostics.txt"
             + (includedNames.isEmpty ? "" : ", \(includedNames.joined(separator: ", "))") + "\n"
+            + (leftOut == 0 ? "" : "Left out: \(leftOut) crash report(s) that could not be redacted.\n")
         try text.write(to: staging.appendingPathComponent("diagnostics.txt"),
                        atomically: true, encoding: .utf8)
 

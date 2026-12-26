@@ -75,7 +75,9 @@ public enum UpdateInstaller {
     /// inject a fixture.
     public static func install(_ offer: UpdateOffer,
                                runningBundle: URL = Bundle.main.bundleURL,
-                               bundleID: String = Bundle.main.bundleIdentifier ?? "") async throws -> URL {
+                               bundleID: String = Bundle.main.bundleIdentifier ?? "",
+                               teamIdentifier: @Sendable (URL) -> String? = UpdateInstaller.teamIdentifier(of:))
+        async throws -> URL {
         guard runningBundle.pathExtension == "app" else { throw UpdateError.notAppBundle }
         // A quarantined copy launched from Downloads runs App Translocated
         // from an ephemeral mount; swapping THAT would leave the real
@@ -98,6 +100,14 @@ public enum UpdateInstaller {
               (stagedBundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String).flatMap(Int.init) == offer.build else {
             throw UpdateError.versionMismatch
         }
+        // A leaked release key must not be enough to install another
+        // developer's build: once this copy carries a Team Identifier, the
+        // update has to carry the same one. `stage` already verified the
+        // update's signature, so "no team" there is a real answer, not an
+        // unreadable one.
+        guard sameDeveloper(running: teamIdentifier(runningBundle), staged: teamIdentifier(staged)) else {
+            throw UpdateError.differentDeveloper
+        }
         do {
             guard let replaced = try FileManager.default.replaceItemAt(runningBundle, withItemAt: staged) else {
                 throw UpdateError.replaceFailed
@@ -106,6 +116,28 @@ public enum UpdateInstaller {
         } catch {
             throw UpdateError.replaceFailed
         }
+    }
+
+    /// Whether an update may replace the running copy. A copy signed without
+    /// a team (ad-hoc, a local development identity, or not a signed bundle
+    /// at all) has nothing to compare against and accepts any team; a copy
+    /// with a team accepts only its own.
+    public static func sameDeveloper(running: String?, staged: String?) -> Bool {
+        running == nil || running == staged
+    }
+
+    /// The code-signing team of a bundle (`codesign -dv`), or nil when it has
+    /// none: an ad-hoc or self-signed bundle, or a path that is not a signed
+    /// bundle.
+    public static func teamIdentifier(of bundle: URL) -> String? {
+        guard let output = try? capture("/usr/bin/codesign", ["-dv", "--verbose=2", bundle.path]) else {
+            return nil
+        }
+        guard let line = output.split(separator: "\n").first(where: { $0.hasPrefix("TeamIdentifier=") }) else {
+            return nil
+        }
+        let team = line.dropFirst("TeamIdentifier=".count).trimmingCharacters(in: .whitespaces)
+        return (team.isEmpty || team == "not set") ? nil : team
     }
 
     /// Runs a tool with an argument array — never a shell.
@@ -119,6 +151,25 @@ public enum UpdateInstaller {
             throw UpdateError.toolFailed(tool: (tool as NSString).lastPathComponent,
                                          status: process.terminationStatus)
         }
+    }
+
+    /// Runs a tool with an argument array and returns what it wrote to its
+    /// error stream (`codesign -d` reports there). Non-zero exit throws.
+    private static func capture(_ tool: String, _ arguments: [String]) throws -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        let errPipe = Pipe()
+        process.standardError = errPipe
+        try process.run()
+        let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            throw UpdateError.toolFailed(tool: (tool as NSString).lastPathComponent,
+                                         status: process.terminationStatus)
+        }
+        return String(decoding: errData, as: UTF8.self)
     }
 
     /// Streaming SHA-256 so the app zip never double-loads memory.

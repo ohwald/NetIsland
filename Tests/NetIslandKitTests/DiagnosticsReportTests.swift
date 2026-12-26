@@ -63,4 +63,66 @@ import Testing
         let fileURLRaw = "file:///Users/alice/Desktop/NetIsland.app"
         #expect(DiagnosticsContext.scrubPaths(fileURLRaw) == "file://~/Desktop/NetIsland.app")
     }
+
+    /// The shape of a macOS 27 `.ips` file (a one-line header and a JSON
+    /// body), carrying every kind of identifier a real one carries.
+    private static let crashReport = """
+    {"app_name":"NetIsland","app_version":"0.6","bug_type":"309","bundleID":"com.nux.netisland","incident_id":"601FABA8-29A1-4A98-B580-311EF358FE34","name":"NetIsland-2026-12-26-103433.ips","timestamp":"2026-12-26 19:55:00.123 +0800","os_version":"macOS 27.3 (26C62)"}
+    {"captureTime":"2026-12-26 19:54:33.9444 +0800","cpuType":"ARM-64","modelCode":"MacBookPro18,2","procPath":"/Users/alice/Applications/NetIsland.app/Contents/MacOS/NetIsland","userID":501,"bootSessionUUID":"5DC851C8-1C7F-43DE-8CB8-E0A6E3FB970E","crashReporterKey":"4B12C348-EBF4-D4E3-4A5E-48088DC242F8","incident":"601FABA8-29A1-4A98-B580-311EF358FE34","sleepWakeUUID":"DF30226A-7535-4B79-BC1E-4A424E4FEF42","storeInfo":{"deviceIdentifierForVendor":"55B89C4E-9F05-5CE9-BF3E-93C1B2A262D9","receiptType":"Production"},"osVersion":{"train":"macOS 27.3","build":"26C62"},"usedImages":[{"name":"NetIsland","path":"/Users/alice/Applications/NetIsland.app/Contents/MacOS/NetIsland"},{"name":"libsystem_c.dylib","path":"/usr/lib/system/libsystem_c.dylib"}],"threads":[{"id":12345,"frames":[{"imageOffset":12,"symbol":"main","imageIndex":0}]}],"exception":{"signals":"SIGTRAP"},"procStartAbsTime":13823614622264}
+    """
+
+    @Test func crashReportLosesIdentifiersAndKeepsWhatDebuggingNeeds() throws {
+        let scrubbed = try #require(DiagnosticsContext.scrubbedCrashReport(Self.crashReport))
+        for identifier in ["alice", "601FABA8", "5DC851C8", "4B12C348", "DF30226A", "55B89C4E",
+                           "userID", "+0800"] {
+            #expect(!scrubbed.contains(identifier), "\(identifier) survived redaction")
+        }
+
+        // Still two JSON documents, with everything a maintainer needs.
+        let documents = scrubbed.split(separator: "\n", maxSplits: 1).map(String.init)
+        #expect(documents.count == 2)
+        let header = try JSONSerialization.jsonObject(with: Data(documents[0].utf8)) as? [String: Any]
+        let report = try JSONSerialization.jsonObject(with: Data(documents[1].utf8)) as? [String: Any]
+        #expect(header?["bundleID"] as? String == "com.nux.netisland")
+        #expect(header?["app_version"] as? String == "0.6")
+        #expect(header?["timestamp"] as? String == "2026-12-26 11:55:00.123 +0000")
+        #expect(report?["modelCode"] as? String == "MacBookPro18,2")
+        #expect(report?["cpuType"] as? String == "ARM-64")
+        #expect(report?["captureTime"] as? String == "2026-12-26 11:54:33.9444 +0000")
+        #expect((report?["osVersion"] as? [String: Any])?["build"] as? String == "26C62")
+        #expect(report?["procStartAbsTime"] as? Int == 13_823_614_622_264)
+        let images = report?["usedImages"] as? [[String: Any]]
+        #expect(images?.count == 2)
+        #expect(images?[0]["path"] as? String == "~/Applications/NetIsland.app/Contents/MacOS/NetIsland")
+        #expect(images?[1]["path"] as? String == "/usr/lib/system/libsystem_c.dylib")
+        let threads = report?["threads"] as? [[String: Any]]
+        let frames = threads?.first?["frames"] as? [[String: Any]]
+        #expect(frames?.first?["symbol"] as? String == "main")
+    }
+
+    @Test func crashReportTimestampsKeepTheirInstantButLoseTheZone() throws {
+        func redacted(_ stamp: String) throws -> String {
+            let text = "{\"a\":1}\n{\"t\":\"\(stamp)\"}"
+            let scrubbed = try #require(DiagnosticsContext.scrubbedCrashReport(text))
+            let body = try JSONSerialization.jsonObject(with: Data(scrubbed.split(separator: "\n", maxSplits: 1)[1].utf8))
+            return try #require((body as? [String: Any])?["t"] as? String)
+        }
+        #expect(try redacted("2026-12-26 19:54:33.9444 +0800") == "2026-12-26 11:54:33.9444 +0000")
+        // West of UTC crosses midnight forward.
+        #expect(try redacted("2026-12-26 23:30:00.0000 -0500") == "2026-12-27 04:30:00.0000 +0000")
+        #expect(try redacted("2026-12-26 08:00:00 +05:30") == "2026-12-26 02:30:00 +0000")
+        #expect(try redacted("2026-12-26 11:00:00Z") == "2026-12-26 11:00:00 +0000")
+        // No offset means nothing to hide: the value is left exactly as it was.
+        #expect(try redacted("2026-12-26 11:00:00") == "2026-12-26 11:00:00")
+    }
+
+    @Test func textThatIsNotACrashReportIsRefusedNotPassedThrough() {
+        // One JSON document, not two.
+        #expect(DiagnosticsContext.scrubbedCrashReport(#"{"procPath":"/Users/alice/app"}"#) == nil)
+        // Two lines, but the body is not JSON.
+        #expect(DiagnosticsContext.scrubbedCrashReport("{\n\"/Users/alice/x\": 1,}") == nil)
+        // A path, a URL: not a crash report at all.
+        #expect(DiagnosticsContext.scrubbedCrashReport("/Users/alice/Library") == nil)
+        #expect(DiagnosticsContext.scrubbedCrashReport("") == nil)
+    }
 }

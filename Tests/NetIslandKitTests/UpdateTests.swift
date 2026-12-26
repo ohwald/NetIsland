@@ -291,4 +291,52 @@ import Testing
             .filter { $0.hasPrefix(".NetIsland-update-") }
         #expect(leftovers.isEmpty)
     }
+
+    // MARK: Same developer
+
+    @Test func sameDeveloperIsTheRule() {
+        // A copy without a team has nothing to compare against.
+        #expect(UpdateInstaller.sameDeveloper(running: nil, staged: nil))
+        #expect(UpdateInstaller.sameDeveloper(running: nil, staged: "TEAM1"))
+        // A copy with a team accepts only its own — including "no team".
+        #expect(UpdateInstaller.sameDeveloper(running: "TEAM1", staged: "TEAM1"))
+        #expect(!UpdateInstaller.sameDeveloper(running: "TEAM1", staged: "TEAM2"))
+        #expect(!UpdateInstaller.sameDeveloper(running: "TEAM1", staged: nil))
+    }
+
+    @Test func teamIdentifierIsReadFromTheRealSignature() throws {
+        let fixture = try makeFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        // The fixture is ad-hoc signed: a real signature with no team.
+        #expect(UpdateInstaller.teamIdentifier(of: fixture.root.appendingPathComponent("NetIsland.app")) == nil)
+        // Not a signed bundle at all.
+        #expect(UpdateInstaller.teamIdentifier(of: fixture.root) == nil)
+    }
+
+    @Test func installRefusesAnotherDevelopersBuildAndLeavesTheCopyAlone() async throws {
+        let fixture = try makeFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let running = fixture.root.appendingPathComponent("Running/NetIsland.app", isDirectory: true)
+        try FileManager.default.createDirectory(at: running, withIntermediateDirectories: true)
+        try Data("old".utf8).write(to: running.appendingPathComponent("old-marker"))
+        let offer = UpdateOffer(version: "9.9.9", build: 202612230000, zipURL: fixture.zip,
+                                sha256: try UpdateInstaller.sha256Hex(of: fixture.zip), notes: nil)
+        // This copy carries a team; the update claims another one.
+        await #expect(throws: UpdateError.differentDeveloper) {
+            _ = try await UpdateInstaller.install(offer, runningBundle: running, bundleID: fixture.bundleID,
+                                                  teamIdentifier: { $0 == running ? "TEAM1" : "TEAM2" })
+        }
+        #expect(FileManager.default.fileExists(atPath: running.appendingPathComponent("old-marker").path))
+        // A staging failure must not leave litter beside the copy either.
+        let leftovers = try FileManager.default.contentsOfDirectory(
+            atPath: running.deletingLastPathComponent().path)
+            .filter { $0.hasPrefix(".NetIsland-update-") }
+        #expect(leftovers.isEmpty)
+
+        // The same team on both sides installs.
+        let installed = try await UpdateInstaller.install(offer, runningBundle: running,
+                                                          bundleID: fixture.bundleID,
+                                                          teamIdentifier: { _ in "TEAM1" })
+        #expect(!FileManager.default.fileExists(atPath: installed.appendingPathComponent("old-marker").path))
+    }
 }
