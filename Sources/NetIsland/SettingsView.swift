@@ -8,11 +8,11 @@ struct SettingsView: View {
     @AppStorage("displayMode") private var storedMode = Self.defaultModeRaw
 
     private static var defaultModeRaw: String {
-        DisplayMode.resolved(nil).rawValue
+        DisplayMode.resolved(nil, supportsSystemPill: IslandModel.systemPillEffective).rawValue
     }
 
     private var activeMode: DisplayMode {
-        DisplayMode.resolved(storedMode)
+        DisplayMode.resolved(storedMode, supportsSystemPill: IslandModel.systemPillEffective)
     }
 
     var body: some View {
@@ -75,18 +75,29 @@ struct DisplayModeSettings: View {
     @Binding var storedMode: String
 
     private var availableModes: [DisplayMode] {
-        DisplayMode.available()
+        DisplayMode.available(supportsSystemPill: IslandModel.systemPillEffective)
+    }
+
+    /// Resolves any stored mode (such as `"systemPill"` migrated onto a
+    /// pre-27.3 Mac or non-overlay build) into an available option so SwiftUI
+    /// never renders a blank/unmatched Picker selection.
+    private var selection: Binding<DisplayMode> {
+        Binding(
+            get: {
+                DisplayMode.resolved(storedMode, supportsSystemPill: IslandModel.systemPillEffective)
+            },
+            set: { next in
+                storedMode = next.rawValue
+                IslandWindowController.shared.model.setDisplayMode(next)
+            }
+        )
     }
 
     var body: some View {
-        Picker("Show speeds in", selection: $storedMode) {
-            ForEach(availableModes, id: \.rawValue) { mode in
-                Text(label(for: mode)).tag(mode.rawValue)
+        Picker("Show speeds in", selection: selection) {
+            ForEach(availableModes, id: \.self) { mode in
+                Text(label(for: mode)).tag(mode)
             }
-        }
-        .onChange(of: storedMode) { _, newValue in
-            let resolved = DisplayMode.resolved(newValue)
-            IslandWindowController.shared.model.setDisplayMode(resolved)
         }
     }
 

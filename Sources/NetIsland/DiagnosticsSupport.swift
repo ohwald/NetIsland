@@ -9,6 +9,10 @@ import UniformTypeIdentifiers
 @MainActor
 enum DiagnosticsSupport {
     private static let cleanExitKey = "sessionCleanExit"
+    /// Cached at `markSessionStart()` before `cleanExitKey` is flipped to
+    /// `false` for the running session; otherwise querying `UserDefaults`
+    /// while the app is alive would always report an unexpected exit.
+    private static var previousSessionUnexpected = false
 
     /// Records process start and returns whether the previous session ended
     /// without going through normal termination. First launch reports false.
@@ -16,6 +20,7 @@ enum DiagnosticsSupport {
     static func markSessionStart(defaults: UserDefaults = .standard) -> Bool {
         let hadPrevious = defaults.object(forKey: cleanExitKey) != nil
         let unexpected = hadPrevious && !defaults.bool(forKey: cleanExitKey)
+        previousSessionUnexpected = unexpected
         defaults.set(false, forKey: cleanExitKey)
         return unexpected
     }
@@ -24,8 +29,11 @@ enum DiagnosticsSupport {
         defaults.set(true, forKey: cleanExitKey)
     }
 
-    static func lastExitWasUnexpected(defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: cleanExitKey) != nil && !defaults.bool(forKey: cleanExitKey)
+    /// Whether the session *before* this launch ended unexpectedly (crash or
+    /// force-quit). Always reflects the launch-time snapshot rather than the
+    /// in-flight `false` sentinel written by `markSessionStart()`.
+    static func lastExitWasUnexpected() -> Bool {
+        previousSessionUnexpected
     }
 
     static func recentCrashReports(limit: Int = 3) -> [URL] {
@@ -81,8 +89,10 @@ enum DiagnosticsSupport {
 
     /// Writes `diagnostics.txt` plus scrubbed `.ips` files and zips them with
     /// `/usr/bin/ditto` into a staging directory that is always cleaned up.
+    /// `crashReports` defaults to `recentCrashReports()`; tests may pass a
+    /// synthetic list to verify `.ips` scrubbing end-to-end.
     @discardableResult
-    static func writeZip(to destination: URL) throws -> URL {
+    static func writeZip(to destination: URL, crashReports: [URL]? = nil) throws -> URL {
         let fm = FileManager.default
         let staging = fm.temporaryDirectory
             .appendingPathComponent("NetIslandDiagnostics-\(UUID().uuidString)", isDirectory: true)
@@ -90,7 +100,7 @@ enum DiagnosticsSupport {
         defer { try? fm.removeItem(at: staging) }
 
         var includedNames: [String] = []
-        for crashURL in recentCrashReports() {
+        for crashURL in (crashReports ?? recentCrashReports()) {
             guard let raw = try? String(contentsOf: crashURL, encoding: .utf8) else { continue }
             let scrubbed = DiagnosticsContext.scrubPaths(raw)
             let out = staging.appendingPathComponent(crashURL.lastPathComponent)

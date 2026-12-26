@@ -188,12 +188,17 @@ struct NetworkInsightsTests {
             ].filter { $0 }.count
             #expect(activeSurfaces == 1)
         }
-        // Hero default on 27.3+ is systemPill; older macOS falls back to notchFlanks.
+        // Hero default on 27.3+ is systemPill; older macOS (< 27.3) or non-overlay
+        // builds omit systemPill and fall back cleanly to notchFlanks.
         #expect(DisplayMode.resolved(nil, supportsSystemPill: true) == .systemPill)
         #expect(DisplayMode.resolved(nil, supportsSystemPill: false) == .notchFlanks)
         #expect(DisplayMode.resolved("systemPill", supportsSystemPill: false) == .notchFlanks)
-        #expect(DisplayMode.available(supportsSystemPill: true).count == 4)
-        #expect(DisplayMode.available(supportsSystemPill: false).count == 3)
+        #expect(DisplayMode.resolved("notchLeft", supportsSystemPill: false) == .notchLeft)
+        #expect(DisplayMode.resolved("menuBarIcons", supportsSystemPill: false) == .menuBarIcons)
+        #expect(DisplayMode.resolved("garbage", supportsSystemPill: true) == .systemPill)
+        #expect(DisplayMode.resolved("garbage", supportsSystemPill: false) == .notchFlanks)
+        #expect(DisplayMode.available(supportsSystemPill: true) == [.systemPill, .notchLeft, .notchFlanks, .menuBarIcons])
+        #expect(DisplayMode.available(supportsSystemPill: false) == [.notchLeft, .notchFlanks, .menuBarIcons])
     }
 
     @Test func vpnRoutingStatusDistinguishesDirectSplitAndFull() {

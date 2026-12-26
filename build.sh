@@ -69,7 +69,7 @@ import ActivityKit
 }
 EOS
 overlay_flags=()
-if swiftc -typecheck "$probe" >/dev/null 2>&1; then
+if [[ "${DISABLE_ACTIVITYKIT:-0}" != "1" ]] && swiftc -typecheck "$probe" >/dev/null 2>&1; then
   mkdir -p "$activity_src"
   rm -f "$activity_src/NetSpeedAttributes.swift"
   cp -p "$activity_dir/NetSpeedActivityController.swift" "$activity_src/"
@@ -78,8 +78,9 @@ if swiftc -typecheck "$probe" >/dev/null 2>&1; then
   overlay_flags=(-Xswiftc -DACTIVITYKIT_OVERLAY)
   echo "ActivityKit overlay compiled in"
 else
-  # Stale overlay files would break the 27.2 build.
+  # Stale overlay files would break the pre-27.3 build (or DISABLE_ACTIVITYKIT=1).
   rm -rf "$activity_src"
+  [[ "${DISABLE_ACTIVITYKIT:-0}" == "1" ]] && echo "ActivityKit overlay disabled (pre-27.3 build rehearsal)"
 fi
 rm -f "$probe"
 

@@ -102,6 +102,16 @@ final class MenuBarReadout: NSObject {
         menu.addItem(updates)
         #endif
         menu.addItem(.separator())
+        let exportDiag = NSMenuItem(title: String(localized: "Export Diagnostics…"),
+                                    action: #selector(exportDiagnostics), keyEquivalent: "r")
+        exportDiag.keyEquivalentModifierMask = [.command, .option]
+        exportDiag.target = self
+        menu.addItem(exportDiag)
+        let reportBug = NSMenuItem(title: String(localized: "Report on GitHub…"),
+                                   action: #selector(reportOnGitHub), keyEquivalent: "")
+        reportBug.target = self
+        menu.addItem(reportBug)
+        menu.addItem(.separator())
         let quit = NSMenuItem(title: String(localized: "Quit NetIsland"),
                               action: #selector(quit), keyEquivalent: "q")
         quit.target = self
@@ -109,14 +119,22 @@ final class MenuBarReadout: NSObject {
         return menu
     }
 
-    @objc private func openCard() {
-        let model = IslandWindowController.shared.model
-        guard model.displayMode.showsNSPanelFlanks else { return }
-        model.setExpanded(true)
+    @objc func openCard() {
+        IslandWindowController.shared.model.setExpanded(true)
     }
 
     @objc private func openSettings() {
         _ = SettingsOpener.shared.openIfPossible()
+    }
+
+    @objc private func exportDiagnostics() {
+        if let url = DiagnosticsSupport.presentExportPanel() {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        }
+    }
+
+    @objc private func reportOnGitHub() {
+        DiagnosticsSupport.reportOnGitHub()
     }
 
     #if !APP_STORE

@@ -167,11 +167,15 @@ final class IslandWindowController: NSObject {
         }
         model.onCollapseLanded = { [weak self] in
             MainActor.assumeIsolated {
+                guard let self else { return }
+                // Always restore click-through on collapse (including notchless
+                // screens in `.menuBarIcons` / `.systemPill` modes).
+                self.syncSystemIslandPassThrough()
                 // The retract spring is settled (retractResponse lands inside
                 // collapseDuration) and the flanks just swapped in: snap the
                 // panel from the notch band to the strip — the shape is
                 // notch-sized and invisible, so the move shows nothing.
-                guard let self, let panel = self.panel, !self.model.pill,
+                guard let panel = self.panel, !self.model.pill,
                       let screen = panel.screen ?? Self.notchScreen else { return }
                 self.frameSpring.stop()
                 if let target = self.collapsedFrame(on: screen) {

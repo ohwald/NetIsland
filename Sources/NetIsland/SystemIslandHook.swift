@@ -37,4 +37,12 @@ enum SystemIslandHook {
     static var update: ((LiveActivityState, Int) -> Void)?
     /// Tear the activity down (quit, user toggle off).
     static var deactivate: (() -> Void)?
+
+    /// True only when the macOS 27.3+ ActivityKit overlay was compiled into
+    /// this binary AND installed its closures at launch. A binary built with
+    /// an older SDK (`< 27.3`) keeps this `false` even when run on macOS 27.3+,
+    /// so `DisplayMode` never picks an unbacked `.systemPill` surface.
+    static var isInstalled: Bool {
+        activate != nil && update != nil
+    }
 }

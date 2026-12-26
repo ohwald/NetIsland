@@ -207,11 +207,17 @@ final class IslandModel {
     /// menu does, so the expanded status icons stay legible and clickable.
     private(set) var menuBarOverflowExpanded = false
 
+    /// True only when BOTH the running macOS version is 27.3+ AND the
+    /// ActivityKit overlay is installed in this binary.
+    static var systemPillEffective: Bool {
+        DisplayMode.systemPillSupported && SystemIslandHook.isInstalled
+    }
+
     /// Single point of truth for switching between the four mutually exclusive
     /// display modes. Always tears down the inactive surfaces immediately so
     /// two readouts can never coexist.
     func setDisplayMode(_ mode: DisplayMode, persist: Bool = true) {
-        let resolved = mode == .systemPill && !DisplayMode.systemPillSupported ? .notchFlanks : mode
+        let resolved = mode == .systemPill && !Self.systemPillEffective ? .notchFlanks : mode
         displayMode = resolved
         if persist {
             UserDefaults.standard.set(resolved.rawValue, forKey: "displayMode")
@@ -273,7 +279,10 @@ final class IslandModel {
         if Snapshot.isActive {
             displayMode = .notchFlanks
         } else {
-            displayMode = DisplayMode.resolved(UserDefaults.standard.string(forKey: "displayMode"))
+            displayMode = DisplayMode.resolved(
+                UserDefaults.standard.string(forKey: "displayMode"),
+                supportsSystemPill: Self.systemPillEffective
+            )
         }
         if displayMode.forcesLeftOnly { leftOnly = true }
         // The totals reset baseline survives relaunch; reboots re-baseline

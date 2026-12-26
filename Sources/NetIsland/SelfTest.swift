@@ -354,10 +354,17 @@ enum SelfTest {
             for _ in 0..<20 { guard model.expanded != wasExpanded else { break }
                 try? await Task.sleep(for: .seconds(0.05)) }
             check("hotkey action collapses the card", model.expanded == wasExpanded)
-            if #available(macOS 27.3, *) {
+            if IslandModel.systemPillEffective {
                 model.setDisplayMode(.systemPill, persist: false)
                 HotKey.toggle()
                 check("hotkey stays quiet in system-capsule mode", !model.expanded)
+            } else {
+                model.setDisplayMode(.systemPill, persist: false)
+                HotKey.toggle()
+                check("hotkey stays active after pre-27.3 fallback to notchFlanks", model.expanded)
+                model.setExpanded(false)
+                for _ in 0..<20 { guard model.expanded else { break }
+                    try? await Task.sleep(for: .seconds(0.05)) }
             }
             model.setDisplayMode(savedModeForHotKey, persist: false)
 
@@ -593,24 +600,29 @@ enum SelfTest {
 
             SystemIslandHook.update = savedUpdate
             model.setSystemIslandActive(true)
-            check("system-island toggle reaches the model (S-038)",
-                  model.systemIslandActive)
-            if let container = IslandWindowController.shared.panel?.contentView
-                as? GapPassThroughContainer {
-                check("collapsed panel is click-through in system mode (S-038)",
-                      container.passThroughAll)
-                model.setExpanded(true)
-                check("expanded card takes the mouse back (S-038)",
-                      !container.passThroughAll)
-                model.setExpanded(false)
-                for _ in 0..<20 { guard model.expanded else { break }
-                    try? await Task.sleep(for: .seconds(0.05)) }
-            }
-            model.setSystemIslandActive(false)
-            if let container = IslandWindowController.shared.panel?.contentView
-                as? GapPassThroughContainer {
-                check("toggle off restores the flanks' clicks (S-038)",
-                      !container.passThroughAll && !model.systemIslandActive)
+            if IslandModel.systemPillEffective {
+                check("system-island toggle reaches the model (S-038)",
+                      model.systemIslandActive)
+                if let container = IslandWindowController.shared.panel?.contentView
+                    as? GapPassThroughContainer {
+                    check("collapsed panel is click-through in system mode (S-038)",
+                          container.passThroughAll)
+                    model.setExpanded(true)
+                    check("expanded card takes the mouse back (S-038)",
+                          !container.passThroughAll)
+                    model.setExpanded(false)
+                    for _ in 0..<20 { guard model.expanded else { break }
+                        try? await Task.sleep(for: .seconds(0.05)) }
+                }
+                model.setSystemIslandActive(false)
+                if let container = IslandWindowController.shared.panel?.contentView
+                    as? GapPassThroughContainer {
+                    check("toggle off restores the flanks' clicks (S-038)",
+                          !container.passThroughAll && !model.systemIslandActive)
+                }
+            } else {
+                check("pre-27.3 / non-overlay build falls back from systemPill to notchFlanks",
+                      !model.systemIslandActive && model.displayMode == .notchFlanks)
             }
             if let savedSystemIsland {
                 UserDefaults.standard.set(savedSystemIsland, forKey: "systemIsland")
@@ -661,10 +673,17 @@ enum SelfTest {
                       && model.displayMode.showsNSPanelFlanks
                       && model.leftOnly)
             model.setDisplayMode(.systemPill, persist: false)
-            check("systemPill mode disables status item and hides NSPanel flanks",
-                  MenuBarReadout.shared.statusItem == nil
-                      && !model.displayMode.showsNSPanelFlanks
-                      && model.displayMode.showsSystemPill)
+            if IslandModel.systemPillEffective {
+                check("systemPill mode disables status item and hides NSPanel flanks",
+                      MenuBarReadout.shared.statusItem == nil
+                          && !model.displayMode.showsNSPanelFlanks
+                          && model.displayMode.showsSystemPill)
+            } else {
+                check("systemPill request on pre-27.3/no-overlay resolves to visible notchFlanks",
+                      MenuBarReadout.shared.statusItem == nil
+                          && model.displayMode == .notchFlanks
+                          && model.displayMode.showsNSPanelFlanks)
+            }
             if let savedDisplayMode {
                 UserDefaults.standard.set(savedDisplayMode, forKey: "displayMode")
             } else {
@@ -820,6 +839,162 @@ enum SelfTest {
                       model.notchPosition == .leftFlank)
                 model.setWidthTier(savedWidth, persist: false)
                 model.setNotchPosition(savedPos, persist: false)
+
+                // 5. macOS 27.3+ vs <27.3 compile & runtime gating matrix
+                #if ACTIVITYKIT_OVERLAY
+                check("27.3+ overlay build installs SystemIslandHook",
+                      SystemIslandHook.isInstalled)
+                #else
+                check("pre-27.3 / non-overlay build leaves SystemIslandHook uninstalled",
+                      !SystemIslandHook.isInstalled && !IslandModel.systemPillEffective)
+                #endif
+                check("pre-27.3 DisplayMode.available omits systemPill and resolves fallback cleanly",
+                      !DisplayMode.available(supportsSystemPill: false).contains(.systemPill)
+                          && DisplayMode.resolved(nil, supportsSystemPill: false) == .notchFlanks
+                          && DisplayMode.resolved("systemPill", supportsSystemPill: false) == .notchFlanks)
+
+                // 6. Network display matrix across bearers, VPN states, Mbps, and cadence
+                var matrixSnapshot: LiveActivityState?
+                let prevMatrixHook = SystemIslandHook.update
+                SystemIslandHook.update = { snap, _ in matrixSnapshot = snap }
+                let savedInterval = model.refreshInterval
+                let savedUnitMatrix = model.speedUnit
+                model.setSpeedUnit(.autoBits, persist: false)
+                model.setRefreshInterval(.threeSeconds, persist: false)
+
+                model.setNetworkPath(satisfied: true, bearer: .wifi)
+                model.apply(previous: idleNow, now: busy, elapsed: 1)
+                model.publishSystemIsland(force: true)
+                check("network matrix: Wi-Fi + Mbps + 3 s cadence flows into capsule & menu bar",
+                      matrixSnapshot?.network?.bearer == "Wi-Fi"
+                          && matrixSnapshot?.network?.bearerMetered == false
+                          && matrixSnapshot?.offline == false
+                          && (matrixSnapshot?.downUnit == "Mbps" || matrixSnapshot?.downUnit == "Kbps")
+                          && matrixSnapshot?.network?.peakText?.contains("bps") == true
+                          && matrixSnapshot?.network?.sampleIntervalSeconds == 3
+                          && matrixSnapshot?.network?.windowSpanLabel == "3 m")
+
+                model.setNetworkPath(satisfied: true, bearer: .ethernet)
+                model.publishSystemIsland(force: true)
+                check("network matrix: Ethernet bearer reflected in capsule payload",
+                      matrixSnapshot?.network?.bearer == "Ethernet"
+                          && matrixSnapshot?.network?.bearerMetered == false)
+
+                model.setNetworkPath(satisfied: true, bearer: .cellular5G)
+                model.publishSystemIsland(force: true)
+                check("network matrix: 5G Hotspot marks bearerMetered for amber warning",
+                      matrixSnapshot?.network?.bearer == "5G Hotspot"
+                          && matrixSnapshot?.network?.bearerMetered == true)
+
+                model.setNetworkPath(satisfied: false, bearer: .offline)
+                model.publishSystemIsland(force: true)
+                check("network matrix: Offline marks capsule & MenuBarReadout offline",
+                      matrixSnapshot?.offline == true
+                          && matrixSnapshot?.network?.bearer == "Offline"
+                          && MenuBarReadout.shared.offline)
+
+                model.setNetworkPath(satisfied: true, bearer: .wifi)
+                let splitPrev = [InterfaceCounters(name: "en0", bytesIn: 0, bytesOut: 0),
+                                 InterfaceCounters(name: "utun5", bytesIn: 0, bytesOut: 0)]
+                let splitNow = [InterfaceCounters(name: "en0", bytesIn: 2_000_000, bytesOut: 0),
+                                InterfaceCounters(name: "utun5", bytesIn: 1_000_000, bytesOut: 0)]
+                model.apply(previous: splitPrev, now: splitNow, elapsed: 1)
+                model.publishSystemIsland(force: true)
+                check("network matrix: VPN traffic sets vpnActive and non-empty interface",
+                      matrixSnapshot?.network?.vpnActive == true
+                          && !(matrixSnapshot?.network?.vpnInterface ?? "").isEmpty)
+
+                SystemIslandHook.update = prevMatrixHook
+                model.setSpeedUnit(savedUnitMatrix, persist: false)
+                model.setRefreshInterval(savedInterval, persist: false)
+
+                // 7. MenuBarReadout openCard & feedback menu E2E in .menuBarIcons mode
+                let savedModeForMenu = model.displayMode
+                model.setDisplayMode(.menuBarIcons, persist: false)
+                let menuItems = MenuBarReadout.shared.statusItem?.menu?.items ?? []
+                let menuActions = Set(menuItems.compactMap { $0.action.map { NSStringFromSelector($0) } })
+                check("menuBarIcons menu exposes Open Card, Settings, Export Diagnostics, Report on GitHub, and Quit",
+                      menuActions.contains("openCard")
+                          && menuActions.contains("openSettings")
+                          && menuActions.contains("exportDiagnostics")
+                          && menuActions.contains("reportOnGitHub")
+                          && menuActions.contains("quit"))
+                MenuBarReadout.shared.openCard()
+                check("MenuBarReadout.openCard expands the detail card in menuBarIcons mode",
+                      model.expanded)
+                if let container = IslandWindowController.shared.panel?.contentView
+                    as? GapPassThroughContainer {
+                    check("expanded card from menuBarIcons takes mouse input", !container.passThroughAll)
+                    model.setExpanded(false)
+                    for _ in 0..<25 { guard model.expanded else { break }
+                        try? await Task.sleep(for: .seconds(0.05)) }
+                    check("collapsing card from menuBarIcons restores click-through",
+                          !model.expanded && container.passThroughAll)
+                }
+                model.setDisplayMode(savedModeForMenu, persist: false)
+
+                // 8. Fullscreen hide & restore round-trip
+                if let panel = IslandWindowController.shared.panel {
+                    IslandWindowController.shared.setFullscreen(true)
+                    check("fullscreen hides panel cleanly", !panel.isVisible)
+                    IslandWindowController.shared.setFullscreen(false)
+                    check("leaving fullscreen restores panel visibility", panel.isVisible)
+                }
+
+                // 9. User feedback E2E: clean-exit sentinel, crash detection, scrubbed .ips zip
+                let suiteName = "com.nux.netisland.selftest.feedback.\(UUID().uuidString)"
+                if let isolated = UserDefaults(suiteName: suiteName) {
+                    defer { isolated.removePersistentDomain(forName: suiteName) }
+                    // First launch: clean
+                    let firstUnexpected = DiagnosticsSupport.markSessionStart(defaults: isolated)
+                    check("feedback E2E: first launch reports clean exit",
+                          !firstUnexpected && !DiagnosticsSupport.lastExitWasUnexpected())
+                    // Normal quit + next launch: MUST remain clean (regression guard)
+                    DiagnosticsSupport.markCleanExit(defaults: isolated)
+                    let afterCleanQuit = DiagnosticsSupport.markSessionStart(defaults: isolated)
+                    check("feedback E2E: clean quit followed by launch reports clean exit while running",
+                          !afterCleanQuit && !DiagnosticsSupport.lastExitWasUnexpected())
+                    // Crash (no markCleanExit) + next launch: MUST detect unexpected exit
+                    let afterCrash = DiagnosticsSupport.markSessionStart(defaults: isolated)
+                    check("feedback E2E: missing clean-exit marker reports unexpected previous exit",
+                          afterCrash && DiagnosticsSupport.lastExitWasUnexpected())
+                    // Restore clean cached flag so selftest leaves clean state
+                    DiagnosticsSupport.markCleanExit(defaults: isolated)
+                    _ = DiagnosticsSupport.markSessionStart(defaults: isolated)
+                }
+                do {
+                    let fm = FileManager.default
+                    let fakeDir = fm.temporaryDirectory.appendingPathComponent("selftest-ips-\(UUID().uuidString)", isDirectory: true)
+                    let fakeZip = fm.temporaryDirectory.appendingPathComponent("selftest-feedback-\(UUID().uuidString).zip")
+                    let fakeOut = fm.temporaryDirectory.appendingPathComponent("selftest-feedback-out-\(UUID().uuidString)", isDirectory: true)
+                    try fm.createDirectory(at: fakeDir, withIntermediateDirectories: true)
+                    defer {
+                        try? fm.removeItem(at: fakeDir)
+                        try? fm.removeItem(at: fakeZip)
+                        try? fm.removeItem(at: fakeOut)
+                    }
+                    let fakeIPS = fakeDir.appendingPathComponent("NetIsland-2026-12-26-test.ips")
+                    try #"{"path":"/Users/secretperson/Library/Application Support/NetIsland/usage.json","bin":"/usr/bin/ditto"}"#
+                        .write(to: fakeIPS, atomically: true, encoding: .utf8)
+                    _ = try DiagnosticsSupport.writeZip(to: fakeZip, crashReports: [fakeIPS])
+                    let unzip = Process()
+                    unzip.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+                    unzip.arguments = ["-x", "-k", fakeZip.path, fakeOut.path]
+                    try unzip.run()
+                    unzip.waitUntilExit()
+                    let diagText = try String(contentsOf: fakeOut.appendingPathComponent("diagnostics.txt"), encoding: .utf8)
+                    let ipsText = try String(contentsOf: fakeOut.appendingPathComponent("NetIsland-2026-12-26-test.ips"), encoding: .utf8)
+                    check("feedback E2E: zip bundles diagnostics.txt + scrubbed .ips without leaking username",
+                          unzip.terminationStatus == 0
+                              && diagText.contains("NetIsland-2026-12-26-test.ips")
+                              && diagText.contains("Previous session exited cleanly: Yes")
+                              && !diagText.contains("secretperson")
+                              && !ipsText.contains("secretperson")
+                              && ipsText.contains("~/Library/Application Support/NetIsland/usage.json")
+                              && ipsText.contains("/usr/bin/ditto"))
+                } catch {
+                    check("feedback E2E: zip bundles diagnostics.txt + scrubbed .ips without leaking username", false, "\(error)")
+                }
             } catch {
                 check("update checks built (S-042)", false, "\(error)")
             }

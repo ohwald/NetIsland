@@ -46,4 +46,21 @@ import Testing
                                              build: "1", macOS: "27.0", arch: "arm64")
         #expect(longContext.issueBody(maxLength: 500).count == 500)
     }
+
+    @Test func feedbackBodyReflectsCleanVsUnexpectedExitAndCrashFiles() {
+        let clean = DiagnosticsContext(version: "0.6", build: "20261226", macOS: "15.4.0", arch: "arm64",
+                                       crashFileNames: [], lastExitUnexpected: false)
+        #expect(clean.issueBody().contains("Previous session exited cleanly: Yes"))
+        #expect(clean.issueBody().contains("None found locally"))
+
+        let crashed = DiagnosticsContext(version: "0.6", build: "20261226", macOS: "27.3.0", arch: "arm64",
+                                         crashFileNames: ["NetIsland-1.ips", "NetIsland-2.ips"],
+                                         lastExitUnexpected: true)
+        #expect(crashed.issueBody().contains("Previous session exited cleanly: No (crashed or force-quit)"))
+        #expect(crashed.issueBody().contains("2 (NetIsland-1.ips, NetIsland-2.ips)"))
+
+        // File URLs with /Users/<name> must also scrub cleanly.
+        let fileURLRaw = "file:///Users/alice/Desktop/NetIsland.app"
+        #expect(DiagnosticsContext.scrubPaths(fileURLRaw) == "file://~/Desktop/NetIsland.app")
+    }
 }
