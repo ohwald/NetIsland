@@ -90,25 +90,42 @@ redeployed server-side at any time.
 - [x] "No accounts, no telemetry" stays true: no accounts, no in-app
       reporting, no persistent identifiers.
 
-## P5 — Mac App Store build: paid upfront, same feature set
+## P5 — Mac App Store rollout: free first + TestFlight Beta, paid later once mature
 
-Locked 2026-12-25: GitHub Releases (and future Homebrew Cask) stay free and
-open source; the Mac App Store edition is a paid convenience and support
-build (the Maccy / Keka model). Core features stay identical on both
-channels; never cripple the free build to push store sales.
+Updated 2026-12-26: the app is still maturing, so the MAS edition launches
+as **Free** (not paid at launch) and uses a Beta phase first. GitHub Releases
+stays free, open source and self-updating.
 
-- Pricing (upfront paid download, no StoreKit IAP and no restore-purchase
-  code): launch at $2.99 intro price to build ratings, then $4.99 regular.
-  Raise toward $6.99–$9.99 only after v2 adds depth such as top processes by
-  traffic and history/notifications. Enroll in the App Store Small Business
-  Program (15% commission instead of 30%). Upfront prices have no official
-  App Store trial, so keep entry low and rely on screenshots and a short
-  preview video of the notch readout.
-- [ ] Signing and store setup: Paid Apps Agreement, bank and tax forms;
-      Small Business Program application. Decide storefronts before launch:
-      selling in EU storefronts as an individual requires DSA trader
-      disclosure (public address and phone on the product page); skip EU
-      initially if that is not acceptable.
+- Beta testing channels (use one or both):
+  - **TestFlight for Mac**: Internal testers (up to 100 App Store Connect
+    users, no Beta review needed) and External testers (up to 10,000 via
+    email or public link, requires passing Beta App Review). Each build
+    expires after 90 days. TestFlight builds are never charged to testers,
+    even after the store version becomes paid. Crash and energy reports from
+    TestFlight builds are sent automatically to the developer (not gated by
+    the system "share with app developers" opt-in), which makes Beta crash
+    diagnosis much easier than production MAS. Same bundle ID as production:
+    installing TestFlight replaces the store copy.
+  - **GitHub pre-releases** (for non-store users): tag `vX.Y-beta` and mark
+    **Set as a pre-release**. GitHub's `/releases/latest` URL ignores
+    pre-releases, so stable users' `latest.json` feed stays on the stable
+    release and nobody is auto-updated onto a beta build. Never mark a beta
+    as Latest.
+- Later paid switch (once feature-complete and stable): move the App price
+  from Free to $2.99 upfront (no StoreKit IAP). Already-downloaded free users
+  keep the app free forever (updates and re-downloads never re-charge). An
+  exact switch date can be automated via Pricing and Availability -> Price
+  Schedule (requires Paid Apps Agreement accepted and app submitted).
+  Enroll in the App Store Small Business Program (15% commission instead of
+  30%). If the listing ever mentions price, state terms with dates rather
+  than claiming "free forever" once a switch is planned (guideline 2.3.1).
+- [ ] Signing and store setup: Paid Apps Agreement, bank and tax forms and
+      Small Business Program application up front (needed even for a Free
+      launch if pricing options or future paid switch are to be available).
+      Decide storefronts before launch: selling as a trader in EU storefronts
+      (or where DSA trader status applies to distribution) as an individual
+      requires trader disclosure (public address and phone on the product
+      page); skip EU initially if that is not acceptable.
 - [ ] Packaging: Mac App Store requires an Xcode Archive `.pkg` flow (the
       repo currently builds via SwiftPM + `build.sh` only). Add a dedicated
       MAS target (e.g. via XcodeGen) or build configuration with `APP_STORE`
