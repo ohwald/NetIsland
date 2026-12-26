@@ -18,3 +18,7 @@ Sources/NetIsland/Activity/
 *.pem
 *.sig
 /.release/
+
+# Generated icon files: tools/make_icon.sh rebuilds them whenever they are missing
+/Resources/Assets.car
+/Resources/AppIcon.icns
