@@ -56,41 +56,20 @@ struct IslandView: View {
             // the cutout strip (the system pill on OLED units) or the
             // cloned icons. Otherwise: region slot | ↓ | notch | dodge |
             // ↑. The notch's width comes from the frame, never hard-coded.
+            let flankW = model.activeFlankWidth
+            let tier = model.resolvedWidth
             let clearance = model.leftOnly ? Island.cloneClearance : 0
-            let notchWidth = max(geo.size.width - 2 * Island.flankWidth
+            let notchWidth = max(geo.size.width - 2 * flankW
                                  - model.dodgeRight - clearance - model.regionSlotWidth, 0)
             let interactiveWidth = geo.size.width - clearance - notchWidth
-            let down = SpeedFormat.format(model.download)
-            let up = SpeedFormat.format(model.upload)
+            let down = SpeedFormat.format(model.download, unit: model.speedUnit)
+            let up = SpeedFormat.format(model.upload, unit: model.speedUnit)
             ZStack(alignment: .leading) {
-                // Pill screens: always the capsule; notch screens: the black
-                // wing materializes ONLY while the pointer is over the notch
-                // zone or the left wing — hovering the dodge gap or the
-                // arrows never shows it, so the icons behind stay visible
-                // and clickable. Left-only mode has no wing at all: hover is
-                // the region fading in beside the speeds, so the cloned
-                // icons and the system pill strip stay untouched.
-                //
-                // The wing anchors at the panel's LEADING edge: its width is
-                // slot + ↓ flank + notch, so a leading anchor ends it flush
-                // at the notch's right edge, over the region text and the ↓
-                // cluster. (A trailing anchor slid the whole wing right by
-                // the ↑ flank — region text stranded on the glass, the ear
-                // bite floating mid-bar, and the wing painted over ↑, where
-                // light-mode native ink went black-on-black. FIXLOG.)
-                //
-                // It materializes as a WIPE, not a fade: the square right
-                // edge stays glued to the notch housing while the width
-                // springs 0 → full (Motion.hoverGrow on `hovered` below), so
-                // the black pulls out of the notch leftward like a liquid
-                // island — the ear bite travels with the growing edge. The
-                // full-width outer frame reserves the footprint so nothing
-                // else ever re-flows.
                 if model.pill {
                     Capsule()
                         .fill(Surface.island)
                 } else if !model.leftOnly {
-                    let wingWidth = model.regionSlotWidth + Island.flankWidth + notchWidth
+                    let wingWidth = model.regionSlotWidth + flankW + notchWidth
                     IslandWingShape()
                         .fill(Surface.island)
                         .frame(width: model.hovered ? wingWidth : 0)
@@ -98,13 +77,6 @@ struct IslandView: View {
                         .accessibilityHidden(true)
                 }
                 HStack(spacing: 0) {
-                    // INTERACTIVE ZONE: region slot + speed clusters (+ the
-                    // notch area outside left-only). Hover materializes the
-                    // wing there and click expands. The slot is reserved at
-                    // full width ALWAYS — the region text fades into it on
-                    // hover, so nothing ever shifts layout. (Pixels drawn
-                    // over the hardware notch are swallowed by the housing;
-                    // the region rides visible space beside the speeds.)
                     HStack(spacing: 0) {
                         Color.clear
                             .frame(width: model.regionSlotWidth)
@@ -123,10 +95,11 @@ struct IslandView: View {
                             }
                         // ↓ hugs the notch's left edge, own unit always.
                         flank("↓", down, direction: Palette.speed.down,
-                              bps: model.download, leading: false,
+                              bps: model.download, keyPath: \.down,
+                              leading: false, tier: tier,
                               materialized: model.pill
                                   || (model.hovered && !model.leftOnly))
-                            .frame(width: Island.flankWidth)
+                            .frame(width: flankW)
                         if model.leftOnly {
                             // No measurable icon run right of the cutout
                             // (secondary-display menu bars clone the
@@ -134,9 +107,11 @@ struct IslandView: View {
                             // the originals): keep ↑ left of the cutout
                             // too. Trailing-aligned — the box's slack
                             // separates it from the ↓ cluster.
-                            flank("↑", up, direction: Palette.speed.up, bps: model.upload,
-                                  leading: false, materialized: model.pill)
-                                .frame(width: Island.flankWidth)
+                            flank("↑", up, direction: Palette.speed.up,
+                                  bps: model.upload, keyPath: \.up,
+                                  leading: false, tier: tier,
+                                  materialized: model.pill)
+                                .frame(width: flankW)
                         } else {
                             // The notch itself stays clear — the hardware
                             // housing already reads as black.
@@ -158,9 +133,11 @@ struct IslandView: View {
                         // icons; own unit always. Native ink always — the
                         // wing never covers this side. Click expands; the
                         // dodge cleared any icons from underneath.
-                        flank("↑", up, direction: Palette.speed.up, bps: model.upload,
-                              leading: true, materialized: model.pill)
-                            .frame(width: Island.flankWidth)
+                        flank("↑", up, direction: Palette.speed.up,
+                              bps: model.upload, keyPath: \.up,
+                              leading: true, tier: tier,
+                              materialized: model.pill)
+                            .frame(width: flankW)
                             .contentShape(.rect)
                             .onTapGesture { model.setExpanded(true) }
                     }
@@ -217,41 +194,90 @@ struct IslandView: View {
     /// native ink except at the hot tier, where they go bold and take the
     /// hue too. Tiers are per direction: a hot download never dims an idle
     /// upload.
+    @ViewBuilder
     private func flank(_ arrow: String, _ formatted: (value: String, unit: String),
                        direction: SpeedTheme.Direction, bps: Double,
-                       leading: Bool, materialized: Bool) -> some View {
-        let tier = SpeedTier.of(bps)
-        let dimmed = tier == .idle && !materialized
-        let hot = tier == .hot
+                       keyPath: KeyPath<SpeedSample, Double>,
+                       leading: Bool, tier widthTier: ResolvedFlankWidth,
+                       materialized: Bool) -> some View {
+        let speedTier = SpeedTier.of(bps)
+        let dimmed = speedTier == .idle && !materialized
+        let hot = speedTier == .hot
         let hue: Color = materialized ? direction.onIsland : direction.adaptive
         let ink: Color = dimmed ? mutedInk(materialized: materialized)
             : (hot ? hue : (materialized ? Surface.islandText : .primary))
         let arrowInk: Color = dimmed ? mutedInk(materialized: materialized) : hue
-        // Fixed fields (user brief 2026-11-15): the arrow+value PAIR is one
-        // glued field — the arrow always hugs its digits — and the slack
-        // lands on the cluster's OUTER edge, never at the ↓|↑ seam (a
-        // seam-side gap made the ↑ arrow read as part of the download
-        // group). Mirrored around the notch: the ↓ flank pins its right
-        // (notch-side) edge, the ↑ flank its left. SpeedFormat's ≤ "999.9"
-        // invariant means the fields never clip.
         let fieldAlignment: Alignment = leading ? .leading : .trailing
-        return HStack(spacing: 2) {
-            HStack(spacing: 2) {
-                Text(arrow).foregroundStyle(arrowInk)
-                Text(formatted.value)
-                    .fontWeight(hot ? .bold : .semibold)
-                    .foregroundStyle(ink)
-                    .contentTransition(animating ? .numericText() : .identity)
-                    .animation(animating ? Motion.numberRoll : nil, value: formatted.value)
-                    // The field is measured for the widest invariant value
-                    // ("999.9"); fixedSize guarantees a number can never
-                    // wrap mid-digit even if that estimate ever drifts.
-                    .fixedSize(horizontal: true, vertical: false)
+        let compactReadout = SpeedFormat.compact(bps, unit: model.speedUnit)
+
+        Group {
+            switch widthTier {
+            case .compact:
+                // S-032 Compact: arrow + compact value + short unit, no slack.
+                HStack(spacing: 2) {
+                    Text(arrow).foregroundStyle(arrowInk)
+                    Text(compactReadout.value)
+                        .fontWeight(hot ? .bold : .semibold)
+                        .foregroundStyle(ink)
+                        .contentTransition(animating ? .numericText() : .identity)
+                        .animation(animating ? Motion.numberRoll : nil, value: compactReadout.value)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Text(compactReadout.unit)
+                        .foregroundStyle(mutedInk(materialized: materialized))
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+            case .medium:
+                // S-032 Medium: byte-identical to shipped fixed-field readout.
+                HStack(spacing: 2) {
+                    HStack(spacing: 2) {
+                        Text(arrow).foregroundStyle(arrowInk)
+                        Text(formatted.value)
+                            .fontWeight(hot ? .bold : .semibold)
+                            .foregroundStyle(ink)
+                            .contentTransition(animating ? .numericText() : .identity)
+                            .animation(animating ? Motion.numberRoll : nil, value: formatted.value)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    .frame(width: Island.flankPairWidth, alignment: fieldAlignment)
+                    Text(formatted.unit).foregroundStyle(mutedInk(materialized: materialized))
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(width: Island.flankUnitWidth, alignment: fieldAlignment)
+                }
+            case .wide:
+                // S-032 Wide: live readout + mini 60-sample sparkline strip
+                // composed solely from existing history (zero new queries).
+                HStack(spacing: Space.xs) {
+                    if !leading {
+                        FlankMiniSparkline(samples: model.speedWindow,
+                                           keyPath: keyPath,
+                                           ceiling: model.graphCeiling,
+                                           stroke: hue)
+                            .frame(width: 36, height: 12)
+                    }
+                    HStack(spacing: 2) {
+                        HStack(spacing: 2) {
+                            Text(arrow).foregroundStyle(arrowInk)
+                            Text(formatted.value)
+                                .fontWeight(hot ? .bold : .semibold)
+                                .foregroundStyle(ink)
+                                .contentTransition(animating ? .numericText() : .identity)
+                                .animation(animating ? Motion.numberRoll : nil, value: formatted.value)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                        .frame(width: Island.flankPairWidth, alignment: fieldAlignment)
+                        Text(formatted.unit).foregroundStyle(mutedInk(materialized: materialized))
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(width: Island.flankUnitWidth, alignment: fieldAlignment)
+                    }
+                    if leading {
+                        FlankMiniSparkline(samples: model.speedWindow,
+                                           keyPath: keyPath,
+                                           ceiling: model.graphCeiling,
+                                           stroke: hue)
+                            .frame(width: 36, height: 12)
+                    }
+                }
             }
-            .frame(width: Island.flankPairWidth, alignment: fieldAlignment)
-            Text(formatted.unit).foregroundStyle(mutedInk(materialized: materialized))
-                .fixedSize(horizontal: true, vertical: false)
-                .frame(width: Island.flankUnitWidth, alignment: fieldAlignment)
         }
         .font(.system(size: 11, weight: .semibold).monospacedDigit())
         .frame(maxWidth: .infinity, maxHeight: .infinity,
@@ -294,8 +320,8 @@ struct IslandView: View {
     }
 
     private func splitRow(_ row: InterfaceSpeed) -> some View {
-        let down = SpeedFormat.format(row.bytesInPerSecond)
-        let up = SpeedFormat.format(row.bytesOutPerSecond)
+        let down = SpeedFormat.format(row.bytesInPerSecond, unit: model.speedUnit)
+        let up = SpeedFormat.format(row.bytesOutPerSecond, unit: model.speedUnit)
         let downTier = SpeedTier.of(row.bytesInPerSecond)
         let upTier = SpeedTier.of(row.bytesOutPerSecond)
         func cluster(_ arrow: String, _ formatted: (value: String, unit: String),
@@ -323,8 +349,8 @@ struct IslandView: View {
 
     private var splitAccessibilityText: String {
         model.flankRows.map { row in
-            let down = SpeedFormat.format(row.bytesInPerSecond)
-            let up = SpeedFormat.format(row.bytesOutPerSecond)
+            let down = SpeedFormat.format(row.bytesInPerSecond, unit: model.speedUnit)
+            let up = SpeedFormat.format(row.bytesOutPerSecond, unit: model.speedUnit)
             return "\(row.name): Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit)."
         }.joined(separator: " ")
     }
@@ -366,8 +392,8 @@ struct IslandView: View {
 
     private var accessibilityText: String {
         if !model.isReady { return "Network speed" }
-        let down = SpeedFormat.format(model.download)
-        let up = SpeedFormat.format(model.upload)
+        let down = SpeedFormat.format(model.download, unit: model.speedUnit)
+        let up = SpeedFormat.format(model.upload, unit: model.speedUnit)
         let region = model.region.map { " Region \($0.shortText)." } ?? ""
         let action = model.expanded ? "Double-tap to collapse." : "Click for details."
         return "Network speed. Download \(down.value) \(down.unit). Upload \(up.value) \(up.unit).\(region) \(model.interfaceName). \(action)"
@@ -381,7 +407,7 @@ private struct PeekHintRow: View {
     let model: IslandModel
 
     var body: some View {
-        let down = SpeedFormat.format(model.download)
+        let down = SpeedFormat.format(model.download, unit: model.speedUnit)
         HStack(spacing: Space.sm) {
             Text("\(down.value) \(down.unit) ↓")
                 .font(.system(size: 10, weight: .medium).monospacedDigit())
@@ -403,5 +429,34 @@ private struct PeekHintRow: View {
         .frame(maxWidth: .infinity)
         .frame(height: IslandWindowController.peekRowHeight)
         .background(Surface.island)
+    }
+}
+
+/// Tiny 12 pt speed-trend strip for S-032 Wide flanks. Reads only the existing
+/// 60-sample window and sticky ceiling — zero extra timers or queries.
+private struct FlankMiniSparkline: View {
+    let samples: ArraySlice<SpeedSample>
+    let keyPath: KeyPath<SpeedSample, Double>
+    let ceiling: Double
+    let stroke: Color
+
+    var body: some View {
+        Canvas { context, size in
+            guard samples.count >= 2 else { return }
+            let scale = max(ceiling, 4096)
+            let values = samples.map { $0[keyPath: keyPath] }
+            let count = values.count
+            let step = size.width / CGFloat(max(count - 1, 1))
+            var path = Path()
+            for (i, v) in values.enumerated() {
+                let x = CGFloat(i) * step
+                let norm = min(max(v / scale, 0), 1)
+                let y = size.height - CGFloat(norm) * (size.height - 2) - 1
+                if i == 0 { path.move(to: CGPoint(x: x, y: y)) }
+                else { path.addLine(to: CGPoint(x: x, y: y)) }
+            }
+            context.stroke(path, with: .color(stroke.opacity(0.85)), lineWidth: Line.hairline)
+        }
+        .accessibilityHidden(true)
     }
 }

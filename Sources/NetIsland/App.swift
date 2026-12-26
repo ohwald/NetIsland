@@ -54,10 +54,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             "dodgeIcons": true,
             "checkForUpdatesAutomatically": true,
             "localNettopEnabled": true,
+            "nettopOnlyWhenExpanded": true,
             "reverseDNSEnabled": false,
             "latencyProbeEnabled": false,
             "publicIPEnabled": false,
             "peerGeoSource": PeerGeoSource.off.rawValue,
+            "speedUnit": SpeedUnit.autoBytes.rawValue,
+            "refreshInterval": RefreshInterval.oneSecond.rawValue,
+            "wifiSignalEnabled": false,
+            "notifyConnectionChange": false,
+            "notifyPublicIPChange": false,
+            "notifyVPNDrop": false,
+            "flankWidthTier": FlankWidthTier.medium.rawValue,
+            "notchPosition": NotchPositionPreference.auto.rawValue,
+            "usageBillingStartDay": 1,
         ])
         // ActivityKit overlay (Xcode 27.3+): installs the seam closures; the
         // single DisplayMode decides whether to activate it (strictly mutually
@@ -123,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {
+        IslandWindowController.shared.model.flushUsageLedger()
         if !SelfTest.requested && !Snapshot.isActive { DiagnosticsSupport.markCleanExit() }
         SystemIslandHook.deactivate?()
         if SelfTest.requested { exit(SelfTest.exitCode) }

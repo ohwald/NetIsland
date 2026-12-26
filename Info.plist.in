@@ -19,6 +19,7 @@
 	<key>NSPrincipalClass</key><string>NSApplication</string>
 <key>NSSupportsLiveActivities</key><true/>
 <key>NSSupportsLiveActivitiesFrequentUpdates</key><true/>
+<key>NSLocationUsageDescription</key><string>Used only to display the current Wi-Fi network name (SSID) when you explicitly enable Wi-Fi signal details. Your location is never collected or sent anywhere.</string>
 <key>CFBundleURLTypes</key><array><dict>
 	<key>CFBundleURLName</key><string>com.nux.netisland</string>
 	<key>CFBundleURLSchemes</key><array><string>netisland</string></array>

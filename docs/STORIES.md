@@ -499,7 +499,9 @@ Acceptance:
   tier are Layout constants feeding `NotchGeometry.islandFrame(slotWidth:)`.
 - [snap] Three tiers × light/dark inside the 32 pt band; tabular digits; no
   jitter on digit roll; the pill (notchless) inherits the tiers.
-Status: todo
+Status: done — implemented 2026-12-26 (`NotchLayout.swift`, `IslandView.swift`
+  Compact 56 pt / Medium 84 pt / Wide 128 pt with 12 pt mini sparkline strip
+  from `speedWindow`, inherited by notchless pill 148 / 200 / 280 pt).
 Note (user decision 2026-11-15): Wide's exact composition (one or two rows,
 strip height) finalizes during implementation under the 32 pt budget,
 snapshot-verified against the design system's section rhythm.
@@ -523,7 +525,9 @@ Acceptance:
   English copy, same picker style as Theme.
 - [self] Crowd the bar → the ladder lands a safe frame; clear it → the
   chosen mode returns after two confirmations; no jumps in between (S-030).
-Status: todo
+Status: done — implemented 2026-12-26 (`MenuDodge.tick` width+position safety
+  ladder with immediate narrow/leftOnly and 2-tick widen debounce, Settings
+  Position & Flank width pickers, notchless hides Position picker).
 Note (user decisions 2026-11-15): right-only deferred (Later list);
 defaults Auto + Medium; notchless screens hide the position picker (pill is
 the only position) but keep the width picker.
@@ -1320,7 +1324,9 @@ Acceptance:
   tier are Layout constants feeding `NotchGeometry.islandFrame(slotWidth:)`.
 - [snap] Three tiers × light/dark inside the 32 pt band; tabular digits; no
   jitter on digit roll; the pill (notchless) inherits the tiers.
-Status: todo
+Status: done — implemented 2026-12-26 (`NotchLayout.swift`, `IslandView.swift`
+  Compact 56 pt / Medium 84 pt / Wide 128 pt with 12 pt mini sparkline strip
+  from `speedWindow`, inherited by notchless pill 148 / 200 / 280 pt).
 Note (user decision 2026-11-15): Wide's exact composition (one or two rows,
 strip height) finalizes during implementation under the 32 pt budget,
 snapshot-verified against the design system's section rhythm.
@@ -1344,7 +1350,9 @@ Acceptance:
   English copy, same picker style as Theme.
 - [self] Crowd the bar → the ladder lands a safe frame; clear it → the
   chosen mode returns after two confirmations; no jumps in between (S-030).
-Status: todo
+Status: done — implemented 2026-12-26 (`MenuDodge.tick` width+position safety
+  ladder with immediate narrow/leftOnly and 2-tick widen debounce, Settings
+  Position & Flank width pickers, notchless hides Position picker).
 Note (user decisions 2026-11-15): right-only deferred (Later list);
 defaults Auto + Medium; notchless screens hide the position picker (pill is
 the only position) but keep the width picker.

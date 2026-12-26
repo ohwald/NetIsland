@@ -30,10 +30,16 @@ struct SettingsView: View {
             } else {
                 Section("Speeds") {
                     FlankSourcePicker()
+                    SpeedUnitPicker()
+                    RefreshIntervalPicker()
                 }
             }
             Section("General") {
                 LaunchAtLoginSettings()
+                UsageCycleSettings()
+            }
+            Section("Notifications") {
+                NotificationsSettings()
             }
             Section("Network services") {
                 NetworkServicesSettings()
@@ -114,19 +120,79 @@ struct FlankSourcePicker: View {
 
 /// Options specific to the self-drawn NSPanel notch modes (`.notchLeft` /
 /// `.notchFlanks`). Hidden when System capsule or Menu bar icons owns the bar.
+struct SpeedUnitPicker: View {
+    @AppStorage("speedUnit") private var speedUnit = SpeedUnit.autoBytes.rawValue
+
+    var body: some View {
+        Picker("Speed unit", selection: $speedUnit) {
+            Text("Auto (KB/s, MB/s)").tag(SpeedUnit.autoBytes.rawValue)
+            Text("Fixed KB/s").tag(SpeedUnit.fixedKB.rawValue)
+            Text("Fixed MB/s").tag(SpeedUnit.fixedMB.rawValue)
+            Text("Bits (Kbps, Mbps)").tag(SpeedUnit.autoBits.rawValue)
+        }
+        .onChange(of: speedUnit) { _, newValue in
+            IslandWindowController.shared.model.setSpeedUnit(SpeedUnit.resolved(newValue))
+        }
+    }
+}
+
+struct RefreshIntervalPicker: View {
+    @AppStorage("refreshInterval") private var interval = RefreshInterval.oneSecond.rawValue
+
+    var body: some View {
+        Picker("Refresh interval", selection: $interval) {
+            Text("1 s (live)").tag(RefreshInterval.oneSecond.rawValue)
+            Text("3 s (balanced)").tag(RefreshInterval.threeSeconds.rawValue)
+            Text("5 s (low power)").tag(RefreshInterval.fiveSeconds.rawValue)
+        }
+        .onChange(of: interval) { _, newValue in
+            IslandWindowController.shared.model.setRefreshInterval(RefreshInterval.resolved(newValue))
+        }
+    }
+}
+
 struct DisplaySettings: View {
     let mode: DisplayMode
     @AppStorage("islandPlacement") private var placement = "notched"
+    @AppStorage("notchPosition") private var notchPosition = NotchPositionPreference.auto.rawValue
+    @AppStorage("flankWidthTier") private var widthTier = FlankWidthTier.medium.rawValue
     @AppStorage("avoidOverflowIcons") private var avoidOverflow = false
+
+    private var hasNotch: Bool {
+        placement == "notched" && !IslandWindowController.shared.model.pill
+    }
 
     var body: some View {
         FlankSourcePicker()
+        SpeedUnitPicker()
+        RefreshIntervalPicker()
         Picker("Show island on", selection: $placement) {
             Text("Notched display").tag("notched")
             Text("Main display (pill)").tag("main")
         }
         .onChange(of: placement) { _, _ in
             IslandWindowController.shared.applyPlacementChange()
+        }
+        if hasNotch && mode == .notchFlanks {
+            Picker("Position", selection: $notchPosition) {
+                Text("Auto").tag(NotchPositionPreference.auto.rawValue)
+                Text("Straddle notch").tag(NotchPositionPreference.straddle.rawValue)
+                Text("Left flank").tag(NotchPositionPreference.leftFlank.rawValue)
+            }
+            .onChange(of: notchPosition) { _, newValue in
+                IslandWindowController.shared.model
+                    .setNotchPosition(NotchPositionPreference.resolved(newValue))
+            }
+        }
+        Picker("Flank width", selection: $widthTier) {
+            Text("Auto").tag(FlankWidthTier.auto.rawValue)
+            Text("Compact").tag(FlankWidthTier.compact.rawValue)
+            Text("Medium").tag(FlankWidthTier.medium.rawValue)
+            Text("Wide").tag(FlankWidthTier.wide.rawValue)
+        }
+        .onChange(of: widthTier) { _, newValue in
+            IslandWindowController.shared.model
+                .setWidthTier(FlankWidthTier.resolved(newValue))
         }
         Toggle("Hide speeds when menu bar icons expand", isOn: $avoidOverflow)
             .onChange(of: avoidOverflow) { _, newValue in
@@ -197,5 +263,70 @@ struct LaunchAtLoginSettings: View {
                 }
             }
         ))
+    }
+}
+
+/// Monthly billing cycle start day + local usage history reset.
+struct UsageCycleSettings: View {
+    @AppStorage("usageBillingStartDay") private var billingStartDay = 1
+    @State private var cleared = false
+
+    var body: some View {
+        Picker("Monthly cycle starts on", selection: $billingStartDay) {
+            ForEach(1...28, id: \.self) { day in
+                Text(String(format: String(localized: "Day %d"), day)).tag(day)
+            }
+        }
+        .onChange(of: billingStartDay) { _, newValue in
+            IslandWindowController.shared.model.setUsageBillingStartDay(newValue)
+        }
+        LabeledContent("Local usage history") {
+            HStack(spacing: Space.sm) {
+                if cleared {
+                    Text("Cleared")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Button("Clear Usage History") {
+                    IslandWindowController.shared.model.resetUsageHistory()
+                    cleared = true
+                }
+            }
+        }
+    }
+}
+
+/// Opt-in local macOS notifications for connection, public IP, and VPN events.
+/// All switches default OFF; authorization is requested only when enabled.
+struct NotificationsSettings: View {
+    @AppStorage("notifyConnectionChange") private var notifyConnection = false
+    @AppStorage("notifyPublicIPChange") private var notifyPublicIP = false
+    @AppStorage("notifyVPNDrop") private var notifyVPN = false
+    @State private var denied = false
+
+    var body: some View {
+        Toggle("Network disconnected or reconnected", isOn: $notifyConnection)
+            .onChange(of: notifyConnection) { _, on in handleToggle(on) }
+        Toggle("Public IP address changed", isOn: $notifyPublicIP)
+            .onChange(of: notifyPublicIP) { _, on in handleToggle(on) }
+        Toggle("VPN tunnel disconnected", isOn: $notifyVPN)
+            .onChange(of: notifyVPN) { _, on in handleToggle(on) }
+        if denied {
+            LabeledContent("Notification permission") {
+                Button("Open System Settings…") {
+                    NSWorkspace.shared.open(
+                        URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!
+                    )
+                }
+            }
+        }
+    }
+
+    private func handleToggle(_ turnedOn: Bool) {
+        guard turnedOn else { return }
+        Task {
+            let granted = await LocalNotifier.shared.requestAuthorizationIfNeeded()
+            denied = !granted && LocalNotifier.canUseNotificationCenter
+        }
     }
 }

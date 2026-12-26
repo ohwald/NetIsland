@@ -184,3 +184,67 @@
 "Endpoint template" = "端点模板";
 "Use an https:// URL containing {ip} or ending with /." = "请输入包含 {ip} 或以 / 结尾的 https:// 地址。";
 "Sends connected peer IPs to this HTTPS URL. Responses stay in memory only." = "会将当前连接的目标 IP 发往该 HTTPS 地址，响应仅存内存。";
+
+/* 速率单位、刷新间隔与按需采集 */
+"Speed unit" = "速率单位";
+"Auto (KB/s, MB/s)" = "自动（KB/s、MB/s）";
+"Fixed KB/s" = "固定 KB/s";
+"Fixed MB/s" = "固定 MB/s";
+"Bits (Kbps, Mbps)" = "位速率（Kbps、Mbps）";
+"Refresh interval" = "刷新间隔";
+"1 s (live)" = "1 秒（实时）";
+"3 s (balanced)" = "3 秒（均衡）";
+"5 s (low power)" = "5 秒（省电）";
+"Collect only while panel is open" = "仅展开面板时采集（省电）";
+"Saves battery by pausing nettop while collapsed; only local sysctl counters run in the background." = "折叠时暂停 nettop 进程，仅保留轻量 sysctl 计数以降低能耗。";
+
+/* 本地流量用量历史 */
+"Usage" = "用量统计";
+"Today" = "今日";
+"This Week" = "本周";
+"This Month" = "本月";
+"Monthly cycle starts on" = "月度统计起始日";
+"Day %d" = "每月 %d 日";
+"Local usage history" = "本地用量记录";
+"Clear Usage History" = "清空用量记录";
+"Cleared" = "已清空";
+
+/* 本地事件通知 */
+"Notifications" = "通知";
+"Network disconnected or reconnected" = "网络断开或恢复";
+"Public IP address changed" = "公网 IP 变化";
+"VPN tunnel disconnected" = "VPN 断开连接";
+"Notification permission" = "通知权限";
+"Network Disconnected" = "网络已断开";
+"Internet connection is offline." = "当前网络连接已离线。";
+"Network Reconnected" = "网络已恢复";
+"Connected via %@." = "已通过 %@ 重新连接。";
+"Public IP Changed" = "公网 IP 已变化";
+"%@ → %@" = "%@ → %@";
+"VPN Disconnected" = "VPN 已断开";
+"Tunnel %@ is no longer active." = "隧道 %@ 已停止活跃。";
+"Network" = "网络";
+
+/* Wi-Fi 信号详情 */
+"Wi-Fi signal details" = "Wi-Fi 信号详情";
+"Off by default. Shows RSSI, channel, and link rate in the card using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name." = "默认关闭。通过 CoreWLAN 在卡片中显示信号强度、信道与协商速率；仅当你手动允许时才请求定位权限以显示 Wi-Fi 名称。";
+"Wi-Fi network name (SSID)" = "Wi-Fi 名称（SSID）";
+"Allow Location Access…" = "允许定位以显示名称…";
+"macOS requires Location permission to read the SSID. RSSI, channel, and link rate work without it." = "macOS 要求授予位置权限才能读取 Wi-Fi 名称；不授权也可正常显示信号、信道与速率。";
+"Wi-Fi Network" = "Wi-Fi 名称";
+"Wi-Fi Signal" = "Wi-Fi 信号";
+"Channel" = "信道";
+"Excellent" = "极佳";
+"Good" = "良好";
+"Fair" = "一般";
+"Weak" = "较弱";
+
+/* 刘海宽度档位与位置（S-032 / S-033） */
+"Position" = "显示位置";
+"Auto" = "自动";
+"Straddle notch" = "刘海两侧";
+"Left flank" = "刘海左侧";
+"Flank width" = "宽度档位";
+"Compact" = "紧凑";
+"Medium" = "标准";
+"Wide" = "宽幅";

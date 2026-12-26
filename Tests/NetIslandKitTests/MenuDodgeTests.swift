@@ -111,7 +111,7 @@ struct MenuDodgeTests {
 
     @Test func emptyBarEngagesLeftOnlyImmediately() {
         var dodge = MenuDodge()
-        #expect(tick(&dodge, icons: []) == .apply(dodge: 0, leftOnly: true))
+        #expect(tick(&dodge, icons: []) == .apply(dodge: 0, leftOnly: true, width: .medium))
     }
 
     @Test func twoSidedNeedsTwoIdenticalTicks() {
@@ -120,7 +120,7 @@ struct MenuDodgeTests {
         let icons = [icon(-600, 56)]
         var dodge = MenuDodge()
         #expect(tick(&dodge, icons: icons) == .hold)
-        #expect(tick(&dodge, icons: icons) == .apply(dodge: 132, leftOnly: false))
+        #expect(tick(&dodge, icons: icons) == .apply(dodge: 132, leftOnly: false, width: .medium))
     }
 
     @Test func liveActivityPillVoidsTheHug() {
@@ -131,7 +131,7 @@ struct MenuDodgeTests {
         let pill = icon(-634, 77)
         var dodge = MenuDodge()
         #expect(tick(&dodge, icons: [pill]) == .hold)
-        #expect(tick(&dodge, icons: [pill]) == .apply(dodge: 119, leftOnly: false))
+        #expect(tick(&dodge, icons: [pill]) == .apply(dodge: 119, leftOnly: false, width: .medium))
     }
 
     @Test func pillWithFarIconsGoesLeftOnlyImmediately() {
@@ -142,7 +142,7 @@ struct MenuDodgeTests {
         let pill = icon(-634, 77)
         let far = icon(-414, 38.5)
         var dodge = MenuDodge()
-        #expect(tick(&dodge, icons: [pill, far]) == .apply(dodge: 0, leftOnly: true))
+        #expect(tick(&dodge, icons: [pill, far]) == .apply(dodge: 0, leftOnly: true, width: .medium))
     }
 
     @Test func legacyLayer25WindowsFeedTheSameMerge() {
@@ -154,7 +154,7 @@ struct MenuDodgeTests {
         let windows: [WindowList.Entry] = [(icon(-600, 56), 25, 9)]
         var dodge = MenuDodge()
         #expect(tick(&dodge, icons: [], windows: windows) == .hold)
-        #expect(tick(&dodge, icons: [], windows: windows) == .apply(dodge: 0, leftOnly: false))
+        #expect(tick(&dodge, icons: [], windows: windows) == .apply(dodge: 0, leftOnly: false, width: .medium))
     }
 
     @Test func mergeTakesTheFarthestOccupiedEdge() {
@@ -164,7 +164,7 @@ struct MenuDodgeTests {
         var dodge = MenuDodge()
         #expect(tick(&dodge, icons: [icon(-600, 56)], windows: windows) == .hold)
         #expect(tick(&dodge, icons: [icon(-600, 56)], windows: windows)
-                == .apply(dodge: 166, leftOnly: false))
+                == .apply(dodge: 166, leftOnly: false, width: .medium))
     }
 
     @Test func ineligibleTickFreezesTheDebounce() {
@@ -175,15 +175,18 @@ struct MenuDodgeTests {
         var dodge = MenuDodge()
         #expect(tick(&dodge, icons: icons) == .hold)
         #expect(tick(&dodge, icons: [], eligible: false) == .hold)
-        #expect(tick(&dodge, icons: icons) == .apply(dodge: 132, leftOnly: false))
+        #expect(tick(&dodge, icons: icons) == .apply(dodge: 132, leftOnly: false, width: .medium))
     }
 
-    @Test func wideRunFallsBackToLeftOnlyImmediately() {
-        // The S-030 cap: a run wider than two flanks must never push the
-        // panel past it — and the safe state engages without confirmation.
+    @Test func overWideRunHugsAtCompactInstead() {
+        // The S-030 cap kills the medium dodge-past (300 ≫ two flanks) and
+        // the hug (gap 68 < 92) — but the COMPACT hug threshold is only 64,
+        // so the ladder finds a compact straddle that parks the small
+        // flank in the gap. Still debounced (straddle from fresh state).
         let icons = [icon(-600, 300)]
         var dodge = MenuDodge()
-        #expect(tick(&dodge, icons: icons) == .apply(dodge: 0, leftOnly: true))
+        #expect(tick(&dodge, icons: icons) == .hold)
+        #expect(tick(&dodge, icons: icons) == .apply(dodge: 0, leftOnly: false, width: .compact))
     }
 
     @Test func wideLeadingGapHugsInsteadOfDodging() {
@@ -192,7 +195,7 @@ struct MenuDodgeTests {
         let icons = [icon(-400, 20)]
         var dodge = MenuDodge()
         #expect(tick(&dodge, icons: icons) == .hold)
-        #expect(tick(&dodge, icons: icons) == .apply(dodge: 0, leftOnly: false))
+        #expect(tick(&dodge, icons: icons) == .apply(dodge: 0, leftOnly: false, width: .medium))
     }
 
     @Test func leavingLeftOnlyRequiresTwoConfirmations() {
@@ -202,11 +205,11 @@ struct MenuDodgeTests {
         // under the two-flank cap (occupied 160 + 8 = 168): above it the
         // decision would fall straight back to left-only.
         var dodge = MenuDodge()
-        #expect(tick(&dodge, icons: []) == .apply(dodge: 0, leftOnly: true))
+        #expect(tick(&dodge, icons: []) == .apply(dodge: 0, leftOnly: true, width: .medium))
         #expect(tick(&dodge, icons: [icon(-600, 56)]) == .hold)
         #expect(tick(&dodge, icons: [icon(-600, 56), icon(-540, 32)]) == .hold)
         #expect(tick(&dodge, icons: [icon(-600, 56), icon(-540, 32)])
-                == .apply(dodge: 168, leftOnly: false))
+                == .apply(dodge: 168, leftOnly: false, width: .medium))
     }
 
     @Test func engagedTwoSidedReappliesEverySecondTick() {
@@ -217,9 +220,9 @@ struct MenuDodgeTests {
         let icons = [icon(-600, 56)]
         var dodge = MenuDodge()
         _ = tick(&dodge, icons: icons)
-        #expect(tick(&dodge, icons: icons) == .apply(dodge: 132, leftOnly: false))
+        #expect(tick(&dodge, icons: icons) == .apply(dodge: 132, leftOnly: false, width: .medium))
         #expect(tick(&dodge, icons: icons) == .hold)
-        #expect(tick(&dodge, icons: icons) == .apply(dodge: 132, leftOnly: false))
+        #expect(tick(&dodge, icons: icons) == .apply(dodge: 132, leftOnly: false, width: .medium))
     }
 }
 
@@ -249,12 +252,14 @@ struct MenuDodgeTests {
             slot: 56, menuRunEnd: menuRunEnd, menuClearance: 16))
     }
 
-    @Test func collidingMenuRunSuppressesImmediately() {
-        // Left-only left edge = -1112 (slot + two flanks + clearance); a run
-        // ending at -1100 (+16 clearance) reaches past it — the safe state
-        // engages on the FIRST tick, no debounce.
+    @Test func collidingMenuRunStepsDownToCompactLeftOnly() {
+        // Left-only at the preferred rung (medium) puts the left edge at
+        // -1112, under a run ending at -1100 (+16 clearance) — but the
+        // COMPACT rung's left edge (-1056) still clears, so the ladder
+        // steps down instead of suppressing. Narrowing is safe: first tick.
         var dodge = MenuDodge()
-        #expect(tickWithMenus(&dodge, icons: [], menuRunEnd: -1100) == .suppress)
+        #expect(tickWithMenus(&dodge, icons: [], menuRunEnd: -1100)
+                == .apply(dodge: 0, leftOnly: true, width: .compact))
     }
 
     @Test func clearingMenuRunKeepsLeftOnly() {
@@ -262,7 +267,7 @@ struct MenuDodgeTests {
         // left of the island's left edge — no constraint, left-only applies.
         var dodge = MenuDodge()
         #expect(tickWithMenus(&dodge, icons: [], menuRunEnd: -1264.5)
-                == .apply(dodge: 0, leftOnly: true))
+                == .apply(dodge: 0, leftOnly: true, width: .medium))
     }
 
     @Test func synthetic900ptRunSuppresses() {
@@ -270,12 +275,15 @@ struct MenuDodgeTests {
         #expect(tickWithMenus(&dodge, icons: [], menuRunEnd: -699.5) == .suppress)
     }
 
-    @Test func collidingMenusSuppressEvenWhenTwoSidedFits() {
-        // The right side fits (hug), but the two-sided left edge (-968) is
-        // under the run: suppress wins over the layout decision.
+    @Test func collidingMenusSuppressEvenAtTheCompactRung() {
+        // The right side fits (hug), but the run ends at -940 — with the
+        // 16 pt clearance the island's left edge must stay at or under
+        // -924−. Even the compact straddle (-940) and the compact
+        // left-only (-1056) sit right of that: every rung blocked, so the
+        // flanks still yield entirely.
+        let icons = [CGRect(x: -600, y: 0, width: 56, height: 24)]
         var dodge = MenuDodge()
-        #expect(tickWithMenus(&dodge, icons: [CGRect(x: -600, y: 0, width: 56, height: 24)],
-                              menuRunEnd: -940) == .suppress)
+        #expect(tickWithMenus(&dodge, icons: icons, menuRunEnd: -940) == .suppress)
     }
 
     @Test func clearingMenusReleaseSuppressThroughTheDebounce() {
@@ -286,13 +294,128 @@ struct MenuDodgeTests {
         #expect(tickWithMenus(&dodge, icons: icons, menuRunEnd: -940) == .suppress)
         #expect(tickWithMenus(&dodge, icons: icons, menuRunEnd: nil) == .hold)
         #expect(tickWithMenus(&dodge, icons: icons, menuRunEnd: nil)
-                == .apply(dodge: 132, leftOnly: false))
+                == .apply(dodge: 132, leftOnly: false, width: .medium))
     }
 
     @Test func unreadableMenusFailOpen() {
         // nil menuRunEnd = no left constraint: the right-side decision stands.
         var dodge = MenuDodge()
         #expect(tickWithMenus(&dodge, icons: [], menuRunEnd: nil)
-                == .apply(dodge: 0, leftOnly: true))
+                == .apply(dodge: 0, leftOnly: true, width: .medium))
+    }
+}
+/// Table tests for the S-033 safety ladder: width rungs, position
+/// preferences and the width-aware debounce. Same golden geometry as
+/// MenuDodgeTickTests (cutout -828..-668, screen -1496..0, primary 1080).
+@Suite struct MenuDodgeLadderTests {
+    private let geometry = NotchGeometry(
+        screenFrame: CGRect(x: -1496, y: 113, width: 1496, height: 967),
+        leftArea: CGRect(x: -1496, y: 1052.5, width: 668, height: 27.5),
+        rightArea: CGRect(x: -668, y: 1052.5, width: 668, height: 27.5),
+        topInset: 27.5,
+        metrics: NotchGeometry.Metrics(
+            flank: 84, clearance: 60,
+            pillWidth: 200, pillHeight: 28, pillTopMargin: 8,
+            cardWidth: 340, cardHeight: 468))
+
+    private func icon(_ minX: CGFloat, _ width: CGFloat) -> CGRect {
+        CGRect(x: minX, y: 0, width: width, height: 24)
+    }
+
+    private func tick(_ dodge: inout MenuDodge, icons: [CGRect],
+                      menuRunEnd: CGFloat? = nil,
+                      position: NotchPositionPreference = .auto,
+                      width: FlankWidthTier = .auto) -> MenuDodge.Plan {
+        dodge.tick(MenuDodge.Context(
+            eligible: true, geometry: geometry, primaryHeight: 1080,
+            ownWindow: 1, axIcons: icons, legacyWindows: [],
+            slot: 56, menuRunEnd: menuRunEnd, menuClearance: 16,
+            forceLeftOnly: false, positionPreference: position,
+            widthPreference: width))
+    }
+
+    @Test func autoWidthPicksWideWithPlentyOfRoom() {
+        // Gap 168 ≥ wide hug threshold (128 + 8): the flank lands in the
+        // gap at the top rung.
+        let icons = [icon(-500, 20)]
+        var dodge = MenuDodge()
+        #expect(tick(&dodge, icons: icons) == .hold)
+        #expect(tick(&dodge, icons: icons) == .apply(dodge: 0, leftOnly: false, width: .wide))
+    }
+
+    @Test func autoWidthStepsDownToMedium() {
+        // Gap 100 is too small for the wide hug (136) and the run's 300 pt
+        // extent breaks the wide two-flank cap (256) — but the medium hug
+        // (92) fits, so the ladder lands on medium.
+        let icons = [icon(-568, 200)]
+        var dodge = MenuDodge()
+        #expect(tick(&dodge, icons: icons) == .hold)
+        #expect(tick(&dodge, icons: icons) == .apply(dodge: 0, leftOnly: false, width: .medium))
+    }
+
+    @Test func autoWidthStepsDownToCompact() {
+        // Gap 78 fails the medium hug (92) and the 258 pt run breaks the
+        // medium cap (168); only the compact hug (64) fits.
+        let icons = [icon(-590, 180)]
+        var dodge = MenuDodge()
+        #expect(tick(&dodge, icons: icons) == .hold)
+        #expect(tick(&dodge, icons: icons) == .apply(dodge: 0, leftOnly: false, width: .compact))
+    }
+
+    @Test func leftMenuCollisionAtWideStepsDownToMedium() {
+        // A run ending at -990 (+16 clearance) blocks the wide straddle
+        // (left edge -1012) — left-only would reach even further left, so
+        // the ladder steps DOWN the width: the medium straddle (-968)
+        // clears and keeps the island straddling.
+        let icons = [icon(-600, 56)]
+        var dodge = MenuDodge()
+        #expect(tick(&dodge, icons: icons, menuRunEnd: -990) == .hold)
+        #expect(tick(&dodge, icons: icons, menuRunEnd: -990)
+                == .apply(dodge: 132, leftOnly: false, width: .medium))
+    }
+
+    @Test func extreme900ptMenuRunStillSuppresses() {
+        // The synthetic 900 pt run (ends -699.5, needs ≥ -715.5) leaves no
+        // rung clear — every straddle and every left-only frame sits right
+        // of it — so the flanks yield entirely.
+        var dodge = MenuDodge()
+        #expect(tick(&dodge, icons: [], menuRunEnd: -699.5) == .suppress)
+    }
+
+    @Test func leftFlankPreferenceStaysLeftOnlyEvenWithEmptyBar() {
+        // The pinned position wins over the right-side decision: even an
+        // icon run that would straddle cleanly keeps both clusters left,
+        // at the medium rung the fixed width pin selects.
+        var dodge = MenuDodge()
+        #expect(tick(&dodge, icons: [], position: .leftFlank, width: .medium)
+                == .apply(dodge: 0, leftOnly: true, width: .medium))
+        #expect(tick(&dodge, icons: [icon(-600, 56)], position: .leftFlank, width: .medium)
+                == .apply(dodge: 0, leftOnly: true, width: .medium))
+    }
+
+    @Test func narrowingWidthEngagesImmediately() {
+        // Engaged at medium; extra far icons break the medium cap (168),
+        // so the ladder lands on a compact straddle — a narrowing is safe
+        // and engages on the FIRST tick.
+        var dodge = MenuDodge()
+        _ = tick(&dodge, icons: [icon(-600, 56)], width: .medium)
+        #expect(tick(&dodge, icons: [icon(-600, 56)], width: .medium)
+                == .apply(dodge: 132, leftOnly: false, width: .medium))
+        let crowded = [icon(-600, 56), icon(-500, 100)]
+        #expect(tick(&dodge, icons: crowded, width: .medium)
+                == .apply(dodge: 0, leftOnly: false, width: .compact))
+    }
+
+    @Test func wideningWidthNeedsTwoConfirmations() {
+        // Engaged at compact; the crowd clears and the wide hug fits —
+        // widening must wait for two consecutive identical ticks.
+        var dodge = MenuDodge()
+        _ = tick(&dodge, icons: [icon(-590, 180)])
+        #expect(tick(&dodge, icons: [icon(-590, 180)])
+                == .apply(dodge: 0, leftOnly: false, width: .compact))
+        // (priming tick + confirming tick, per the two-tick straddle rule)
+        let clear = [icon(-500, 20)]
+        #expect(tick(&dodge, icons: clear) == .hold)
+        #expect(tick(&dodge, icons: clear) == .apply(dodge: 0, leftOnly: false, width: .wide))
     }
 }

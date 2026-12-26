@@ -782,6 +782,44 @@ enum SelfTest {
                           && IslandModel.scaledCeilingBytes(1_999_999) == 2_000_000
                           && IslandModel.scaledCeilingBytes(2_000_000) == 2_000_000
                           && IslandModel.scaledCeilingBytes(63_999) == 100_000)
+
+                // Tier 1 + 2 feature checks:
+                // 1. Speed unit switching (Mbps bits + byte volumes invariant)
+                let savedUnit = model.speedUnit
+                model.setSpeedUnit(.autoBits, persist: false)
+                check("Mbps bit-rate unit formats 117.5 MB/s as 940.0 Mbps",
+                      SpeedFormat.format(117_500_000, unit: model.speedUnit) == ("940.0", "Mbps"))
+                check("formatBytes stays in bytes regardless of speed unit",
+                      SpeedFormat.formatBytes(1_500_000_000) == "1.5 GB")
+                model.setSpeedUnit(savedUnit, persist: false)
+
+                // 2. Persistent usage ledger accumulates deltas from apply()
+                let beforeToday = model.usageToday.bytesIn
+                model.apply(previous: idleNow, now: busy, elapsed: 1)
+                check("usage ledger records positive byte deltas locally",
+                      model.usageToday.bytesIn > beforeToday
+                          && model.usageMonth.bytesIn >= model.usageToday.bytesIn)
+
+                // 3. Opt-in defaults: notifications, Wi-Fi signal, on-demand nettop
+                check("notifications default off and selftest never touches UNUserNotificationCenter",
+                      !LocalNotifier.canUseNotificationCenter)
+                check("on-demand nettop defaults on in telemetry config",
+                      model.currentTelemetryConfig().nettopOnlyWhenExpanded)
+
+                // 4. S-032 / S-033: width tier & position preference switch cleanly
+                let savedWidth = model.widthTier
+                let savedPos = model.notchPosition
+                model.setWidthTier(.compact, persist: false)
+                check("S-032 compact width tier narrows flank to 56 pt",
+                      model.resolvedWidth == .compact && model.activeFlankWidth == 56)
+                model.setWidthTier(.wide, persist: false)
+                check("S-032 wide width tier widens flank to 128 pt",
+                      model.resolvedWidth == .wide && model.activeFlankWidth == 128)
+                model.setNotchPosition(.leftFlank, persist: false)
+                check("S-033 notch position preference applies",
+                      model.notchPosition == .leftFlank)
+                model.setWidthTier(savedWidth, persist: false)
+                model.setNotchPosition(savedPos, persist: false)
             } catch {
                 check("update checks built (S-042)", false, "\(error)")
             }

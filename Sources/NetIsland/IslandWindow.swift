@@ -59,11 +59,13 @@ final class IslandWindowController: NSObject {
     /// The pure geometry for a screen. The only place NSScreen is converted
     /// into plain numbers; the arithmetic lives in Kit where table tests
     /// cover it. Shipped Island dimensions are passed in as values.
-    private static func geometry(on screen: NSScreen) -> NotchGeometry {
+    private static func geometry(on screen: NSScreen,
+                                 flankWidth: CGFloat = Island.flankWidth,
+                                 pillWidth: CGFloat = Island.pillWidth) -> NotchGeometry {
         let metrics = NotchGeometry.Metrics(
-            flank: Island.flankWidth,
+            flank: flankWidth,
             clearance: Island.cloneClearance,
-            pillWidth: Island.pillWidth,
+            pillWidth: pillWidth,
             pillHeight: Island.pillHeight,
             pillTopMargin: Island.pillTopMargin,
             cardWidth: Island.cardWidth,
@@ -77,9 +79,10 @@ final class IslandWindowController: NSObject {
 
     /// The dodge gap's x range inside the content container: everything
     /// between the notch zone's end and the ↑ cluster — dead to the mouse.
-    static func gapRange(width: CGFloat, dodgeRight: CGFloat) -> Range<CGFloat> {
+    static func gapRange(width: CGFloat, dodgeRight: CGFloat,
+                         flankWidth: CGFloat = Island.flankWidth) -> Range<CGFloat> {
         NotchGeometry.gapRange(width: width, dodge: dodgeRight,
-                               flank: Island.flankWidth)
+                               flank: flankWidth)
     }
 
     /// Exposed for the self-test and snapshot mode.
@@ -125,9 +128,10 @@ final class IslandWindowController: NSObject {
     /// `NetIslandKit/NotchGeometry.swift`; this wrapper only converts the
     /// screen. nil when the screen has no usable notch.
     static func islandFrame(on screen: NSScreen, dodgeRight: CGFloat = 0,
-                            slot: CGFloat = 0, leftOnly: Bool = false) -> NSRect? {
-        Self.geometry(on: screen).islandFrame(slot: slot, dodge: dodgeRight,
-                                              leftOnly: leftOnly)
+                            slot: CGFloat = 0, leftOnly: Bool = false,
+                            flankWidth: CGFloat = Island.flankWidth) -> NSRect? {
+        Self.geometry(on: screen, flankWidth: flankWidth)
+            .islandFrame(slot: slot, dodge: dodgeRight, leftOnly: leftOnly)
     }
 
     func show() {
@@ -139,14 +143,16 @@ final class IslandWindowController: NSObject {
         if Self.placement == .notched, let screen = Self.notchScreen,
            let frame = Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
                                         slot: model.regionSlotWidth,
-                                        leftOnly: model.leftOnly) {
+                                        leftOnly: model.leftOnly,
+                                        flankWidth: model.activeFlankWidth) {
             setUpPanel(frame: frame, on: screen, pill: false)
             model.setIslandHeight(screen.safeAreaInsets.top)
         } else if let screen = Self.pillScreen {
             // Notchless / secondary display: a floating capsule near the top
             // edge. Its opaque surface is what keeps other items from
             // showing through.
-            setUpPanel(frame: Self.pillFrame(on: screen), on: screen, pill: true)
+            setUpPanel(frame: Self.pillFrame(on: screen, pillWidth: model.activePillWidth),
+                       on: screen, pill: true)
             model.setIslandHeight(Island.pillHeight)
         } else {
             Logger(subsystem: "com.nux.netisland", category: "window")
@@ -186,6 +192,9 @@ final class IslandWindowController: NSObject {
         }
         model.onSystemIslandChange = { [weak self] _ in
             MainActor.assumeIsolated { self?.syncSystemIslandPassThrough() }
+        }
+        model.onNotchLayoutPreferenceChange = { [weak self] in
+            MainActor.assumeIsolated { self?.applyNotchLayoutPreferenceChange() }
         }
         syncSystemIslandPassThrough()
         let dodgeTimer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
@@ -233,7 +242,8 @@ final class IslandWindowController: NSObject {
         hosting.frame = container.bounds
         hosting.autoresizingMask = [.width, .height]
         container.addSubview(hosting)
-        container.gapRange = Self.gapRange(width: frame.width, dodgeRight: model.dodgeRight)
+        container.gapRange = Self.gapRange(width: frame.width, dodgeRight: model.dodgeRight,
+                                           flankWidth: model.activeFlankWidth)
         panel.contentView = container
         panel.orderFrontRegardless()
         self.panel = panel
@@ -246,8 +256,8 @@ final class IslandWindowController: NSObject {
     }
 
     /// Pill frame for a screen: centered, floating below the top edge.
-    static func pillFrame(on screen: NSScreen) -> NSRect {
-        Self.geometry(on: screen).pillFrame()
+    static func pillFrame(on screen: NSScreen, pillWidth: CGFloat = Island.pillWidth) -> NSRect {
+        Self.geometry(on: screen, pillWidth: pillWidth).pillFrame()
     }
 
     /// Expanded card frame for a screen: same top-center anchor as the island.
@@ -263,7 +273,7 @@ final class IslandWindowController: NSObject {
     }
 
     func pillFrameOn(_ screen: NSScreen) -> NSRect {
-        Self.pillFrame(on: screen)
+        Self.pillFrame(on: screen, pillWidth: model.activePillWidth)
     }
 
     /// Expanding pulls the card out of THE NOTCH: the panel first snaps to
@@ -518,10 +528,11 @@ final class IslandWindowController: NSObject {
     /// Collapsed frame for the current state (island or pill), including the
     /// current dodge offset, the reserved region slot, and the layout mode.
     private func collapsedFrame(on screen: NSScreen) -> NSRect? {
-        if model.pill { return Self.pillFrame(on: screen) }
+        if model.pill { return Self.pillFrame(on: screen, pillWidth: model.activePillWidth) }
         guard var frame = Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
                                            slot: model.regionSlotWidth,
-                                           leftOnly: model.leftOnly) else { return nil }
+                                           leftOnly: model.leftOnly,
+                                           flankWidth: model.activeFlankWidth) else { return nil }
         // AppKit origin is bottom-left: growing downward keeps `frame.maxY`
         // flush with `screen.maxY` and extends the bottom edge by one band.
         // Including peek here ensures layout/dodge ticks never clobber it.
@@ -557,7 +568,8 @@ final class IslandWindowController: NSObject {
             return
         }
         container.gapRange = Self.gapRange(width: container.bounds.width,
-                                           dodgeRight: model.dodgeRight)
+                                           dodgeRight: model.dodgeRight,
+                                           flankWidth: model.activeFlankWidth)
     }
 
     /// While `.systemPill` or `.menuBarIcons` owns the collapsed readout, the
@@ -569,6 +581,28 @@ final class IslandWindowController: NSObject {
         container.passThroughAll = !model.displayMode.showsNSPanelFlanks && !model.expanded
     }
 
+    /// Re-syncs width tier and position preference immediately (S-032 / S-033).
+    private func applyNotchLayoutPreferenceChange() {
+        guard let panel, !model.expanded,
+              let screen = (panel.screen ?? Self.notchScreen ?? NSScreen.main) else { return }
+        if model.pill {
+            model.setResolvedWidth(model.widthTier.fixedTier ?? .medium)
+            panel.setFrame(Self.pillFrame(on: screen, pillWidth: model.activePillWidth), display: true)
+            updateGapRange()
+            return
+        }
+        let dodgeOn = UserDefaults.standard.object(forKey: "dodgeIcons") == nil
+            || UserDefaults.standard.bool(forKey: "dodgeIcons")
+        if !dodgeOn || model.displayMode.forcesLeftOnly || model.notchPosition == .leftFlank {
+            let resolved = model.widthTier.fixedTier ?? .medium
+            model.setResolvedWidth(resolved)
+            let leftOnly = model.displayMode.forcesLeftOnly || model.notchPosition == .leftFlank
+            applyLayout((dodge: 0, leftOnly: leftOnly), panel: panel, on: screen)
+        } else {
+            refreshDodge()
+        }
+    }
+
     /// Re-syncs pass-through and collapsed notch geometry whenever the user
     /// switches between the four display modes.
     private func applyDisplayModeChange() {
@@ -576,13 +610,16 @@ final class IslandWindowController: NSObject {
         guard let panel, !model.expanded, !model.pill,
               let screen = (panel.screen ?? Self.notchScreen ?? NSScreen.main) else { return }
         if model.displayMode == .notchLeft {
+            model.setResolvedWidth(model.widthTier.fixedTier ?? .medium)
             applyLayout((dodge: 0, leftOnly: true), panel: panel, on: screen)
         } else if model.displayMode == .notchFlanks {
             // Immediately spread to left+right unless dodge decides otherwise.
             let dodgeOn = UserDefaults.standard.object(forKey: "dodgeIcons") == nil
                 || UserDefaults.standard.bool(forKey: "dodgeIcons")
             if !dodgeOn {
-                applyLayout((dodge: 0, leftOnly: false), panel: panel, on: screen)
+                model.setResolvedWidth(model.widthTier.fixedTier ?? .medium)
+                applyLayout((dodge: 0, leftOnly: model.notchPosition == .leftFlank),
+                            panel: panel, on: screen)
             } else {
                 refreshDodge()
             }
@@ -616,7 +653,8 @@ final class IslandWindowController: NSObject {
         }
         guard UserDefaults.standard.object(forKey: "dodgeIcons") == nil
                   || UserDefaults.standard.bool(forKey: "dodgeIcons") else { return }
-        let geometry = Self.geometry(on: screen)
+        let geometry = Self.geometry(on: screen, flankWidth: model.activeFlankWidth,
+                                     pillWidth: model.activePillWidth)
         let plan = dodgeConductor.tick(MenuDodge.Context(
             eligible: true,
             geometry: geometry,
@@ -627,9 +665,13 @@ final class IslandWindowController: NSObject {
             slot: model.regionSlotWidth,
             menuRunEnd: AXExtras.frontmostMenuRunEnd(),
             menuClearance: Island.menuClearance,
-            forceLeftOnly: model.flankSource == .split))
+            forceLeftOnly: model.flankSource == .split,
+            positionPreference: model.notchPosition,
+            widthPreference: model.widthTier))
         switch plan {
-        case .apply(let dodge, let leftOnly):
+        case .apply(let dodge, let leftOnly, let width):
+            model.setFlanksSuppressed(false)
+            model.setResolvedWidth(width)
             applyLayout((dodge: dodge, leftOnly: leftOnly), panel: panel, on: screen)
         case .suppress:
             // The frontmost app's menus reach the flank: the speeds yield
@@ -726,13 +768,15 @@ final class IslandWindowController: NSObject {
             panel.setFrame(model.expanded ? Self.expandedFrame(on: screen)
                 : (Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
                                     slot: model.regionSlotWidth,
-                                    leftOnly: model.leftOnly)
-                   ?? Self.pillFrame(on: screen)), display: true)
+                                    leftOnly: model.leftOnly,
+                                    flankWidth: model.activeFlankWidth)
+                   ?? Self.pillFrame(on: screen, pillWidth: model.activePillWidth)), display: true)
         } else if let screen = Self.pillScreen {
             model.setPill(true)
+            model.setResolvedWidth(model.widthTier.fixedTier ?? .medium)
             model.setIslandHeight(Island.pillHeight)
             model.setDodgeRight(0) // pill screens never dodge; stale offset would overflow the capsule
-            panel.setFrame(Self.pillFrame(on: screen), display: true)
+            panel.setFrame(Self.pillFrame(on: screen, pillWidth: model.activePillWidth), display: true)
         }
         updateGapRange()
         refreshDodge()

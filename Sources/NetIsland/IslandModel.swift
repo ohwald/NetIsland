@@ -37,6 +37,33 @@ final class IslandModel {
     private(set) var totalsOut: Double = 0
     /// When the totals were last zeroed (nil = counting since boot).
     private(set) var totalsResetDate: Date?
+    /// Persistent local usage totals across reboots (daily / weekly / monthly).
+    private(set) var usageToday = UsageSummary()
+    private(set) var usageWeek = UsageSummary()
+    private(set) var usageMonth = UsageSummary()
+    private(set) var usageBillingStartDay: Int = 1
+    @ObservationIgnored private var usageLedger = UsageLedger()
+    @ObservationIgnored private var lastUsageSave: Date = .distantPast
+    /// Display speed unit (auto bytes, fixed KB/s, fixed MB/s, or auto bits Mbps).
+    private(set) var speedUnit: SpeedUnit = .autoBytes
+    /// Core sysctl polling cadence (1 s / 3 s / 5 s).
+    private(set) var refreshInterval: RefreshInterval = .oneSecond
+    /// Opt-in Wi-Fi signal details (default OFF — zero CoreWLAN/Location popups).
+    private(set) var wifiSignalEnabled: Bool = false
+    private(set) var wifiSignal: WiFiSignalInfo?
+    @ObservationIgnored private var wifiPollCounter = 0
+    /// S-032 / S-033 flank width tier preference, live resolved tier, and
+    /// notch position preference.
+    private(set) var widthTier: FlankWidthTier = .medium
+    private(set) var resolvedWidth: ResolvedFlankWidth = .medium
+    private(set) var notchPosition: NotchPositionPreference = .auto
+    var activeFlankWidth: CGFloat { resolvedWidth.flankWidth }
+    var activePillWidth: CGFloat { resolvedWidth.pillWidth }
+    /// Fires when width tier or notch position preference changes so the
+    /// window controller immediately re-evaluates the layout ladder.
+    var onNotchLayoutPreferenceChange: (() -> Void)?
+    /// Keeps on-demand `nettop` awake for 60 s after a Live Activity lens tap.
+    @ObservationIgnored private var lensDemandTask: Task<Void, Never>?
     /// The kernel counters at the last reset (persisted). Raw totals below
     /// the baseline mean the kernel reset (reboot, interface reattach) —
     /// the baseline re-anchors there so the display never goes negative.
@@ -147,8 +174,15 @@ final class IslandModel {
         } else {
             localNettop = true
         }
+        let nettopOnlyWhenExpanded: Bool
+        if d.object(forKey: "nettopOnlyWhenExpanded") != nil {
+            nettopOnlyWhenExpanded = d.bool(forKey: "nettopOnlyWhenExpanded")
+        } else {
+            nettopOnlyWhenExpanded = true
+        }
         return NetworkTelemetryConfig(
             localNettopEnabled: localNettop,
+            nettopOnlyWhenExpanded: nettopOnlyWhenExpanded,
             reverseDNSEnabled: d.bool(forKey: "reverseDNSEnabled"),
             latencyProbeEnabled: d.bool(forKey: "latencyProbeEnabled"),
             latencyTarget: d.string(forKey: "latencyTarget") ?? "",
@@ -244,9 +278,128 @@ final class IslandModel {
         if displayMode.forcesLeftOnly { leftOnly = true }
         // The totals reset baseline survives relaunch; reboots re-baseline
         // automatically because the kernel counters restart near zero.
-        totalsBaselineIn = UserDefaults.standard.double(forKey: "totalsBaselineIn")
-        totalsBaselineOut = UserDefaults.standard.double(forKey: "totalsBaselineOut")
-        totalsResetDate = UserDefaults.standard.object(forKey: "totalsResetDate") as? Date
+        let defaults = UserDefaults.standard
+        totalsBaselineIn = defaults.double(forKey: "totalsBaselineIn")
+        totalsBaselineOut = defaults.double(forKey: "totalsBaselineOut")
+        totalsResetDate = defaults.object(forKey: "totalsResetDate") as? Date
+
+        if let envUnit = ProcessInfo.processInfo.environment["APP_SPEED_UNIT"] {
+            speedUnit = SpeedUnit.resolved(envUnit)
+        } else {
+            speedUnit = SpeedUnit.resolved(defaults.string(forKey: "speedUnit"))
+        }
+        refreshInterval = RefreshInterval.resolved(defaults.integer(forKey: "refreshInterval"))
+        wifiSignalEnabled = defaults.bool(forKey: "wifiSignalEnabled")
+        let storedBillingDay = defaults.integer(forKey: "usageBillingStartDay")
+        usageBillingStartDay = storedBillingDay > 0 ? min(max(storedBillingDay, 1), 28) : 1
+        if let envWidth = ProcessInfo.processInfo.environment["APP_WIDTH_TIER"] {
+            widthTier = FlankWidthTier.resolved(envWidth)
+        } else {
+            widthTier = FlankWidthTier.resolved(defaults.string(forKey: "flankWidthTier"))
+        }
+        resolvedWidth = widthTier.fixedTier ?? .medium
+        notchPosition = NotchPositionPreference.resolved(defaults.string(forKey: "notchPosition"))
+
+        if !Snapshot.isActive && !SelfTest.requested {
+            usageLedger = UsageStore.load()
+            refreshUsageSummaries()
+        }
+    }
+
+    /// Recomputes today / this week / this month summaries from the local ledger.
+    private func refreshUsageSummaries(at now: Date = Date()) {
+        usageToday = usageLedger.today(at: now)
+        usageWeek = usageLedger.thisWeek(at: now)
+        usageMonth = usageLedger.thisMonth(at: now, billingStartDay: usageBillingStartDay)
+    }
+
+    func flushUsageLedger() {
+        guard !Snapshot.isActive, !SelfTest.requested else { return }
+        try? UsageStore.save(usageLedger)
+        lastUsageSave = Date()
+    }
+
+    func setUsageBillingStartDay(_ day: Int) {
+        let clamped = min(max(day, 1), 28)
+        guard usageBillingStartDay != clamped else { return }
+        usageBillingStartDay = clamped
+        UserDefaults.standard.set(clamped, forKey: "usageBillingStartDay")
+        refreshUsageSummaries()
+    }
+
+    func resetUsageHistory() {
+        usageLedger.resetAll()
+        refreshUsageSummaries()
+        flushUsageLedger()
+    }
+
+    func setSpeedUnit(_ unit: SpeedUnit, persist: Bool = true) {
+        guard speedUnit != unit else { return }
+        speedUnit = unit
+        if persist {
+            UserDefaults.standard.set(unit.rawValue, forKey: "speedUnit")
+        }
+        publishSystemIsland(force: true)
+        publishMenuBar()
+    }
+
+    func setRefreshInterval(_ interval: RefreshInterval, persist: Bool = true) {
+        guard refreshInterval != interval else { return }
+        refreshInterval = interval
+        if persist {
+            UserDefaults.standard.set(interval.rawValue, forKey: "refreshInterval")
+        }
+        if timer != nil {
+            stopTimer()
+            startTimer()
+        }
+    }
+
+    func setWifiSignalEnabled(_ enabled: Bool, persist: Bool = true) {
+        guard wifiSignalEnabled != enabled else { return }
+        wifiSignalEnabled = enabled
+        if persist {
+            UserDefaults.standard.set(enabled, forKey: "wifiSignalEnabled")
+        }
+        if enabled {
+            refreshWifiSignal()
+        } else {
+            wifiSignal = nil
+        }
+    }
+
+    func refreshWifiSignal() {
+        guard wifiSignalEnabled, !Snapshot.isActive else {
+            if !wifiSignalEnabled { wifiSignal = nil }
+            return
+        }
+        wifiSignal = WiFiSignalMonitor.shared.readCurrentSignal()
+    }
+
+    func setWidthTier(_ tier: FlankWidthTier, persist: Bool = true) {
+        guard widthTier != tier else { return }
+        widthTier = tier
+        if persist {
+            UserDefaults.standard.set(tier.rawValue, forKey: "flankWidthTier")
+        }
+        if let fixed = tier.fixedTier {
+            resolvedWidth = fixed
+        }
+        onNotchLayoutPreferenceChange?()
+    }
+
+    func setResolvedWidth(_ width: ResolvedFlankWidth) {
+        guard resolvedWidth != width else { return }
+        resolvedWidth = width
+    }
+
+    func setNotchPosition(_ position: NotchPositionPreference, persist: Bool = true) {
+        guard notchPosition != position else { return }
+        notchPosition = position
+        if persist {
+            UserDefaults.standard.set(position.rawValue, forKey: "notchPosition")
+        }
+        onNotchLayoutPreferenceChange?()
     }
 
     /// Zeroes the displayed totals: the current kernel counters become the
@@ -275,6 +428,7 @@ final class IslandModel {
     func cycleIslandLens() {
         confirmingReset = false
         liveActivityLens = liveActivityLens.next(diagnosticsAvailable: networkDiagnosticsAvailable)
+        bumpLiveActivityTelemetryDemand()
         publishSystemIsland(force: true)
     }
 
@@ -284,7 +438,35 @@ final class IslandModel {
         guard let lens = LiveActivityLens(rawValue: rawValue) else { return }
         confirmingReset = false
         liveActivityLens = LiveActivityLens.resolve(lens, diagnosticsAvailable: networkDiagnosticsAvailable)
+        bumpLiveActivityTelemetryDemand()
         publishSystemIsland(force: true)
+    }
+
+    /// Wakes on-demand `nettop` for 60 s after a Live Activity lens tap so
+    /// Apps/Domains/Protocols populate immediately while folded state stays idle.
+    private func bumpLiveActivityTelemetryDemand() {
+        #if !APP_STORE
+        lensDemandTask?.cancel()
+        let sampler = telemetrySampler
+        Task { await sampler.setDemandActive(true) }
+        lensDemandTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(60))
+            guard let self, !Task.isCancelled else { return }
+            self.lensDemandTask = nil
+            if !self.expanded {
+                let s = self.telemetrySampler
+                await s.setDemandActive(false)
+            }
+        }
+        #endif
+    }
+
+    private func syncTelemetryDemand() {
+        #if !APP_STORE
+        let active = expanded || lensDemandTask != nil
+        let sampler = telemetrySampler
+        Task { await sampler.setDemandActive(active) }
+        #endif
     }
 
     /// Enters the inline "Restart session stats?" prompt inside the Live
@@ -388,6 +570,7 @@ final class IslandModel {
         guard expanded != value || (value && collapsing) else { return }
         if value {
             refreshPublicIPIfNeeded()
+            refreshWifiSignal()
             // The card owns the strip; a peek must not survive into it.
             peeking = false
         }
@@ -409,6 +592,7 @@ final class IslandModel {
                 guard let self, self.collapsing else { return }
                 self.expanded = false
                 self.collapsing = false
+                self.syncTelemetryDemand()
                 // The pointer may be parked on the strip again: re-derive
                 // the peek from the last hover before the landing callback.
                 if !self.pill { self.setPeeking(self.hovered) }
@@ -429,6 +613,7 @@ final class IslandModel {
         // one-piece language, never a second bloom. Fresh expand stages the
         // bloom as before; snapshots settle instantly.
         if reversing { cardRevealed = true } else { cardRevealed = Snapshot.isActive }
+        syncTelemetryDemand()
         onExpandedChange?(true)
         guard !cardRevealed else { return }
         revealTask = Task { [weak self] in
@@ -546,6 +731,9 @@ final class IslandModel {
     private func setRegion(_ value: GeoLocation?) {
         guard region != value else { return }
         region = value
+        if !Snapshot.isActive, !SelfTest.requested {
+            LocalNotifier.shared.observePublicIP(value?.ip)
+        }
         onRegionChange?()
     }
 
@@ -749,7 +937,9 @@ final class IslandModel {
         }
         if config.anyActive && !Snapshot.isActive {
             let sampler = telemetrySampler
+            let demand = expanded || lensDemandTask != nil
             Task { [weak self] in
+                await sampler.setDemandActive(demand)
                 await sampler.start(config: config) { @Sendable [weak self] next in
                     Task { @MainActor in self?.applyTelemetry(next) }
                 }
@@ -770,9 +960,12 @@ final class IslandModel {
 
     private func startTimer() {
         guard timer == nil else { return }
-        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+        let interval = refreshInterval.seconds
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.sample() }
         }
+        // Allow macOS to coalesce wakeups slightly for lower Energy Impact.
+        timer.tolerance = interval * 0.1
         // .common: keep ticking while menus or other run-loop modes are active.
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
@@ -784,6 +977,9 @@ final class IslandModel {
     }
 
     func stop() {
+        flushUsageLedger()
+        lensDemandTask?.cancel()
+        lensDemandTask = nil
         stopTimer()
         stopTelemetrySampler()
         stopFullscreenWatchers()
@@ -803,6 +999,12 @@ final class IslandModel {
         guard changed else { return }
         networkSatisfied = satisfied
         bearer = satisfied ? nextBearer : .offline
+        if !Snapshot.isActive, !SelfTest.requested {
+            LocalNotifier.shared.observeConnection(satisfied: satisfied, bearer: bearer)
+        }
+        if wifiSignalEnabled && expanded {
+            refreshWifiSignal()
+        }
         refreshRegionIfNeeded()
         publishSystemIsland()
         publishMenuBar()
@@ -928,6 +1130,26 @@ final class IslandModel {
         if rawTotalsOut < totalsBaselineOut { totalsBaselineOut = rawTotalsOut }
         totalsIn = max(0, rawTotalsIn - totalsBaselineIn)
         totalsOut = max(0, rawTotalsOut - totalsBaselineOut)
+        if tick.deltaIn > 0 || tick.deltaOut > 0 {
+            let nowDate = Date()
+            usageLedger.record(bytesIn: tick.deltaIn, bytesOut: tick.deltaOut, at: nowDate)
+            refreshUsageSummaries(at: nowDate)
+            if !Snapshot.isActive, !SelfTest.requested,
+               nowDate.timeIntervalSince(lastUsageSave) >= 30 {
+                flushUsageLedger()
+            }
+        }
+        if !Snapshot.isActive, !SelfTest.requested {
+            let activeVPN = vpnSplit.activeTunnel ?? tick.interfaces.first(where: \.isVPN)?.name
+            LocalNotifier.shared.observeVPN(activeInterface: activeVPN, networkSatisfied: networkSatisfied)
+        }
+        if wifiSignalEnabled && expanded {
+            wifiPollCounter += 1
+            if wifiPollCounter >= 3 {
+                wifiPollCounter = 0
+                refreshWifiSignal()
+            }
+        }
         addresses = Traffic.addresses()
         flankRows = tick.flankRows
         guard let active = tick.active, let headline = tick.headline else {
@@ -960,8 +1182,8 @@ final class IslandModel {
     /// units so mixed speeds (e.g. 18.6 MB/s down + 3.1 KB/s up) render
     /// faithfully everywhere instead of forcing one shared unit.
     private var speedPayload: (down: String, downUnit: String, up: String, upUnit: String, offline: Bool) {
-        let down = SpeedFormat.format(download)
-        let up = SpeedFormat.format(upload)
+        let down = SpeedFormat.format(download, unit: speedUnit)
+        let up = SpeedFormat.format(upload, unit: speedUnit)
         return (down.value, down.unit, up.value, up.unit, !networkSatisfied)
     }
 
@@ -985,9 +1207,9 @@ final class IslandModel {
         // owns the menu bar (SelfTest injects its own hook closure).
         guard force || SelfTest.requested || displayMode.showsSystemPill else { return }
         let payload = speedPayload
-        let compactDown = SpeedFormat.compact(download)
-        let compactUp = SpeedFormat.compact(upload)
-        let minimal = SpeedFormat.minimal(down: download, up: upload)
+        let compactDown = SpeedFormat.compact(download, unit: speedUnit)
+        let compactUp = SpeedFormat.compact(upload, unit: speedUnit)
+        let minimal = SpeedFormat.minimal(down: download, up: upload, unit: speedUnit)
         let vpnIface = vpnSplit.activeTunnel ?? interfaces.first(where: \.isVPN)?.name ?? ""
         let vpnActive = !vpnIface.isEmpty || vpnSplit.vpnPercent > 0
         let geoShares: [NetworkShareItem]
@@ -1074,8 +1296,7 @@ final class IslandModel {
     }()
 
     private func speedTotal(_ bytes: Double) -> String {
-        let text = SpeedFormat.format(bytes)
-        return "\(text.value) \(text.unit.replacingOccurrences(of: "/s", with: ""))"
+        SpeedFormat.formatBytes(bytes)
     }
 
     /// Graph buffer: one sample per poll, oldest drops first.

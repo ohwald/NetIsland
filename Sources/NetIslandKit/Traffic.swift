@@ -299,6 +299,11 @@ public enum Traffic {
         public var active: InterfaceSpeed?
         /// Headline speed for the chosen mode (`followActive` vs total).
         public var headline: InterfaceSpeed?
+        /// Sum of positive per-interface byte deltas across counted
+        /// interfaces this tick. Counter wraps and reboots never subtract;
+        /// VPN-tunnel dedup matches `countedForTotal`.
+        public var deltaIn: Double
+        public var deltaOut: Double
     }
 
     /// Computes one tick's stable row list, VPN-aware totals, split flanks,
@@ -327,6 +332,20 @@ public enum Traffic {
         let countedNames = Self.countedNames(in: speeds)
         let rawTotalsIn = Double(now.filter { countedNames.contains($0.name) }.reduce(0) { $0 + $1.bytesIn })
         let rawTotalsOut = Double(now.filter { countedNames.contains($0.name) }.reduce(0) { $0 + $1.bytesOut })
+        var deltaIn = 0.0
+        var deltaOut = 0.0
+        for current in now where countedNames.contains(current.name) {
+            // Only the growth since the last snapshot counts; a reboot or
+            // counter reset (now < previous) reads as zero, never negative.
+            if let before = previous.first(where: { $0.name == current.name }) {
+                if current.bytesIn > before.bytesIn {
+                    deltaIn += Double(current.bytesIn - before.bytesIn)
+                }
+                if current.bytesOut > before.bytesOut {
+                    deltaOut += Double(current.bytesOut - before.bytesOut)
+                }
+            }
+        }
         let flankRows = Array(speeds
             .filter { !InterfaceSpeed.hidden($0.name) }
             .sorted { a, b in
@@ -349,7 +368,9 @@ public enum Traffic {
             rawTotalsIn: rawTotalsIn,
             rawTotalsOut: rawTotalsOut,
             active: active,
-            headline: headline
+            headline: headline,
+            deltaIn: deltaIn,
+            deltaOut: deltaOut
         )
     }
 

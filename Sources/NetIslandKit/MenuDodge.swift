@@ -47,11 +47,21 @@ public struct MenuDodge {
         /// Split source (S-036): the rows cannot straddle the cutout — the
         /// layout is forced left-only regardless of the right-side fit.
         public var forceLeftOnly: Bool
+        /// Where the user wants the island (S-033): `.auto` decides from the
+        /// measurements, `.leftFlank` pins both clusters left of the cutout.
+        public var positionPreference: NotchPositionPreference = .auto
+        /// The flank-width tier (S-033): `.auto` starts the ladder at `.wide`
+        /// and steps down only when space demands; a fixed tier starts there.
+        public var widthPreference: FlankWidthTier = .medium
 
         public init(eligible: Bool, geometry: NotchGeometry, primaryHeight: CGFloat,
                     ownWindow: Int?, axIcons: [CGRect], legacyWindows: [WindowList.Entry],
                     slot: CGFloat = 0, menuRunEnd: CGFloat? = nil,
-                    menuClearance: CGFloat = 16, forceLeftOnly: Bool = false) {
+                    menuClearance: CGFloat = 16, forceLeftOnly: Bool = false,
+                    positionPreference: NotchPositionPreference = .auto,
+                    widthPreference: FlankWidthTier = .medium) {
+            self.positionPreference = positionPreference
+            self.widthPreference = widthPreference
             self.eligible = eligible
             self.geometry = geometry
             self.primaryHeight = primaryHeight
@@ -66,9 +76,10 @@ public struct MenuDodge {
     }
 
     /// What the caller should do after a tick. `.apply` hands over the
-    /// engaged layout decision; `.hold` means keep the current frame.
+    /// engaged layout decision (including the resolved flank width the
+    /// caller must render with, S-033); `.hold` means keep the current frame.
     public enum Plan: Equatable {
-        case apply(dodge: CGFloat, leftOnly: Bool)
+        case apply(dodge: CGFloat, leftOnly: Bool, width: ResolvedFlankWidth)
         /// The frontmost app's menu run overlaps the island's left flank:
         /// the speeds yield entirely (S-034) — engaged immediately like the
         /// safe left-only state, re-shown through the normal debounce.
@@ -76,14 +87,51 @@ public struct MenuDodge {
         case hold
     }
 
-    /// The debounce state machine: entering left-only is immediate (safe);
-    /// leaving it — or entering a two-sided layout — requires two
-    /// consecutive identical measurements (the AX read occasionally returns
-    /// partial frames that must not un-protect the icons).
-    private var pendingLayout: (dodge: CGFloat, leftOnly: Bool)?
+    /// The debounce state machine: entering left-only — or narrowing the
+    /// width below the last applied rung — is immediate (safe); widening,
+    /// or entering a two-sided layout, requires two consecutive identical
+    /// measurements (the AX read occasionally returns partial frames that
+    /// must not un-protect the icons).
+    private var pendingLayout: (dodge: CGFloat, leftOnly: Bool, width: ResolvedFlankWidth)?
     private var pendingLayoutCount = 0
+    /// The last plan actually handed to the caller (`nil` after `.suppress`
+    /// or before the first apply): the "narrowing engages immediately" rule
+    /// (S-033) measures against it.
+    private var lastApplied: (dodge: CGFloat, leftOnly: Bool, width: ResolvedFlankWidth)?
 
     public init() {}
+
+    /// A copy of `base` re-measured at a ladder rung: same screen, areas
+    /// and clearances, only the flank width (and the matching pill width)
+    /// change — every downstream frame (island, dodge, clearance checks)
+    /// then computes at that rung.
+    private static func geometry(_ base: NotchGeometry,
+                                 for width: ResolvedFlankWidth) -> NotchGeometry {
+        var geo = base
+        geo.metrics.flank = width.flankWidth
+        geo.metrics.pillWidth = width.pillWidth
+        return geo
+    }
+
+    /// The ladder rungs to try, preferred first (S-033). `.auto` and a
+    /// `.wide` pin both start at the top; narrower pins truncate the ladder.
+    private static func ladder(_ preference: FlankWidthTier) -> [ResolvedFlankWidth] {
+        switch preference {
+        case .auto, .wide: [.wide, .medium, .compact]
+        case .medium: [.medium, .compact]
+        case .compact: [.compact]
+        }
+    }
+
+    /// The left-flank guard (S-034) at a candidate frame: the frontmost
+    /// app's menu run must clear the island's left edge by `menuClearance`.
+    /// An unreadable run fails OPEN; a nil frame (no usable notch) also
+    /// fails open — the caller already guarded the geometry.
+    private static func clearsMenus(_ context: Context, frame: CGRect?) -> Bool {
+        guard let menuEnd = context.menuRunEnd else { return true }
+        guard let frame else { return true }
+        return menuEnd + context.menuClearance <= frame.minX
+    }
 
     /// One cadence step. Bit-for-bit port of the controller's
     /// `refreshDodge` body: the coordinate flip (FIXLOG: the naive numeric
@@ -125,51 +173,79 @@ public struct MenuDodge {
                                        excluding: context.ownWindow).right
         occupied = max(occupied, legacy)
 
-        // Layout decision (final): the safe state is LEFT-ONLY — both
-        // clusters left of the cutout, the icons right of it untouched and
-        // clickable. The two-sided layout engages only when the run is
-        // MEASURED and provably fits:
-        // - the run starts far from the cutout (leading gap ≥ flank): hug,
-        //   dodge 0 — the flank lands in the gap, nothing covered;
-        // - the whole run fits right of the cutout (run + flank + margin ≤
-        //   available): dodge past the run.
-        // Anything else (no measurable icons — macOS 27.2 composites them
-        // into MenuBarAgent and per-app AX reads return nothing — or a run
-        // wider than the available space) stays LEFT-ONLY. Entering
-        // left-only is immediate (safe); leaving it requires two
-        // consecutive fitting measurements.
-        let decision = context.geometry.layoutDecision(
-            occupied: occupied, leadingGap: leadingGap, notchRight: notchRight)
-        // Split source (S-036): the rows cannot straddle the cutout —
-        // force left-only regardless of the right-side fit.
-        let effective = context.forceLeftOnly
-            ? (dodge: CGFloat(0), leftOnly: true)
-            : decision
-        // Left-flank guard (S-034): the frontmost app's menu run must clear
-        // the island's left edge by menuClearance — unreadable menus fail
-        // open. A collision suppresses the flanks immediately (safe state,
-        // like left-only); re-showing goes through the normal debounce.
-        if let menuEnd = context.menuRunEnd,
-           let frame = context.geometry.islandFrame(slot: context.slot,
-                                                    dodge: effective.dodge,
-                                                    leftOnly: effective.leftOnly),
-           menuEnd + context.menuClearance > frame.minX {
+        // The S-033 safety ladder. Priority order:
+        // 1. The preferred position at the preferred width (for `.auto`,
+        //    the widest rung), checking right-side fit (straddle) AND left
+        //    menu clearance;
+        // 2. the SAME position stepping the width down (a narrower rung
+        //    fixes a left-menu collision — left-only reaches further LEFT,
+        //    never less far, so it cannot clear a left-menu overlap);
+        // 3. only then the other position (left-only at dodge 0), preferred
+        //    width down to compact, again checking left clearance;
+        // 4. every rung blocked → `.suppress` (safe state, resets debounce).
+        let candidates = MenuDodge.ladder(context.widthPreference)
+        // Split source (S-036) and the pinned left-flank preference skip
+        // the straddle rungs entirely.
+        let straddleAllowed = !context.forceLeftOnly
+            && context.positionPreference != .leftFlank
+        var chosen: (dodge: CGFloat, leftOnly: Bool, width: ResolvedFlankWidth)?
+        if straddleAllowed {
+            for width in candidates {
+                let geo = MenuDodge.geometry(context.geometry, for: width)
+                let decision = geo.layoutDecision(
+                    occupied: occupied, leadingGap: leadingGap, notchRight: notchRight)
+                guard !decision.leftOnly,
+                      MenuDodge.clearsMenus(context,
+                          frame: geo.islandFrame(slot: context.slot,
+                                                 dodge: decision.dodge,
+                                                 leftOnly: false)) else { continue }
+                chosen = (decision.dodge, false, width)
+                break
+            }
+        }
+        if chosen == nil {
+            // The safe fallback: both clusters left of the cutout, dodge 0.
+            // NOTE left-only puts BOTH flanks on the left, reaching further
+            // left than straddling — it cannot fix a left-menu collision;
+            // only a narrower rung can.
+            for width in candidates {
+                let geo = MenuDodge.geometry(context.geometry, for: width)
+                if MenuDodge.clearsMenus(context,
+                        frame: geo.islandFrame(slot: context.slot,
+                                               dodge: 0, leftOnly: true)) {
+                    chosen = (0, true, width)
+                    break
+                }
+            }
+        }
+        guard let effective = chosen else {
+            // Safe state: the flanks yield entirely; re-showing goes
+            // through the normal debounce (lastApplied resets with it).
             pendingLayout = nil
             pendingLayoutCount = 0
+            lastApplied = nil
             return .suppress
         }
-        if effective.leftOnly {
-            // Safe state: engage immediately.
+        // Two-confirmation debounce (S-030 / S-033): entering left-only or
+        // NARROWING the width engages immediately (both shrink the island's
+        // reach — safe). Widening, or entering/leaving the two-sided
+        // layout, needs two consecutive identical measurements.
+        let safe = effective.leftOnly
+            || (lastApplied != nil && effective.width.rank < lastApplied!.width.rank)
+        if safe {
             pendingLayout = nil
             pendingLayoutCount = 0
-            return .apply(dodge: effective.dodge, leftOnly: true)
-        } else if let pending = pendingLayout, !pending.leftOnly,
-                  pending.dodge == effective.dodge {
+            lastApplied = effective
+            return .apply(dodge: effective.dodge, leftOnly: effective.leftOnly,
+                          width: effective.width)
+        } else if let pending = pendingLayout, pending == effective {
             pendingLayoutCount += 1
             if pendingLayoutCount >= 2 {
                 pendingLayout = nil
                 pendingLayoutCount = 0
-                return .apply(dodge: effective.dodge, leftOnly: false)
+                lastApplied = effective
+                return .apply(dodge: effective.dodge, leftOnly: effective.leftOnly,
+                              width: effective.width)
             }
             return .hold
         } else {

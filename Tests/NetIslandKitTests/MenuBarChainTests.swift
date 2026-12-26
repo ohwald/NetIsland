@@ -145,12 +145,17 @@ import Testing
             ownWindow: 1, axIcons: icons, legacyWindows: []))
     }
 
-    @Test func crowdedLiveChainStaysLeftOnlyImmediately() {
+    @Test func crowdedLiveChainFallsToCompactHug() {
         // The full 2026-11-15 bar: 15 visible icons from -593 to 83.5 —
-        // gap 75 < flank+8 (92) and occupied 751.5 ≫ two flanks — the safe
-        // state engages on the first tick, no debounce.
+        // gap 75 < flank+8 (92) and occupied 751.5 ≫ two flanks, so the
+        // medium rung is dead. The S-033 ladder steps down to compact,
+        // whose hug threshold (56 + 8 = 64) the 75 pt gap clears: a
+        // compact straddle hugs instead of going left-only. Fresh straddle
+        // still goes through the two-tick debounce.
         var dodge = MenuDodge()
-        #expect(tick(&dodge, icons: liveChain(MenuBarChainTests.visible)) == .apply(dodge: 0, leftOnly: true))
+        #expect(tick(&dodge, icons: liveChain(MenuBarChainTests.visible)) == .hold)
+        #expect(tick(&dodge, icons: liveChain(MenuBarChainTests.visible))
+                == .apply(dodge: 0, leftOnly: false, width: .compact))
     }
 
     @Test func quietChainRevivesTheTwoSidedHug() {
@@ -158,7 +163,7 @@ import Testing
         // in the gap — the layout 27.2 lost when per-app AX went composite.
         var dodge = MenuDodge()
         #expect(tick(&dodge, icons: liveChain([(1078, 40)])) == .hold)
-        #expect(tick(&dodge, icons: liveChain([(1078, 40)])) == .apply(dodge: 0, leftOnly: false))
+        #expect(tick(&dodge, icons: liveChain([(1078, 40)])) == .apply(dodge: 0, leftOnly: false, width: .medium))
     }
 
     @Test func compactChainDodgesPastUnderTheCap() {
@@ -167,7 +172,7 @@ import Testing
         // debounced.
         var dodge = MenuDodge()
         #expect(tick(&dodge, icons: liveChain([(1046, 56)])) == .hold)
-        #expect(tick(&dodge, icons: liveChain([(1046, 56)])) == .apply(dodge: 153.5, leftOnly: false))
+        #expect(tick(&dodge, icons: liveChain([(1046, 56)])) == .apply(dodge: 153.5, leftOnly: false, width: .medium))
     }
 
     @Test func overflowToggleInTheGapBlocksTheHug() {
@@ -178,7 +183,7 @@ import Testing
         let icons = liveChain([(1078, 30)], keep: [MenuBarChainTests.toggle])
         var dodge = MenuDodge()
         #expect(tick(&dodge, icons: icons) == .hold)
-        #expect(tick(&dodge, icons: icons) == .apply(dodge: 159.5, leftOnly: false))
+        #expect(tick(&dodge, icons: icons) == .apply(dodge: 159.5, leftOnly: false, width: .medium))
     }
 
     @Test func crowdedLiveChainWithToggleStaysLeftOnlyImmediately() {
@@ -187,6 +192,6 @@ import Testing
         var dodge = MenuDodge()
         #expect(tick(&dodge, icons: liveChain(MenuBarChainTests.visible,
                                               keep: [MenuBarChainTests.toggle]))
-                == .apply(dodge: 0, leftOnly: true))
+                == .apply(dodge: 0, leftOnly: true, width: .medium))
     }
 }

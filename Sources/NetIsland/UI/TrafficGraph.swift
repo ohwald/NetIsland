@@ -51,7 +51,7 @@ struct TrafficGraph: View {
 
     /// One-line summary so VoiceOver can describe a chart it cannot see.
     private var spokenSummary: String {
-        let peak = SpeedFormat.format(model.peakSpeed)
+        let peak = SpeedFormat.format(model.peakSpeed, unit: model.speedUnit)
         return "Speed over the last 60 seconds. Peak \(peak.value) \(peak.unit)."
     }
 

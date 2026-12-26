@@ -43,9 +43,12 @@ struct SupportSettings: View {
 struct NetworkServicesSettings: View {
     @AppStorage("publicIPEnabled") private var publicIPEnabled = false
     @AppStorage("publicIPEndpoint") private var publicIPEndpoint = ""
+    @AppStorage("wifiSignalEnabled") private var wifiSignalEnabled = false
+    @State private var wifiLocationGranted = false
 
     #if !APP_STORE
     @AppStorage("localNettopEnabled") private var localNettopEnabled = true
+    @AppStorage("nettopOnlyWhenExpanded") private var nettopOnlyWhenExpanded = true
     @AppStorage("reverseDNSEnabled") private var reverseDNSEnabled = false
     @AppStorage("latencyProbeEnabled") private var latencyProbeEnabled = false
     @AppStorage("latencyTarget") private var latencyTarget = ""
@@ -75,12 +78,42 @@ struct NetworkServicesSettings: View {
             }
         }
 
+        Toggle("Wi-Fi signal details", isOn: $wifiSignalEnabled)
+            .help("Off by default. Shows RSSI, channel, and link rate in the card using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name.")
+            .onChange(of: wifiSignalEnabled) { _, newValue in
+                IslandWindowController.shared.model.setWifiSignalEnabled(newValue)
+                if newValue {
+                    wifiLocationGranted = WiFiSignalMonitor.shared.locationAuthorized
+                }
+            }
+        if wifiSignalEnabled && !wifiLocationGranted {
+            LabeledContent("Wi-Fi network name (SSID)") {
+                Button("Allow Location Access…") {
+                    WiFiSignalMonitor.shared.onAuthorizationChange = {
+                        wifiLocationGranted = WiFiSignalMonitor.shared.locationAuthorized
+                        IslandWindowController.shared.model.refreshWifiSignal()
+                    }
+                    WiFiSignalMonitor.shared.requestLocationForSSID()
+                }
+            }
+            Text("macOS requires Location permission to read the SSID. RSSI, channel, and link rate work without it.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+
         #if !APP_STORE
         Toggle("Local traffic breakdown (nettop)", isOn: $localNettopEnabled)
             .help("Runs local nettop for per-app and protocol shares. Makes no network requests.")
             .onChange(of: localNettopEnabled) { _, _ in
                 IslandWindowController.shared.model.reloadTelemetrySettings()
             }
+        if localNettopEnabled {
+            Toggle("Collect only while panel is open", isOn: $nettopOnlyWhenExpanded)
+                .help("Saves battery by pausing nettop while collapsed; only local sysctl counters run in the background.")
+                .onChange(of: nettopOnlyWhenExpanded) { _, _ in
+                    IslandWindowController.shared.model.reloadTelemetrySettings()
+                }
+        }
 
         Toggle("Reverse DNS for domains", isOn: $reverseDNSEnabled)
             .help("Off by default. Queries your system DNS server (PTR) to label peer IPs in the Domains tab.")

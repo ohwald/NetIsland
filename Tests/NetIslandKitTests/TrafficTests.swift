@@ -39,6 +39,89 @@ struct SpeedFormatTests {
         let c = SpeedFormat.format(2_000)
         #expect(SpeedFormat.sharedUnit(a, c) == nil)
     }
+
+    // MARK: SpeedUnit modes
+
+    @Test func resolvedDefaultsToAutoBytes() {
+        #expect(SpeedFormat.SpeedUnit.resolved(nil) == .autoBytes)
+        #expect(SpeedFormat.SpeedUnit.resolved("") == .autoBytes)
+        #expect(SpeedFormat.SpeedUnit.resolved("garbage") == .autoBytes)
+        #expect(SpeedFormat.SpeedUnit.resolved("fixedMB") == .fixedMB)
+        #expect(SpeedFormat.SpeedUnit.resolved("autoBits") == .autoBits)
+    }
+
+    @Test func autoBytesMatchesLegacyOutput() {
+        let plain = SpeedFormat.format(1_000_000)
+        let explicit = SpeedFormat.format(1_000_000, unit: .autoBytes)
+        #expect(plain == explicit)
+        #expect(plain == ("1.0", "MB/s"))
+    }
+
+    @Test func fixedKBStaysInKB() {
+        #expect(SpeedFormat.format(500, unit: .fixedKB) == ("0.5", "KB/s"))
+        #expect(SpeedFormat.format(117_500_000, unit: .fixedKB) == ("117500", "KB/s"))
+        #expect(SpeedFormat.format(-5, unit: .fixedKB) == ("0.0", "KB/s"))
+    }
+
+    @Test func fixedMBStaysInMB() {
+        #expect(SpeedFormat.format(1_000_000, unit: .fixedMB) == ("1.00", "MB/s"))
+        #expect(SpeedFormat.format(18_400_000, unit: .fixedMB) == ("18.4", "MB/s"))
+        #expect(SpeedFormat.format(500, unit: .fixedMB) == ("0.00", "MB/s"))
+    }
+
+    @Test func autoBitsScalesAcrossBitUnits() {
+        // 117_500_000 B/s * 8 = 940_000_000 bps = 940.0 Mbps.
+        #expect(SpeedFormat.format(117_500_000, unit: .autoBits) == ("940.0", "Mbps"))
+        #expect(SpeedFormat.format(1_000_000, unit: .autoBits) == ("8.0", "Mbps"))
+        #expect(SpeedFormat.format(500, unit: .autoBits) == ("4.0", "Kbps"))
+        #expect(SpeedFormat.format(-1, unit: .autoBits) == ("0.0", "Kbps"))
+        #expect(SpeedFormat.format(2_000_000_000, unit: .autoBits) == ("16.0", "Gbps"))
+    }
+
+    @Test func shortUnitMapsBitUnits() {
+        #expect(SpeedFormat.shortUnit("Kbps") == "Kb")
+        #expect(SpeedFormat.shortUnit("Mbps") == "Mb")
+        #expect(SpeedFormat.shortUnit("Gbps") == "Gb")
+        #expect(SpeedFormat.shortUnit("Tbps") == "Tb")
+        #expect(SpeedFormat.shortUnit("KB/s") == "K")
+        #expect(SpeedFormat.shortUnit("MB/s") == "M")
+    }
+
+    @Test func compactAutoBits() {
+        #expect(SpeedFormat.compact(117_500_000, unit: .autoBits) == ("940", "Mb"))
+        #expect(SpeedFormat.compact(500, unit: .autoBits) == ("4.0", "Kb"))
+        // 999.95 Mbps rounds to 1000 and promotes cleanly.
+        let promote = SpeedFormat.compact(999_940_000 / 8.0, unit: .autoBits)
+        #expect(promote == ("1.0", "Gb"))
+    }
+
+    @Test func compactFixedUnitsDoNotPromote() {
+        #expect(SpeedFormat.compact(500, unit: .fixedKB) == ("0.5", "K"))
+        #expect(SpeedFormat.compact(1_300, unit: .fixedKB) == ("1.3", "K"))
+        #expect(SpeedFormat.compact(50_000, unit: .fixedKB) == ("50", "K"))
+        #expect(SpeedFormat.compact(1_000_000, unit: .fixedMB) == ("1.00", "M"))
+        #expect(SpeedFormat.compact(20_000_000, unit: .fixedMB) == ("20", "M"))
+    }
+
+    @Test func compactAutoBytesUnchanged() {
+        #expect(SpeedFormat.compact(1_000_000) == SpeedFormat.compact(1_000_000, unit: .autoBytes))
+        #expect(SpeedFormat.compact(1_000_000) == ("1.0", "M"))
+    }
+
+    @Test func minimalWithBits() {
+        #expect(SpeedFormat.minimal(down: 117_500_000, up: 1_000, unit: .autoBits)
+            == ("↓", "940", "Mb"))
+        #expect(SpeedFormat.minimal(down: 1_000, up: 2_000_000, unit: .autoBits)
+            == ("↑", "16", "Mb"))
+        #expect(SpeedFormat.minimal(down: 18_600_000, up: 3_100)
+            == ("↓", "19", "M"))
+    }
+
+    @Test func formatBytesNeverShowsBitsOrPerSecond() {
+        #expect(SpeedFormat.formatBytes(4_000_000_000) == "4.0 GB")
+        #expect(SpeedFormat.formatBytes(1_000_000) == "1.0 MB")
+        #expect(SpeedFormat.formatBytes(0) == "0.0 KB")
+    }
 }
 
 struct TrafficTests {
@@ -181,6 +264,59 @@ struct TrafficTests {
         let second = Traffic.counters()
         let names = Set(second.map(\.name))
         #expect(first.allSatisfy { names.contains($0.name) })
+    }
+
+    // MARK: Tick deltas
+
+    @Test func tickDeltaIgnoresCounterReset() {
+        let previous = [counters("en0", in: 10_000, out: 20_000)]
+        let now = [counters("en0", in: 500, out: 600)]  // reboot reset
+        let tick = Traffic.tick(previous: previous, now: now, elapsed: 1,
+                                everActive: ["en0"], followActive: false)
+        #expect(tick.deltaIn == 0)
+        #expect(tick.deltaOut == 0)
+    }
+
+    @Test func tickDeltaSumsPositiveGrowth() {
+        let previous = [
+            counters("en0", in: 1_000, out: 2_000),
+            counters("en1", in: 10, out: 10),
+        ]
+        let now = [
+            counters("en0", in: 3_000, out: 2_500),
+            counters("en1", in: 10, out: 10),
+        ]
+        let tick = Traffic.tick(previous: previous, now: now, elapsed: 1,
+                                everActive: ["en0", "en1"], followActive: false)
+        #expect(tick.deltaIn == 2_000)
+        #expect(tick.deltaOut == 500)
+    }
+
+    @Test func tickDeltaDeduplicatesVPN() {
+        // A qualifying tunnel carrying the same volume: only the tunnel counts.
+        let previous = [
+            counters("en0", in: 100_000, out: 100_000),
+            counters("utun4", in: 1_000, out: 1_000),
+        ]
+        let now = [
+            counters("en0", in: 150_000, out: 150_000),
+            counters("utun4", in: 101_000, out: 101_000),
+        ]
+        let tick = Traffic.tick(previous: previous, now: now, elapsed: 1,
+                                everActive: ["en0", "utun4"], followActive: false)
+        // The tunnel qualifies, so only utun4's delta counts — the
+        // encapsulated en0 copy is excluded.
+        #expect(tick.deltaIn == 100_000)
+        #expect(tick.deltaOut == 100_000)
+    }
+
+    @Test func tickDeltaExcludesHiddenInterfaces() {
+        let previous = [counters("en0", in: 0, out: 0), counters("lo0", in: 5, out: 5)]
+        let now = [counters("en0", in: 100, out: 100), counters("lo0", in: 500, out: 500)]
+        let tick = Traffic.tick(previous: previous, now: now, elapsed: 1,
+                                everActive: ["en0"], followActive: false)
+        #expect(tick.deltaIn == 100)
+        #expect(tick.deltaOut == 100)
     }
 }
 

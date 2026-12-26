@@ -69,8 +69,8 @@ struct CardView: View {
     // MARK: Headline (S-021) — the numbers a glance is for.
 
     private var headline: some View {
-        let down = SpeedFormat.format(model.download)
-        let up = SpeedFormat.format(model.upload)
+        let down = SpeedFormat.format(model.download, unit: model.speedUnit)
+        let up = SpeedFormat.format(model.upload, unit: model.speedUnit)
         // The two directions anchor at opposite edges (user brief
         // 2026-11-15): download leads, upload trails — a longer number
         // grows into the middle instead of sliding the other cluster.
@@ -127,7 +127,7 @@ struct CardView: View {
     }
 
     private var speedSection: some View {
-        let peak = SpeedFormat.format(model.peakSpeed)
+        let peak = SpeedFormat.format(model.peakSpeed, unit: model.speedUnit)
         return VStack(alignment: .leading, spacing: Space.sm) {
             sectionHeader("Speed")
             GraphLegend(peak: "\(peak.value) \(peak.unit)")
@@ -142,6 +142,9 @@ struct CardView: View {
             sectionHeader("Interfaces")
             interfaceRows
             connectionRow
+            if model.wifiSignalEnabled, let wifi = model.wifiSignal {
+                wifiSignalRows(wifi)
+            }
             totalRow("Total Download", model.totalsIn, arrow: "↓")
             totalRow("Total Upload", model.totalsOut, arrow: "↑")
             // S-037: the totals count since boot until reset; the reset
@@ -164,6 +167,80 @@ struct CardView: View {
                 .buttonStyle(.plain)
                 .help("Zero the totals (the kernel counters since boot become the new baseline)")
             }
+            usageSection
+        }
+    }
+
+    @ViewBuilder
+    private var usageSection: some View {
+        if model.usageMonth.total > 0 || model.usageToday.total > 0 {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Divider().overlay(Surface.islandHairline)
+                sectionHeader("Usage")
+                usageRow("Today", model.usageToday)
+                usageRow("This Week", model.usageWeek)
+                usageRow("This Month", model.usageMonth)
+            }
+        }
+    }
+
+    private func usageRow(_ label: String, _ summary: UsageSummary) -> some View {
+        HStack(spacing: Space.sm) {
+            Text(String(localized: String.LocalizationValue(label)))
+                .font(.caption)
+                .foregroundStyle(Surface.islandSecondary)
+            Spacer()
+            Text("↓\(SpeedFormat.formatBytes(summary.bytesIn)) · ↑\(SpeedFormat.formatBytes(summary.bytesOut))")
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .foregroundStyle(Surface.islandText)
+        }
+    }
+
+    private func wifiSignalRows(_ wifi: WiFiSignalInfo) -> some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            if let ssid = wifi.ssid {
+                HStack(spacing: Space.sm) {
+                    Text(String(localized: "Wi-Fi Network"))
+                        .font(.caption)
+                        .foregroundStyle(Surface.islandSecondary)
+                    Spacer()
+                    Text(ssid)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Surface.islandText)
+                        .lineLimit(1)
+                }
+            }
+            HStack(spacing: Space.sm) {
+                Text(String(localized: "Wi-Fi Signal"))
+                    .font(.caption)
+                    .foregroundStyle(Surface.islandSecondary)
+                Spacer()
+                Text("\(wifi.rssi) dBm · \(localizedQuality(wifi.quality)) · \(wifi.transmitRateText)")
+                    .font(.system(size: 11, weight: .medium).monospacedDigit())
+                    .foregroundStyle(Surface.islandText)
+                    .lineLimit(1)
+            }
+            if wifi.channel > 0 {
+                HStack(spacing: Space.sm) {
+                    Text(String(localized: "Channel"))
+                        .font(.caption)
+                        .foregroundStyle(Surface.islandSecondary)
+                    Spacer()
+                    Text(wifi.channelSummary)
+                        .font(.system(size: 11, weight: .medium).monospacedDigit())
+                        .foregroundStyle(Surface.islandSecondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+    }
+
+    private func localizedQuality(_ quality: WiFiSignalInfo.SignalQuality) -> String {
+        switch quality {
+        case .excellent: return String(localized: "Excellent")
+        case .good: return String(localized: "Good")
+        case .fair: return String(localized: "Fair")
+        case .weak: return String(localized: "Weak")
         }
     }
 
@@ -213,11 +290,10 @@ struct CardView: View {
     }
 
     private func totalRow(_ label: String, _ bytes: Double, arrow: String) -> some View {
-        let text = SpeedFormat.format(bytes)
-        return HStack(spacing: Space.sm) {
+        HStack(spacing: Space.sm) {
             Text(String(localized: String.LocalizationValue(label))).font(.caption).foregroundStyle(Surface.islandSecondary)
             Spacer()
-            Text("\(arrow)\(text.value) \(text.unit.replacingOccurrences(of: "/s", with: ""))")
+            Text("\(arrow)\(SpeedFormat.formatBytes(bytes))")
                 .font(.system(size: 11, weight: .medium).monospacedDigit())
                 .foregroundStyle(Surface.islandText)
         }
@@ -235,8 +311,8 @@ struct CardView: View {
     }
 
     private func row(_ speed: InterfaceSpeed) -> some View {
-        let down = SpeedFormat.format(speed.bytesInPerSecond)
-        let up = SpeedFormat.format(speed.bytesOutPerSecond)
+        let down = SpeedFormat.format(speed.bytesInPerSecond, unit: model.speedUnit)
+        let up = SpeedFormat.format(speed.bytesOutPerSecond, unit: model.speedUnit)
         let shared = SpeedFormat.sharedUnit(down, up)
         let dimmed = speed.totalPerSecond < Traffic.idleFloor
         let valueInk: Color = dimmed ? Surface.islandSecondary : Surface.islandText

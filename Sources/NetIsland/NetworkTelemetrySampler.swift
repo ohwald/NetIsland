@@ -24,6 +24,10 @@ struct NetworkTelemetry: Sendable, Equatable {
 struct NetworkTelemetryConfig: Sendable, Equatable {
     /// Local `/usr/bin/nettop` per-app & protocol breakdown (zero network traffic).
     var localNettopEnabled: Bool = true
+    /// On-demand power saving (default ON): only spawn `/usr/bin/nettop` while
+    /// the detail card or capsule lens is actively open; folded state runs
+    /// pure `sysctl` counters for minimal CPU / Energy Impact.
+    var nettopOnlyWhenExpanded: Bool = true
     /// Opt-in PTR reverse-DNS lookup via the system resolver (default OFF).
     var reverseDNSEnabled: Bool = false
     /// Opt-in TCP handshake RTT probe to a user-configured `host:port` (default OFF).
@@ -54,6 +58,7 @@ struct NetworkTelemetryConfig: Sendable, Equatable {
 actor NetworkTelemetrySampler {
     private var loopTask: Task<Void, Never>?
     private var config = NetworkTelemetryConfig()
+    private var demandActive = false
     private var session = NettopSessionTracker()
     private var latency = LatencyTracker()
     private var ipToDomain: [String: String] = [:]
@@ -107,6 +112,20 @@ actor NetworkTelemetrySampler {
         }
     }
 
+    /// Notifies the sampler whether a detail surface (card or capsule lens)
+    /// is actively inspecting per-app/protocol breakdown. When on-demand
+    /// mode is enabled, entering active demand triggers an immediate tick;
+    /// leaving it stops spawning `nettop` until next inspection.
+    func setDemandActive(_ active: Bool) {
+        let wasActive = demandActive
+        demandActive = active
+        if active && !wasActive && config.localNettopEnabled && config.nettopOnlyWhenExpanded {
+            Task { [weak self] in
+                await self?.tick()
+            }
+        }
+    }
+
     /// Pauses background sampling (used in fullscreen and on quit).
     func stop() {
         loopTask?.cancel()
@@ -138,8 +157,11 @@ actor NetworkTelemetrySampler {
     }
 
     private func tick() async {
+        let shouldRunNettop = config.localNettopEnabled
+            && (!config.nettopOnlyWhenExpanded || demandActive)
+
         // 1. Local socket & per-app counters from nettop (~50 ms, zero network).
-        if config.localNettopEnabled, let raw = Self.runNettop() {
+        if shouldRunNettop, let raw = Self.runNettop() {
             let snap = NettopParser.parse(raw)
             session.ingest(snap)
         }
@@ -152,11 +174,13 @@ actor NetworkTelemetrySampler {
         }
 
         // 3. Opt-in reverse-DNS and/or peer-IP country resolution.
-        if config.localNettopEnabled {
+        if shouldRunNettop {
             await resolveTopRemoteIPs()
         }
 
-        emit()
+        if shouldRunNettop || config.latencyProbeEnabled {
+            emit()
+        }
     }
 
     private func emit() {
