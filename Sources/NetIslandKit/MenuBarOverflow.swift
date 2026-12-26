@@ -8,7 +8,7 @@ import CoreGraphics
 /// dependency — is what makes the whole matrix unit-testable. Live probes
 /// measured the collapsed/expanded identifier pair and a secondary display
 /// whose leftmost icon moved from -684 to -1310 against an island at
-/// -1112..-828 (docs/architecture-review-2026-11-06.md, M9).
+/// -1112..-828.
 public enum MenuBarOverflow {
     /// Prefix of macOS's overflow toggle AXIdentifier. Third-party menu-bar
     /// managers use other identifiers, so callers must not rely on this to
@@ -42,7 +42,7 @@ public enum MenuBarOverflow {
     /// Hide the collapsed speeds when any toggle is expanded, or when icons
     /// have physically reached the island. The geometric check never applies
     /// to the pill — it sits mid-screen with the whole icon run to its left,
-    /// so applying it would hide the pill's speeds permanently (S-029).
+    /// so applying it would hide the pill's speeds permanently.
     public static func shouldHideSpeeds(toggleExpanded: Bool,
                                         iconsIntrude: Bool?,
                                         isPill: Bool) -> Bool {

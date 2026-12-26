@@ -99,7 +99,7 @@ TERMINAL's TCC identity, so AX reads only answer under an `open` launch;
   fires for the menu bar row (that render comes from the archived snapshot
   without launching the extension), and the archived render itself is
   cached, so a live view probe does not fire either.
-- Consequence (S-040 outcome): the first closure stays a COMPACT one-row
+- Consequence (decided): the first closure stays a COMPACT one-row
   readout with the island's fixed-width fields (12/36/28 pt, value ≤
   "999.9") — stable in the menu bar, and the dropdown shows the same line
   instead of an empty shell. The full island card is NOT put in the first
@@ -116,14 +116,14 @@ TERMINAL's TCC identity, so AX reads only answer under an `open` launch;
 - `Activity.request` failures print the system's own failureReason and
   recoverySuggestion (the `unsupportedTarget` text names the real gate).
 
-## Known trade-offs (decided — docs/DESIGN.md "System island")
+## Known trade-offs (decided)
 - Dual-track: the NSPanel island stays the primary surface (26.0+ cover,
   full card interactions, no 8 h limit). The system activity is an
   enhancement behind the Settings toggle, never a replacement.
 - One readout: while the toggle is on, the collapsed flanks render
   nothing AND the panel is click-through (`passThroughAll`) — the system
   pill and the icons behind stay clickable. The expanded card always
-  takes the mouse back (S-038, implemented 2026-11-30).
+  takes the mouse back.
 - Battery: `publishSystemIsland` is change-only — identical payloads
   never cross the seam. If Energy impact still shows up on 27.3,
   throttle further.

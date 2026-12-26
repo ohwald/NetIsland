@@ -64,8 +64,9 @@ After any UI change, open the light and dark snapshots in
   probe, peer-IP country) are opt-in, never locked to a single vendor, and
   use ephemeral sessions with no disk cache. Do not add hard-coded external
   endpoints or background calls.
-- **Design tokens.** Use the tokens from `design/DESIGN-SYSTEM.md` and
-  `UI/Grid.swift`. Never hard-code colors, radii, or durations in views;
+- **Design tokens.** Use the tokens from `UI/Grid.swift`, `UI/Theme.swift`,
+  `UI/Layout.swift`, `UI/Radius.swift` and `UI/Motion.swift`. Never hard-code
+  colors, radii, or durations in views;
   use `Palette`, `Space`, and system styles.
 
 ## Security issues

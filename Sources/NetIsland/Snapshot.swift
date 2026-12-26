@@ -35,7 +35,7 @@ enum Snapshot {
             if only?.contains("island") ?? true || only?.contains("card") ?? true {
                 IslandWindowController.shared.model.seedRegionForSnapshot()
             }
-            // Agent fixture (S-027): render the collapsed surface as it
+            // Agent fixture: render the collapsed surface as it
             // looks while macOS's hidden status icons are expanded. The
             // speeds must be gone, leaving the menu bar fully legible.
             if ProcessInfo.processInfo.environment["APP_SNAPSHOT_OVERFLOW"] == "1" {
@@ -61,7 +61,7 @@ enum Snapshot {
                 controller.applyPeek()
                 try? await Task.sleep(for: .seconds(0.15))
             }
-            // Agent fixture (S-034): the flanks yielding to a colliding menu
+            // Agent fixture: the flanks yielding to a colliding menu
             // run — the surface renders nothing, leaving the menu bar fully
             // legible.
             if ProcessInfo.processInfo.environment["APP_SNAPSHOT_MENUCOLLIDE"] == "1" {

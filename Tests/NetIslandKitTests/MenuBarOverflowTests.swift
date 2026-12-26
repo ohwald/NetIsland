@@ -4,7 +4,7 @@ import NetIslandKit
 
 /// The whole overflow verdict matrix, without launching the app. These are
 /// the 11 assertions that used to live in the in-process SelfTest — the
-/// S-029 pill regression is the case a table test would have caught before
+/// pill regression is the case a table test would have caught before
 /// commit. Golden coordinates come from the live CGWindowList probe in
 /// `NotchGeometryTests`: island at -1112..-828, leftmost icon -684 collapsed
 /// vs -1310 expanded.
@@ -57,7 +57,7 @@ import NetIslandKit
     }
 
     @Test func pillNeverHidesOnAGeometricHint() {
-        // S-029 regression: the pill sits mid-screen with the whole icon run
+        // Regression: the pill sits mid-screen with the whole icon run
         // to its left, so a leftmost-icon comparison is always true there.
         #expect(!MenuBarOverflow.shouldHideSpeeds(
             toggleExpanded: false, iconsIntrude: true, isPill: true))

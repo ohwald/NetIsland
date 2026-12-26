@@ -6,7 +6,7 @@ import NetIslandKit
 /// built-in notched display was SECONDARY at -1496..0 and the island window
 /// read x=-1112..-828, y=0, w=284. The primary (notchless) display was
 /// 0..1920 and the pill landed at x=860..1060, y=8. Keeping these numbers
-/// here is what the four geometry FIXLOG entries never had: a test seam.
+/// here is what four past geometry bugs never had: a test seam.
 @Suite struct NotchGeometryTests {
     private let metrics = NotchGeometry.Metrics(
         flank: 84, clearance: 60,
@@ -35,7 +35,7 @@ import NetIslandKit
         #expect(f?.origin.y == 1052.5)
         #expect(f?.width == 284)
         #expect(f?.height == 27.5)
-        // FIXLOG: the up-cluster used to be drawn inside the physical
+        // Past bug: the up-cluster used to be drawn inside the physical
         // cutout and swallowed by the housing. The panel's right edge must
         // stay at or left of the cutout's left edge (-828).
         #expect((f?.maxX ?? .infinity) <= -827)
@@ -172,7 +172,7 @@ import NetIslandKit
     @Test func dodgeBudgetIsUnchangedOnThePrimaryDisplay() {
         // On a primary display maxX == width, so the fix must be a no-op
         // there: 1496 - 668 - 84 = 744 pt. Use a COMPACT run: a long run
-        // now falls back to left-only on every display (S-030), so pinning
+        // now falls back to left-only on every display, so pinning
         // a 600 pt dodge here would freeze the very behaviour that drifted
         // the panel onto other menu-bar widgets. The budget is unchanged.
         let primary = NotchGeometry(

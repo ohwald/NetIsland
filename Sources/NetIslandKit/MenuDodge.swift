@@ -8,7 +8,7 @@ import Foundation
 ///   bar beside the notch, from layer-25 windows;
 /// - cadence (`tick`): the full per-tick pipeline — coordinate flip, AX ×
 ///   legacy merge, layout decision and the two-confirmation debounce — that
-///   used to live inline in the controller, where the S-030 drift was
+///   used to live inline in the controller, where the drift was
 ///   untestable.
 ///
 /// The module holds the debounce state; the caller feeds ticks (its timer,
@@ -40,17 +40,17 @@ public struct MenuDodge {
         public var slot: CGFloat
         /// Global x where the frontmost app's menu run ends (top-left-origin
         /// space, x shared with NSScreen), or nil when unreadable — nil
-        /// fails OPEN: no left constraint (S-034).
+        /// fails OPEN: no left constraint.
         public var menuRunEnd: CGFloat?
         /// Minimum gap between the menu run's end and the island's left edge.
         public var menuClearance: CGFloat
-        /// Split source (S-036): the rows cannot straddle the cutout — the
+        /// Split source: the rows cannot straddle the cutout — the
         /// layout is forced left-only regardless of the right-side fit.
         public var forceLeftOnly: Bool
-        /// Where the user wants the island (S-033): `.auto` decides from the
+        /// Where the user wants the island: `.auto` decides from the
         /// measurements, `.leftFlank` pins both clusters left of the cutout.
         public var positionPreference: NotchPositionPreference = .auto
-        /// The flank-width tier (S-033): `.auto` starts the ladder at `.wide`
+        /// The flank-width tier: `.auto` starts the ladder at `.wide`
         /// and steps down only when space demands; a fixed tier starts there.
         public var widthPreference: FlankWidthTier = .medium
 
@@ -77,11 +77,11 @@ public struct MenuDodge {
 
     /// What the caller should do after a tick. `.apply` hands over the
     /// engaged layout decision (including the resolved flank width the
-    /// caller must render with, S-033); `.hold` means keep the current frame.
+    /// caller must render with); `.hold` means keep the current frame.
     public enum Plan: Equatable {
         case apply(dodge: CGFloat, leftOnly: Bool, width: ResolvedFlankWidth)
         /// The frontmost app's menu run overlaps the island's left flank:
-        /// the speeds yield entirely (S-034) — engaged immediately like the
+        /// the speeds yield entirely — engaged immediately like the
         /// safe left-only state, re-shown through the normal debounce.
         case suppress
         case hold
@@ -96,7 +96,7 @@ public struct MenuDodge {
     private var pendingLayoutCount = 0
     /// The last plan actually handed to the caller (`nil` after `.suppress`
     /// or before the first apply): the "narrowing engages immediately" rule
-    /// (S-033) measures against it.
+    /// measures against it.
     private var lastApplied: (dodge: CGFloat, leftOnly: Bool, width: ResolvedFlankWidth)?
 
     public init() {}
@@ -113,7 +113,7 @@ public struct MenuDodge {
         return geo
     }
 
-    /// The ladder rungs to try, preferred first (S-033). `.auto` and a
+    /// The ladder rungs to try, preferred first. `.auto` and a
     /// `.wide` pin both start at the top; narrower pins truncate the ladder.
     private static func ladder(_ preference: FlankWidthTier) -> [ResolvedFlankWidth] {
         switch preference {
@@ -123,7 +123,7 @@ public struct MenuDodge {
         }
     }
 
-    /// The left-flank guard (S-034) at a candidate frame: the frontmost
+    /// The left-flank guard at a candidate frame: the frontmost
     /// app's menu run must clear the island's left edge by `menuClearance`.
     /// An unreadable run fails OPEN; a nil frame (no usable notch) also
     /// fails open — the caller already guarded the geometry.
@@ -134,7 +134,7 @@ public struct MenuDodge {
     }
 
     /// One cadence step. Bit-for-bit port of the controller's
-    /// `refreshDodge` body: the coordinate flip (FIXLOG: the naive numeric
+    /// `refreshDodge` body: the coordinate flip (a past bug: the naive numeric
     /// intersect only worked while the notch screen was topmost — an
     /// external primary broke it), the AX × legacy merge, the layout
     /// decision and the debounce.
@@ -173,7 +173,7 @@ public struct MenuDodge {
                                        excluding: context.ownWindow).right
         occupied = max(occupied, legacy)
 
-        // The S-033 safety ladder. Priority order:
+        // The safety ladder. Priority order:
         // 1. The preferred position at the preferred width (for `.auto`,
         //    the widest rung), checking right-side fit (straddle) AND left
         //    menu clearance;
@@ -184,7 +184,7 @@ public struct MenuDodge {
         //    width down to compact, again checking left clearance;
         // 4. every rung blocked → `.suppress` (safe state, resets debounce).
         let candidates = MenuDodge.ladder(context.widthPreference)
-        // Split source (S-036) and the pinned left-flank preference skip
+        // Split source and the pinned left-flank preference skip
         // the straddle rungs entirely.
         let straddleAllowed = !context.forceLeftOnly
             && context.positionPreference != .leftFlank
@@ -226,7 +226,7 @@ public struct MenuDodge {
             lastApplied = nil
             return .suppress
         }
-        // Two-confirmation debounce (S-030 / S-033): entering left-only or
+        // Two-confirmation debounce: entering left-only or
         // NARROWING the width engages immediately (both shrink the island's
         // reach — safe). Widening, or entering/leaving the two-sided
         // layout, needs two consecutive identical measurements.

@@ -13,7 +13,7 @@ nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
     var interfaceName: String
 }
 
-/// Design tokens mirrored from `design/tokens/{colors,lengths}.elyx` (the
+/// Design tokens mirrored by hand (the
 /// widget extension cannot link the app target directly). Ink monochrome +
 /// system accent blue + `Surface.warning` amber only for 5G/spike/reset.
 private enum IslandTokens {
@@ -64,7 +64,7 @@ struct NetSpeedActivityBundle: WidgetBundle {
     }
 }
 
-/// System Live Activity matching `design/screens/liveActivity.elyx`:
+/// System Live Activity, in three tiers:
 /// - Compact: balanced 54 pt flanks with per-direction short units (↓ 18.6M | ↑ 3.1K)
 /// - Minimal: live dominant speed (↓19M), never a static glyph
 /// - Expanded: wraps around camera (no forehead), concentric inset with 60 s
@@ -813,7 +813,7 @@ private struct ConveyorSegment: View {
 }
 
 /// Non-island Mac & external display menu-bar dropdown popover (matching
-/// `design/screens/liveActivity.elyx` `menuBarLiveActivity` & Apple Support
+/// the menu-bar pill & Apple Support
 /// 120684: content sits directly on the system's translucent dark popover
 /// surface with no double-bezel inner black box).
 @available(macOS 27.3, *)

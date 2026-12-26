@@ -110,11 +110,11 @@ ActivityKit/ (macOS 27.3+ SDK only, compiled via build.sh)
 
 - Kit's pure functions are the test seam. `NotchGeometry` is a value-type
   seam: any screen frame, notch area or metrics can be injected, so the
-  geometry that caused four FIXLOG bugs has table tests instead of only
+  geometry behind four past layout bugs has table tests instead of only
   live-window probes. `MenuBarOverflow` is the same pattern for the AX
   area: `AXExtras` owns the Accessibility read, Kit owns the verdict, so
-  the whole hide matrix is table-tested without launching the app (M9
-  check-in). `SystemIslandSeam` plays the same role for native island
+  the whole hide matrix is table-tested without launching the app.
+  `SystemIslandSeam` plays the same role for native island
   observation, and `ExternalEndpoints` keeps endpoint parsing/validating
   injectable for tests.
 - The island panel is the only floating surface; Settings is a SwiftUI
@@ -122,10 +122,10 @@ ActivityKit/ (macOS 27.3+ SDK only, compiled via build.sh)
   `IslandModel.expanded`; it converts `NSScreen` into `NotchGeometry` and
   delegates all frames. Layout tokens live in `UI/Layout.swift`.
 
-Design rules and tokens: `design/DESIGN-SYSTEM.md`. Story backlog:
-`docs/STORIES.md`. Bug rules: `docs/FIXLOG.md`. Architecture check-ins:
-`docs/architecture-review-2026-11-04.md` and
-`docs/architecture-review-2026-11-06.md` — the M6 review moved `CardView`
-to its own file and extracted `NotchGeometry` into Kit; the M9 review
-extracted `MenuBarOverflow`. `IslandLayout` remains the open
-Worth-exploring card.
+Design rules live in code: spacing in `UI/Grid.swift`, accents and
+surfaces in `UI/Theme.swift` and `UI/Surfaces.swift`, fixed island and
+card dimensions in `UI/Layout.swift`, radii in `UI/Radius.swift` and
+durations in `UI/Motion.swift`. Two architecture reviews shaped the
+layout above: one moved `CardView` to its own file and extracted
+`NotchGeometry` into Kit, the other extracted `MenuBarOverflow`. Folding
+`IslandLayout` into Kit in the same way remains the open candidate.

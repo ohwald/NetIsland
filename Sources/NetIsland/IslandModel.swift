@@ -25,14 +25,14 @@ final class IslandModel {
     /// All non-hidden interfaces, busiest first (the card's detail rows).
     private(set) var interfaces: [InterfaceSpeed] = []
     /// What the flanks (and the card headline) aggregate — persisted, the
-    /// default is total (S-036). Any interface mix is measured per-interface
+    /// default is total. Any interface mix is measured per-interface
     /// by Traffic; the source only chooses the aggregation.
     private(set) var flankSource: FlankSource = .total
     /// Split source: the two interfaces the flanks break out (top by current
     /// speed, displayed name-ordered so rows never swap positions).
     private(set) var flankRows: [InterfaceSpeed] = []
     /// Cumulative bytes across non-hidden interfaces, minus the reset
-    /// baseline: since boot until a reset, then since that reset (S-037).
+    /// baseline: since boot until a reset, then since that reset.
     private(set) var totalsIn: Double = 0
     private(set) var totalsOut: Double = 0
     /// When the totals were last zeroed (nil = counting since boot).
@@ -52,7 +52,7 @@ final class IslandModel {
     private(set) var wifiSignalEnabled: Bool = false
     private(set) var wifiSignal: WiFiSignalInfo?
     @ObservationIgnored private var wifiPollCounter = 0
-    /// S-032 / S-033 flank width tier preference, live resolved tier, and
+    /// Flank width tier preference, live resolved tier, and
     /// notch position preference.
     private(set) var widthTier: FlankWidthTier = .medium
     private(set) var resolvedWidth: ResolvedFlankWidth = .medium
@@ -248,7 +248,7 @@ final class IslandModel {
         onSystemIslandChange?(displayMode.showsSystemPill)
     }
 
-    /// Legacy S-038 adapter kept for SelfTest compatibility.
+    /// Legacy adapter kept for SelfTest compatibility.
     func setSystemIslandActive(_ value: Bool) {
         setDisplayMode(value ? .systemPill : .notchFlanks, persist: false)
     }
@@ -257,8 +257,8 @@ final class IslandModel {
         menuBarOverflowExpanded = value
     }
 
-    /// The frontmost app's menu run overlaps the island's left flank
-    /// (S-034): the speeds yield until the run clears — same surface
+    /// The frontmost app's menu run overlaps the island's left flank:
+    /// the speeds yield until the run clears — same surface
     /// treatment as the overflow expand, the flanks render nothing.
     private(set) var flanksSuppressed = false
 
@@ -413,7 +413,7 @@ final class IslandModel {
 
     /// Zeroes the displayed totals: the current kernel counters become the
     /// new baseline (persisted, so a reset survives relaunch; a reboot's
-    /// counter reset re-anchors automatically, S-037).
+    /// counter reset re-anchors automatically).
     func resetTotals() {
         totalsBaselineIn = rawTotalsIn
         totalsBaselineOut = rawTotalsOut
@@ -734,7 +734,7 @@ final class IslandModel {
     /// once; a miss fetches immediately when the network changed (user
     /// action), with a 15 s cooldown when retrying the same network. A
     /// failed fetch for a changed network clears the stale region — wrong
-    /// region is worse than no region (S-012).
+    /// region is worse than no region.
     /// Single region mutation point: fires `onRegionChange` so the window
     /// controller can re-sync the frame with the reserved region slot.
     private func setRegion(_ value: GeoLocation?) {
@@ -821,11 +821,11 @@ final class IslandModel {
     private(set) var regionInFlight = false
     /// Drives the public-row loading state and the offline region rule.
     var publicIPLoading: Bool { regionInFlight }
-    /// Below Traffic.idleFloor the flanks dim their digits (S-016).
+    /// Below Traffic.idleFloor the flanks dim their digits.
     var isIdle: Bool { download + upload < Traffic.idleFloor }
     /// NWPathMonitor verdict. False = disconnected: the region clears and
     /// fetches stop until the network recovers. Observable because the Card
-    /// shows it as Connection (S-021); SelfTest also sets it directly.
+    /// shows it as Connection; SelfTest also sets it directly.
     var networkSatisfied = true
     /// The signature the published region belongs to (internal for SelfTest).
     @ObservationIgnored var regionSignature: String?
@@ -839,8 +839,8 @@ final class IslandModel {
     /// `lastSample`; the ring buffer itself stays encapsulated.
     var lastSampleDateForGraph: Date? { lastSample }
 
-    /// Highest Speed in the rolling window, for the Card's Peak label
-    /// (S-021). The graph itself floors its own scale at 4 KB/s so idle
+    /// Highest Speed in the rolling window, for the Card's Peak label.
+    /// The graph itself floors its own scale at 4 KB/s so idle
     /// traffic still reads as a line; the label reports the true maximum.
     var peakSpeed: Double {
         speedWindow.reduce(0.0) { max($0, max($1.down, $1.up)) }
@@ -889,7 +889,7 @@ final class IslandModel {
         guard timer == nil else { return }
         hardwareMACs = Traffic.hardwareMACs() // stable for the session
         // .userInitiated keeps the 1 Hz sampler un-napped while the island
-        // is visible. NO idleSystemSleepDisabled (S-041): a speed widget
+        // is visible. NO idleSystemSleepDisabled: a speed widget
         // must never keep the system from sleeping — the fullscreen pause
         // below is the other half of staying out of the system's way.
         activity = ProcessInfo.processInfo.beginActivity(
@@ -1043,9 +1043,9 @@ final class IslandModel {
     /// (no black bar over someone's video) AND the sampler PAUSES — nothing
     /// visible renders in fullscreen (the island is ordered out, the pill
     /// hides with the menu bar), so the 1 Hz work stops instead of running
-    /// under someone's video (S-041). The exit is detected by a workspace
+    /// under someone's video. The exit is detected by a workspace
     /// space-change observer, which wakes sampling the moment the fullscreen
-    /// space is left — no timer needed while paused (S-013's 1 s return).
+    /// space is left — no timer needed while paused (the 1 s return).
     /// Single-display scope: on an external display the pill would freeze
     /// during the built-in screen's fullscreen — acceptable for v1.
     func publishFullscreen() {
@@ -1139,7 +1139,7 @@ final class IslandModel {
         rawTotalsOut = tick.rawTotalsOut
         // The kernel counters reset on reboot or interface reattach: a raw
         // total below the baseline re-anchors it, so the displayed total
-        // never goes negative (S-037).
+        // never goes negative.
         if rawTotalsIn < totalsBaselineIn { totalsBaselineIn = rawTotalsIn }
         if rawTotalsOut < totalsBaselineOut { totalsBaselineOut = rawTotalsOut }
         totalsIn = max(0, rawTotalsIn - totalsBaselineIn)
@@ -1201,7 +1201,7 @@ final class IslandModel {
         return (down.value, down.unit, up.value, up.unit, !networkSatisfied)
     }
 
-    /// Pushes the current snapshot into the menu bar item (S-039). A cheap
+    /// Pushes the current snapshot into the menu bar item. A cheap
     /// no-op while the item is off; identical payloads never redraw.
     func publishMenuBar() {
         let payload = speedPayload

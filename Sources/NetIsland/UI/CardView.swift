@@ -2,9 +2,8 @@ import AppKit
 import NetIslandKit
 import SwiftUI
 
-/// The expanded detail card. Content blocks land here story by story
-/// (S-007 graph ✓, S-008 rows ✓, S-009 totals ✓, S-010 IPs ✓,
-/// S-021 headline + sections ✓, S-022 MAC/IPv6 ✓, S-028 footer ✓).
+/// The expanded detail card: graph, rows, totals, IPs, a headline with
+/// sections, MAC/IPv6 and the footer all render here.
 struct CardView: View {
     let model: IslandModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -40,7 +39,7 @@ struct CardView: View {
         .onTapGesture { model.setExpanded(false) }
     }
 
-    // MARK: Footer (S-028) — app commands on the only surface.
+    // MARK: Footer — app commands on the only surface.
 
     /// The island is the app's only surface: there is no main window or menu
     /// bar to reach Settings or Quit from, so the Card carries both inline.
@@ -66,7 +65,7 @@ struct CardView: View {
         .foregroundStyle(Surface.islandSecondary)
     }
 
-    // MARK: Headline (S-021) — the numbers a glance is for.
+    // MARK: Headline — the numbers a glance is for.
 
     private var headline: some View {
         let down = SpeedFormat.format(model.download, unit: model.speedUnit)
@@ -117,7 +116,7 @@ struct CardView: View {
         }
     }
 
-    // MARK: Sections (S-021) — titled groups, each a VoiceOver heading.
+    // MARK: Sections — titled groups, each a VoiceOver heading.
 
     private func sectionHeader(_ title: String) -> some View {
         Text(String(localized: String.LocalizationValue(title)))
@@ -147,7 +146,7 @@ struct CardView: View {
             }
             totalRow("Total Download", model.totalsIn, arrow: "↓")
             totalRow("Total Upload", model.totalsOut, arrow: "↑")
-            // S-037: the totals count since boot until reset; the reset
+            // The totals count since boot until reset; the reset
             // anchors the baseline at the current kernel counters. When a
             // reset exists, the window is stated beside the button.
             HStack(spacing: Space.xs) {
@@ -249,7 +248,7 @@ struct CardView: View {
             sectionHeader("Addresses")
             publicRow
             regionRow
-            // S-022: both rows are omitted when there is no value — never a
+            // Both rows are omitted when there is no value — never a
             // dash. The copy button truncates a long IPv6 in the middle but
             // still copies the full literal.
             if let mac = model.macAddress {

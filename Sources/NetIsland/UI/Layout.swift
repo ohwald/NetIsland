@@ -2,16 +2,16 @@ import CoreGraphics
 
 /// Fixed dimensions of the island and card. The notch's own size is never
 /// hard-coded — read it at runtime from `NSScreen.safeAreaInsets` and the
-/// screen frame (185×32 pt on a 14″, 220×38 pt on a 16″; docs/research/design.md).
+/// screen frame (185×32 pt on a 14″, 220×38 pt on a 16″).
 /// Every value sits on the 4 pt grid. Never hard-code these in a view.
 enum Island {
     /// Expanded card width.
     static let cardWidth: CGFloat = 340
     /// Expanded card height. Fixed in v1: the content blocks are known.
-    /// S-021 added a headline, three section headers, a Peak label, split
-    /// Totals rows and a Connection row; S-022 added MAC Address and IPv6
-    /// rows; S-028 added the Settings/Quit footer — the old 340 clipped
-    /// them all. The craft pass raised the row rhythm (sections 20, rows
+    /// A headline, three section headers, a Peak label, split Totals
+    /// rows and a Connection row, MAC Address and IPv6 rows, and the
+    /// Settings/Quit footer — the old 340 clipped them all. The craft
+    /// pass raised the row rhythm (sections 20, rows
     /// 8), so the height grew with it.
     static let cardHeight: CGFloat = 596
     /// Card content never grows past this height; it scrolls beyond it.
@@ -54,7 +54,7 @@ enum Island {
     static let cloneClearance: CGFloat = 60
 
     /// Minimum gap between the frontmost app's menu run and the island's
-    /// left edge (S-034). A run that reaches past this yields the speeds.
+    /// left edge. A run that reaches past this yields the speeds.
     static let menuClearance: CGFloat = 16
 
     /// Horizontal padding of content inside the card.

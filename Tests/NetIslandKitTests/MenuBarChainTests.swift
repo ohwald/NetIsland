@@ -148,7 +148,7 @@ import Testing
     @Test func crowdedLiveChainFallsToCompactHug() {
         // The full 2026-11-15 bar: 15 visible icons from -593 to 83.5 —
         // gap 75 < flank+8 (92) and occupied 751.5 ≫ two flanks, so the
-        // medium rung is dead. The S-033 ladder steps down to compact,
+        // medium rung is dead. The ladder steps down to compact,
         // whose hug threshold (56 + 8 = 64) the 75 pt gap clears: a
         // compact straddle hugs instead of going left-only. Fresh straddle
         // still goes through the two-tick debounce.

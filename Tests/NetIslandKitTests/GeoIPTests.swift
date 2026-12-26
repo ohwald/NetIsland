@@ -6,7 +6,7 @@ struct GeoIPTests {
     /// ipwho.is's real payload shape (2026-11): snake_case keys. The decoder
     /// must read `country_code` — a camelCase miss silently emptied the
     /// country code, killing the flag, the hover notch text, and the card's
-    /// country (regression for the S-012 region swap).
+    /// country (regression for the region swap).
     @Test func parsesSnakeCaseCountryCode() throws {
         let json = """
         {"ip": "45.78.40.214", "success": true, "type": "IPv4",

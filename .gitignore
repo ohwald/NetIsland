@@ -14,6 +14,13 @@ Sources/NetIsland/Activity/
 # IDE 插件写入的技能文件，不入库
 .codebuddy/
 
+# AI assistant configuration and installed skills stay on this machine
+/.agents/
+/.claude/
+/.zcode/
+/skills-lock.json
+/CLAUDE.md
+
 # Update-signing keys and release staging never enter the repo (docs/RELEASE.md)
 *.pem
 *.sig
@@ -22,3 +29,12 @@ Sources/NetIsland/Activity/
 # Generated icon files: tools/make_icon.sh rebuilds them whenever they are missing
 /Resources/Assets.car
 /Resources/AppIcon.icns
+
+# Internal working material is not published: design files, specs, research and plans.
+# Only docs/RELEASE.md is tracked.
+/design/
+/elyx.json
+/outputs/
+/plans/
+/docs/*
+!/docs/RELEASE.md

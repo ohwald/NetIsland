@@ -2,7 +2,7 @@ import AppKit
 import NetIslandKit
 import os
 
-/// S-039: an iStat-style readout in the system status area beside the other
+/// An iStat-style readout in the system status area beside the other
 /// icons — two stacked rows (download over upload), monospaced digits, the
 /// direction arrows in the speed theme's hues. Lives beside the island, not
 /// instead of it: the island, the card and the optional system-island pill

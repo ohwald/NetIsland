@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// The S-033 flank-width ladder: resolved flank/pill dimensions, the
+/// The flank-width ladder: resolved flank/pill dimensions, the
 /// user's width tier preference and the notch-position preference. Pure
 /// values — the app target reads UserDefaults and converts; the dodge
 /// module walks the ladder in `MenuDodge.tick`.
@@ -49,7 +49,7 @@ public enum ResolvedFlankWidth: String, CaseIterable, Sendable, Equatable {
 
 /// The user's width preference. `.auto` lets the ladder start from `.wide`
 /// and step down only when space demands it; a fixed tier starts (and
-/// stays) at that rung unless safety forces narrower. S-033: the resolved
+/// stays) at that rung unless safety forces narrower. The resolved
 /// default is `.medium`, not `.auto` — settings that predate the tier read
 /// as `.medium`.
 public enum FlankWidthTier: String, CaseIterable, Sendable, Equatable {
@@ -58,7 +58,7 @@ public enum FlankWidthTier: String, CaseIterable, Sendable, Equatable {
     case medium = "medium"
     case compact = "compact"
 
-    /// Stored-string → tier. Defaults to `.medium` per the S-033 spec.
+    /// Stored-string → tier. Defaults to `.medium`.
     public static func resolved(_ raw: String?) -> FlankWidthTier {
         raw.flatMap(FlankWidthTier.init(rawValue:)) ?? .medium
     }

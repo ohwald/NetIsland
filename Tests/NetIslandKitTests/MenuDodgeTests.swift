@@ -81,7 +81,7 @@ struct MenuDodgeTests {
 
 /// Table tests for the tick cadence: the coordinate flip, the AX × legacy
 /// merge and the two-confirmation debounce — the pipeline whose bugs lived
-/// in the controller unreachable by any test surface (FIXLOG 45, S-030).
+/// in the controller, unreachable by any test surface.
 /// Geometry matches the NotchGeometryTests golden: the notched display is
 /// SECONDARY at -1496..0, the primary notchless display is 0..1920×1080, so
 /// the flip reference is 1080. AX/legacy frames are TOP-LEFT-origin, as the
@@ -179,7 +179,7 @@ struct MenuDodgeTests {
     }
 
     @Test func overWideRunHugsAtCompactInstead() {
-        // The S-030 cap kills the medium dodge-past (300 ≫ two flanks) and
+        // The cap kills the medium dodge-past (300 ≫ two flanks) and
         // the hug (gap 68 < 92) — but the COMPACT hug threshold is only 64,
         // so the ladder finds a compact straddle that parks the small
         // flank in the gap. Still debounced (straddle from fresh state).
@@ -226,7 +226,7 @@ struct MenuDodgeTests {
     }
 }
 
-/// Table tests for the left-flank guard (S-034): the frontmost app's menu
+/// Table tests for the left-flank guard: the frontmost app's menu
 /// run vs the island's left edge. Fixture mapping — cutout left = -828; the
 /// live 335 pt ZCode run ends 436.5 pt left of the cutout → -1264.5 here;
 /// a synthetic 900 pt run ends 128.5 pt RIGHT of the cutout → -699.5 (the
@@ -304,7 +304,7 @@ struct MenuDodgeTests {
                 == .apply(dodge: 0, leftOnly: true, width: .medium))
     }
 }
-/// Table tests for the S-033 safety ladder: width rungs, position
+/// Table tests for the safety ladder: width rungs, position
 /// preferences and the width-aware debounce. Same golden geometry as
 /// MenuDodgeTickTests (cutout -828..-668, screen -1496..0, primary 1080).
 @Suite struct MenuDodgeLadderTests {

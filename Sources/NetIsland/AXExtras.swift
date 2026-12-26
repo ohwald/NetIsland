@@ -175,7 +175,7 @@ enum AXExtras {
     /// Global x where the frontmost app's menu run ends (top-left-origin
     /// space — x is shared with NSScreen coordinates), or nil when the AX
     /// tree is unreadable. The run starts at the Apple menu (~10 pt) and
-    /// its max maxX is the left flank's constraint (S-034).
+    /// its max maxX is the left flank's constraint.
     static func frontmostMenuRunEnd() -> CGFloat? {
         guard let front = NSWorkspace.shared.frontmostApplication else { return nil }
         let app = AXUIElementCreateApplication(front.processIdentifier)

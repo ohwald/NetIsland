@@ -32,7 +32,7 @@ struct IslandView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .overlay(alignment: .bottom) {
-            // The peek's one-line invitation under the notch (S-043): the
+            // The peek's one-line invitation under the notch: the
             // frame spring leads, the row fades in on the settled band.
             if model.peeking, !model.expanded {
                 PeekHintRow(model: model)
@@ -125,7 +125,7 @@ struct IslandView: View {
                     if !model.leftOnly {
                         // Dodge gap: pass-through — no content shape, no
                         // gesture, no hit testing, so clicks reach the
-                        // status icons behind at all times (S-020).
+                        // status icons behind at all times.
                         Color.clear
                             .frame(width: model.dodgeRight)
                             .allowsHitTesting(false)
@@ -213,7 +213,7 @@ struct IslandView: View {
         Group {
             switch widthTier {
             case .compact:
-                // S-032 Compact: arrow + compact value + short unit, no slack.
+                // Compact: arrow + compact value + short unit, no slack.
                 HStack(spacing: 2) {
                     Text(arrow).foregroundStyle(arrowInk)
                     Text(compactReadout.value)
@@ -227,7 +227,7 @@ struct IslandView: View {
                         .fixedSize(horizontal: true, vertical: false)
                 }
             case .medium:
-                // S-032 Medium: byte-identical to shipped fixed-field readout.
+                // Medium: byte-identical to shipped fixed-field readout.
                 HStack(spacing: 2) {
                     HStack(spacing: 2) {
                         Text(arrow).foregroundStyle(arrowInk)
@@ -244,7 +244,7 @@ struct IslandView: View {
                         .frame(width: Island.flankUnitWidth, alignment: fieldAlignment)
                 }
             case .wide:
-                // S-032 Wide: live readout + mini 60-sample sparkline strip
+                // Wide: live readout + mini 60-sample sparkline strip
                 // composed solely from existing history (zero new queries).
                 HStack(spacing: Space.xs) {
                     if !leading {
@@ -290,7 +290,7 @@ struct IslandView: View {
         materialized ? Surface.islandSecondary : .secondary
     }
 
-    // MARK: Split source (S-036) — one row per interface
+    // MARK: Split source — one row per interface
 
     /// One row per interface, both directions WITH units, name at the
     /// trailing edge — the only split layout that fits the band without
@@ -432,7 +432,7 @@ private struct PeekHintRow: View {
     }
 }
 
-/// Tiny 12 pt speed-trend strip for S-032 Wide flanks. Reads only the existing
+/// Tiny 12 pt speed-trend strip for Wide flanks. Reads only the existing
 /// 60-sample window and sticky ceiling — zero extra timers or queries.
 private struct FlankMiniSparkline: View {
     let samples: ArraySlice<SpeedSample>

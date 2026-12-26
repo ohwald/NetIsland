@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// Pure layout arithmetic for the notch island. The app target converts
 /// `NSScreen` into these plain values; nothing here imports AppKit, so the
-/// geometry that produced four FIXLOG bugs is finally unit-testable.
+/// geometry behind four past layout bugs is finally unit-testable.
 ///
 /// Frames use NSScreen coordinates (bottom-left origin), matching the values
 /// the controller feeds to `NSPanel.setFrame`.

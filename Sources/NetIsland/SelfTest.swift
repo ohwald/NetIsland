@@ -53,7 +53,7 @@ enum SelfTest {
                   && (model.lastSampleDateForGraph ?? .distantPast) > (smokeSample ?? .distantPast),
                   "history=\(smokeHistory)->\(model.history.count)")
 
-            // S-001: live counters parse on this machine.
+            // Live counters parse on this machine.
             let counters = Traffic.counters()
             check("counters() finds interfaces", !counters.isEmpty)
             check("counters carry traffic",
@@ -92,7 +92,7 @@ enum SelfTest {
                 check("diagnostics zip round-trip writes diagnostics.txt without username", false, "\(error)")
             }
 
-            // S-002/S-004: the model reaches ready after two samples, and the
+            // The model reaches ready after two samples, and the
             // island panel exists with notch geometry.
             model.sample()
             try? await Task.sleep(for: .seconds(1.1))
@@ -126,7 +126,7 @@ enum SelfTest {
                       && SpeedTier.of(Traffic.idleFloor) == .active
                       && SpeedTier.of(999_999) == .active
                       && SpeedTier.of(SpeedTier.hotFloor) == .hot)
-            // S-024: a real VPN session puts both interfaces near the same
+            // A real VPN session puts both interfaces near the same
             // magnitude — the tunnel still wins, avoiding double counting.
             let vpn = [InterfaceCounters(name: "en0", bytesIn: 10_000_000, bytesOut: 0),
                        InterfaceCounters(name: "utun5", bytesIn: 9_000_000, bytesOut: 0)]
@@ -141,7 +141,7 @@ enum SelfTest {
             check("background tunnel does not hijack a busier physical NIC",
                   model.interfaceName == "en0")
 
-            // S-011 / S-012: public IP & region lookup is opt-in (default OFF).
+            // Public IP & region lookup is opt-in (default OFF).
             // Verify OFF blocks resolution, then enable with a non-routable
             // RFC 2606 endpoint to exercise the cache/offline state machine.
             let savedPublicIPEnabled = UserDefaults.standard.object(forKey: "publicIPEnabled")
@@ -172,7 +172,7 @@ enum SelfTest {
             check("no network clears the region", model.region == nil && model.regionSignature == nil)
             model.regionCache["en0/1.2.3.4"] = region
 
-            // S-012: NWPathMonitor offline verdict clears the region even
+            // NWPathMonitor offline verdict clears the region even
             // when the signature itself is unchanged; recovery republishes.
             model.networkSatisfied = false
             model.regionCache["en0/1.2.3.4"] = region
@@ -194,7 +194,7 @@ enum SelfTest {
             }
             model.reloadPublicIPSettings()
 
-            // S-008: rows are STABLE — name order, idle members keep their
+            // Rows are STABLE — name order, idle members keep their
             // row at 0, never re-sorted by speed.
             check("detail rows ordered by interface name",
                   model.interfaces.map(\.name) == ["en0", "utun5"])
@@ -229,16 +229,16 @@ enum SelfTest {
                   !reported.isEmpty && displayed == reported,
                   "displayed=\(displayed ?? "nil") ipconfig=\(reported)")
 
-            // S-007: the graph buffer holds one ring of samples and no more.
+            // The graph buffer holds one ring of samples and no more.
             for _ in 0..<80 { model.apply(previous: idleNow, now: tunnel, elapsed: 1) }
             check("graph history caps at the ring size", model.history.count == IslandModel.graphRingCapacity)
 
-            // S-006: click-to-expand is verified interactively (AXPress on the
+            // Click-to-expand is verified interactively (AXPress on the
             // running app grew the window 354->340x340) and by the app-level
             // expanded-state assertion above; window-frame gymnastics in a
             // multi-display selftest are inherently racy.
 
-            // S-010: copy writes exactly the DISPLAYED IP to the pasteboard,
+            // Copy writes exactly the DISPLAYED IP to the pasteboard,
             // and copying never collapses the card.
             model.setExpanded(true)
             try? await Task.sleep(for: .seconds(0.8))
@@ -286,7 +286,7 @@ enum SelfTest {
             check("GeoIP session is ephemeral (zero disk cache)",
                   GeoIP.ephemeralSession.configuration.urlCache == nil)
 
-            // S-015: the global hotkey registered with the system.
+            // The global hotkey registered with the system.
             check("global hotkey ⌥⌘N registered", HotKey.registered)
 
             if let panel = IslandWindowController.shared.panel,
@@ -330,7 +330,7 @@ enum SelfTest {
                 check("island panel exists", false, "no panel or no notch screen")
             }
 
-            // S-003: the format acceptance table.
+            // The format acceptance table.
             check("0 formats as 0.0 KB/s", SpeedFormat.format(0) == ("0.0", "KB/s"))
             check("1 MB/s formats as 1.0 MB/s", SpeedFormat.format(1_000_000) == ("1.0", "MB/s"))
             check("18.4 MB/s formats", SpeedFormat.format(18_400_000) == ("18.4", "MB/s"))
@@ -341,7 +341,7 @@ enum SelfTest {
                       NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil
                   })
 
-            // S-015: the shortcut toggles the card in NSPanel modes and stays
+            // The shortcut toggles the card in NSPanel modes and stays
             // quiet in system-capsule mode (matching the `netisland://card` guard).
             let savedModeForHotKey = model.displayMode
             model.setDisplayMode(.notchLeft, persist: false)
@@ -384,7 +384,7 @@ enum SelfTest {
             for _ in 0..<20 { guard model.expanded else { break }
                 try? await Task.sleep(for: .seconds(0.05)) }
 
-            // S-022: IOKit reports the stable hardware address as six
+            // IOKit reports the stable hardware address as six
             // lowercase hex pairs (getifaddrs' AF_LINK placeholder is not it).
             let macs = Traffic.hardwareMACs()
             if let en0 = macs["en0"] {
@@ -395,7 +395,7 @@ enum SelfTest {
                 emit("SKIP hardware MAC (no en0 in the IOKit registry)")
             }
 
-            // S-025: the Display picker writes into the same store the
+            // The Display picker writes into the same store the
             // layout reads. External `defaults write` does not reach an
             // ad-hoc signed app, so verify the in-process path instead.
             let savedPlacement = UserDefaults.standard.string(forKey: "islandPlacement")
@@ -408,7 +408,7 @@ enum SelfTest {
                 UserDefaults.standard.removeObject(forKey: "islandPlacement")
             }
 
-            // S-027: the overflow toggle is read from MenuBarAgent's
+            // The overflow toggle is read from MenuBarAgent's
             // AXWindows (per-app AXExtrasMenuBar is empty on 27.2). The pure
             // identifier/verdict matrix is table-tested in Kit
             // (MenuBarOverflowTests); here we check only the in-process
@@ -444,7 +444,7 @@ enum SelfTest {
                     "\(Bundle.main.object(forInfoDictionaryKey: "NSSupportsLiveActivities") ?? "nil")")
             }
             #endif
-            // S-031: the icon-run sources — per-app AX (26–27.1 primary;
+            // The icon-run sources — per-app AX (26–27.1 primary;
             // on 27.2 only some third-party apps answer) merged with the
             // MenuBarAgent composite chain (27.2+ primary). With the grant
             // at least one source must answer on this OS build, and the
@@ -452,22 +452,22 @@ enum SelfTest {
             check("icon-run sources answer (per-app AX or chain)",
                   !AXExtras.iconFrames().isEmpty
                       || !AXExtras.menuBarChildrenFrames().isEmpty)
-            check("frontmost menu run is readable (S-034)",
+            check("frontmost menu run is readable",
                   AXExtras.frontmostMenuRunEnd() != nil || !AXExtras.trusted
                       || NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.loginwindow",
                   "frontmost=\(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nil")")
-            check("flank source defaults to total (S-036)",
+            check("flank source defaults to total",
                   UserDefaults.standard.object(forKey: "flankSource") != nil
                       || model.flankSource == .total)
 
-            // S-037: a totals reset zeroes the display and anchors the
+            // A totals reset zeroes the display and anchors the
             // baseline. The persisted keys are saved and restored — but the
             // in-memory baseline stays at this run's anchor, so the real
             // totals restart from this selftest run (dev-machine cost).
             let totalsKeys = ["totalsBaselineIn", "totalsBaselineOut", "totalsResetDate"]
             let savedTotals = totalsKeys.map { ($0, UserDefaults.standard.object(forKey: $0)) }
             model.resetTotals()
-            check("totals reset zeroes the display (S-037)",
+            check("totals reset zeroes the display",
                   model.totalsIn == 0 && model.totalsOut == 0
                       && model.totalsResetDate != nil)
             for (key, value) in savedTotals {
@@ -485,18 +485,18 @@ enum SelfTest {
                     cutout: CGRect(x: auxL.maxX, y: 0,
                                    width: auxR.minX - auxL.maxX,
                                    height: screen.safeAreaInsets.top))
-                check("chain filter keeps the visible run (S-031)",
+                check("chain filter keeps the visible run",
                       !chain.isEmpty,
                       "raw \(rawChain.count) children → \(chain.count) visible")
-                check("live chain is a sorted, non-overlapping run (S-031)",
+                check("live chain is a sorted, non-overlapping run",
                       zip(chain, chain.dropFirst()).allSatisfy { $1.minX >= $0.maxX })
             }
-            // S-028: the Card is the only surface, so Settings must be
+            // The Card is the only surface, so Settings must be
             // reachable without a main window's menu bar.
             check("Settings opener is wired for the Card footer",
                   SettingsOpener.shared.open != nil)
 
-            // S-038: the system-island toggle reaches the model and the
+            // The system-island toggle reaches the model and the
             // panel's pass-through at once; the seam dedupes unchanged
             // payloads. Restore the person's persisted choice afterwards.
             let savedSystemIsland = UserDefaults.standard.object(forKey: "systemIsland")
@@ -510,11 +510,11 @@ enum SelfTest {
             model.publishSystemIsland()
             let afterFirst = seamCalls
             model.publishSystemIsland()
-            check("system-island update is change-only (S-038)",
+            check("system-island update is change-only",
                   seamCalls == afterFirst, "calls \(afterFirst)->\(seamCalls)")
             model.apply(previous: idleNow, now: busy, elapsed: 1)
-            check("changed speeds cross the seam (S-038)", seamCalls > afterFirst)
-            check("system-island snapshot carries the expanded capsule payload (S-040)",
+            check("changed speeds cross the seam", seamCalls > afterFirst)
+            check("system-island snapshot carries the expanded capsule payload",
                   (lastSnapshot?.network?.graphDown.isEmpty == false)
                       && (lastSnapshot?.network?.totalDown.isEmpty == false)
                       && (lastSnapshot?.network?.bearer.isEmpty == false)
@@ -534,41 +534,41 @@ enum SelfTest {
                       && lastSnapshot?.minimalDigits == "19"
                       && lastSnapshot?.minimalUnit == "M",
                   "min=\(lastSnapshot?.minimalArrow ?? "")\(lastSnapshot?.minimalDigits ?? "")\(lastSnapshot?.minimalUnit ?? "")")
-            // S-007: sticky ceiling — rises instantly for a burst, holds
+            // Sticky ceiling — rises instantly for a burst, holds
             // while the burst stays in the window, decays one quantized
             // step only after 15 s of the window idling well below it.
             model.seedHistoryForSnapshot()
-            check("graph ceiling rides the seeded window (S-007)",
+            check("graph ceiling rides the seeded window",
                   model.graphCeiling == 20_000_000, "\(model.graphCeiling)")
             model.recordSample(SpeedSample(down: 30_000_000, up: 0))
-            check("graph ceiling rises instantly for a burst (S-007)",
+            check("graph ceiling rises instantly for a burst",
                   model.graphCeiling == 50_000_000, "\(model.graphCeiling)")
 
-            // S-007: each sample files under its own ring slot (count mod
+            // Each sample files under its own ring slot (count mod
             // capacity), so the capsule panel's per-slot segments keep their
             // sample between pushes and only ever slide left.
             let burstKB = Int((30_000_000.0 / 1024).rounded())
             model.publishSystemIsland(force: true)
             let slot = model.sampleTick % IslandModel.graphRingCapacity
-            check("graph ring files each sample under its own slot (S-007)",
+            check("graph ring files each sample under its own slot",
                   lastSnapshot?.network?.graphDown.count == IslandModel.graphRingCapacity
                       && lastSnapshot?.network?.graphDown[slot] == burstKB
                       && (lastSnapshot?.network?.graphDown.filter { $0 == burstKB }.count ?? 0) == 1,
                   "slot=\(slot) at slot=\(String(describing: lastSnapshot?.network?.graphDown[slot])) burst=\(burstKB)")
             model.recordSample(SpeedSample(down: 1024, up: 0))
             model.publishSystemIsland(force: true)
-            check("the next sample takes the next ring slot (S-007)",
+            check("the next sample takes the next ring slot",
                   lastSnapshot?.network?.graphDown[(slot + 1) % IslandModel.graphRingCapacity] == 1
                       && lastSnapshot?.network?.graphDown[slot] == burstKB)
             // 59 more idle samples: the burst has just left the minute.
             for _ in 0..<59 { model.recordSample(SpeedSample(down: 1024, up: 0)) }
-            check("graph ceiling holds while the burst is in the window (S-007)",
+            check("graph ceiling holds while the burst is in the window",
                   model.graphCeiling == 50_000_000, "\(model.graphCeiling)")
             for _ in 0..<13 { model.recordSample(SpeedSample(down: 1024, up: 0)) }
-            check("graph ceiling still holds during the idle streak (S-007)",
+            check("graph ceiling still holds during the idle streak",
                   model.graphCeiling == 50_000_000, "\(model.graphCeiling)")
             model.recordSample(SpeedSample(down: 1024, up: 0))
-            check("graph ceiling decays after 15 s idle-below (S-007)",
+            check("graph ceiling decays after 15 s idle-below",
                   model.graphCeiling == 5000, "\(model.graphCeiling)")
 
             check("no-notch pill fits flush inside 24 pt bar",
@@ -606,14 +606,14 @@ enum SelfTest {
             SystemIslandHook.update = savedUpdate
             model.setSystemIslandActive(true)
             if IslandModel.systemPillEffective {
-                check("system-island toggle reaches the model (S-038)",
+                check("system-island toggle reaches the model",
                       model.systemIslandActive)
                 if let container = IslandWindowController.shared.panel?.contentView
                     as? GapPassThroughContainer {
-                    check("collapsed panel is click-through in system mode (S-038)",
+                    check("collapsed panel is click-through in system mode",
                           container.passThroughAll)
                     model.setExpanded(true)
-                    check("expanded card takes the mouse back (S-038)",
+                    check("expanded card takes the mouse back",
                           !container.passThroughAll)
                     model.setExpanded(false)
                     for _ in 0..<20 { guard model.expanded else { break }
@@ -622,7 +622,7 @@ enum SelfTest {
                 model.setSystemIslandActive(false)
                 if let container = IslandWindowController.shared.panel?.contentView
                     as? GapPassThroughContainer {
-                    check("toggle off restores the flanks' clicks (S-038)",
+                    check("toggle off restores the flanks' clicks",
                           !container.passThroughAll && !model.systemIslandActive)
                 }
             } else {
@@ -635,33 +635,33 @@ enum SelfTest {
                 UserDefaults.standard.removeObject(forKey: "systemIsland")
             }
 
-            // S-039: the menu bar item — appears with the toggle beside the
+            // The menu bar item — appears with the toggle beside the
             // other icons, shows the model's formatted speeds, carries the
             // action menu, and disappears when turned off. Restore the
             // person's persisted choice afterwards.
             let savedMenuBar = UserDefaults.standard.object(forKey: "menuBarItem")
             UserDefaults.standard.set(true, forKey: "menuBarItem")
-            check("menu bar item switch is stored in the Settings domain (S-039)",
+            check("menu bar item switch is stored in the Settings domain",
                   UserDefaults.standard.bool(forKey: "menuBarItem"))
             MenuBarReadout.shared.setEnabled(false)
-            check("menu bar item is absent while disabled (S-039)",
+            check("menu bar item is absent while disabled",
                   MenuBarReadout.shared.statusItem == nil)
             MenuBarReadout.shared.setEnabled(true)
-            check("menu bar item appears with the other icons (S-039)",
+            check("menu bar item appears with the other icons",
                   MenuBarReadout.shared.statusItem?.button != nil)
             model.apply(previous: idleNow, now: busy, elapsed: 1)
             let expectDown = SpeedFormat.format(model.download)
             let expectUp = SpeedFormat.format(model.upload)
-            check("menu bar item shows the live speeds (S-039)",
+            check("menu bar item shows the live speeds",
                   MenuBarReadout.shared.currentDown == expectDown.value
                       && MenuBarReadout.shared.currentUp == expectUp.value
                       && !MenuBarReadout.shared.currentUnit.isEmpty
                       && (MenuBarReadout.shared.statusItem?.length ?? 0) > 20,
                   "down=\(MenuBarReadout.shared.currentDown) up=\(MenuBarReadout.shared.currentUp) unit=\(MenuBarReadout.shared.currentUnit)")
-            check("menu bar item carries the action menu (S-039)",
+            check("menu bar item carries the action menu",
                   (MenuBarReadout.shared.statusItem?.menu?.items.count ?? 0) >= 3)
             MenuBarReadout.shared.setEnabled(false)
-            check("menu bar item disappears when turned off (S-039)",
+            check("menu bar item disappears when turned off",
                   MenuBarReadout.shared.statusItem == nil)
 
             // Four mutually exclusive display modes: switching tears down every
@@ -704,7 +704,7 @@ enum SelfTest {
                 persist: false
             )
 
-            // S-043: hovering the notch peeks the strip one hint row down
+            // Hovering the notch peeks the strip one hint row down
             // (session totals + a click invite); unhovering retracts it.
             // Frame-driven — drive the hover and poll the panel. Scoped to
             // notchLeft with its own save/restore so the run stays
@@ -734,7 +734,7 @@ enum SelfTest {
                     }
                     try? await Task.sleep(for: .seconds(0.05))
                 }
-                check("hovering the notch peeks the strip one row down (S-043)",
+                check("hovering the notch peeks the strip one row down",
                       peeked && model.peeking,
                       "peeking=\(model.peeking) rest=\(restFrame) now=\(panel.frame)")
                 model.setHovered(false)
@@ -748,7 +748,7 @@ enum SelfTest {
                     }
                     try? await Task.sleep(for: .seconds(0.05))
                 }
-                check("unhovering the notch retracts the peek (S-043)",
+                check("unhovering the notch retracts the peek",
                       restored && !model.peeking,
                       "peeking=\(model.peeking) rest=\(restFrame) now=\(panel.frame)")
             } else {
@@ -764,7 +764,7 @@ enum SelfTest {
                 persist: false
             )
 
-            // S-042: the update pipeline's pure core, with a throwaway key —
+            // The update pipeline's pure core, with a throwaway key —
             // a signed manifest verifies, a tampered one is refused, and the
             // version rule offers strictly newer releases only.
             do {
@@ -778,28 +778,28 @@ enum SelfTest {
                 manifest.signature = try key.signature(
                     for: Data(manifest.canonicalPayload().utf8)).base64EncodedString()
                 let encoded = try JSONEncoder().encode(manifest)
-                check("signed update manifest verifies (S-042)",
+                check("signed update manifest verifies",
                       (try? UpdateManifest.decode(encoded, keys: [pub])) != nil)
                 manifest.url = "https://releases.example.com/NetIsland-9.9.9.zip"
-                check("tampered update manifest is refused (S-042)",
+                check("tampered update manifest is refused",
                       (try? UpdateManifest.decode(try JSONEncoder().encode(manifest), keys: [pub])) == nil)
-                check("update rule is strictly newer (S-042)",
+                check("update rule is strictly newer",
                       UpdateManifest.isNewer("1.2.1", 1, than: "1.2.0", 9)
                           && UpdateManifest.isNewer("1.2.0", 2, than: "1.2.0", 1)
                           && !UpdateManifest.isNewer("1.2.0", 1, than: "1.2.0", 2)
                           && !UpdateManifest.isNewer("1.2.0", 9, than: "1.2.0", 9))
                 #if !APP_STORE
-                check("daily auto-check is due only after 24h (S-042)",
+                check("daily auto-check is due only after 24h",
                       UpdateCenter.autoCheckDue(last: nil)
                           && !UpdateCenter.autoCheckDue(last: Date())
                           && UpdateCenter.autoCheckDue(last: Date().addingTimeInterval(-25 * 60 * 60)))
-                check("selftest never arms the update timer (S-042)",
+                check("selftest never arms the update timer",
                       UpdateCenter.shared.dailyTimer == nil)
                 #endif
 
-                // S-007: the graph axis quantizes to 1/2/5×10ᵏ steps — stable
+                // The graph axis quantizes to 1/2/5×10ᵏ steps — stable
                 // while traffic wiggles inside a step, honest jumps at crossings.
-                check("graph axis ceiling quantizes to 1/2/5 steps (S-007)",
+                check("graph axis ceiling quantizes to 1/2/5 steps",
                       IslandModel.scaledCeilingBytes(4096) == 5000
                           && IslandModel.scaledCeilingBytes(5000) == 5000
                           && IslandModel.scaledCeilingBytes(5001) == 10000
@@ -830,17 +830,17 @@ enum SelfTest {
                 check("on-demand nettop defaults on in telemetry config",
                       model.currentTelemetryConfig().nettopOnlyWhenExpanded)
 
-                // 4. S-032 / S-033: width tier & position preference switch cleanly
+                // 4. Width tier & position preference switch cleanly
                 let savedWidth = model.widthTier
                 let savedPos = model.notchPosition
                 model.setWidthTier(.compact, persist: false)
-                check("S-032 compact width tier narrows flank to 56 pt",
+                check("Compact width tier narrows flank to 56 pt",
                       model.resolvedWidth == .compact && model.activeFlankWidth == 56)
                 model.setWidthTier(.wide, persist: false)
-                check("S-032 wide width tier widens flank to 128 pt",
+                check("Wide width tier widens flank to 128 pt",
                       model.resolvedWidth == .wide && model.activeFlankWidth == 128)
                 model.setNotchPosition(.leftFlank, persist: false)
-                check("S-033 notch position preference applies",
+                check("Notch position preference applies",
                       model.notchPosition == .leftFlank)
                 model.setWidthTier(savedWidth, persist: false)
                 model.setNotchPosition(savedPos, persist: false)
@@ -1001,7 +1001,7 @@ enum SelfTest {
                     check("feedback E2E: zip bundles diagnostics.txt + scrubbed .ips without leaking username", false, "\(error)")
                 }
             } catch {
-                check("update checks built (S-042)", false, "\(error)")
+                check("update checks built", false, "\(error)")
             }
 
             emit(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")

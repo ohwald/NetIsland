@@ -42,7 +42,7 @@ public struct InterfaceSpeed: Sendable, Equatable {
 }
 
 extension Traffic {
-    /// Sum across non-hidden interfaces (S-036 default flank source) without
+    /// Sum across non-hidden interfaces (default flank source) without
     /// double-counting an active VPN session: when a qualifying tunnel is
     /// present (same dominance rules as `active`), the physical NICs are
     /// excluded so the encapsulated copy is not added on top of the tunnel.
@@ -89,7 +89,7 @@ extension Traffic {
 ///
 /// Why not `getifaddrs`: its `if_data` holds only 32-bit counters on macOS and
 /// overflows within hours at gigabit speeds; `NET_RT_IFLIST2` carries
-/// `if_data64` (docs/research/platform.md).
+/// `if_data64`.
 public enum Traffic {
     /// The if_msghdr2 message type in the route table (net/route.h RTM_IFINFO2).
     static let rtmIfInfo2: UInt8 = 0x12

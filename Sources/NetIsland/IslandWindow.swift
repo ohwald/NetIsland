@@ -32,14 +32,14 @@ private struct SettingsCapture: View {
 /// The borderless panel that pins the island over the notch.
 ///
 /// Level `.statusBar` with `canJoinAllSpaces` + `fullScreenAuxiliary` keeps it
-/// above app windows on every Space (docs/research/platform.md, NotchKit
-/// pattern). Frame geometry comes from the notch screen at runtime; nothing
-/// about the notch is hard-coded.
+/// above app windows on every Space (the NotchKit pattern). Frame geometry
+/// comes from the notch screen at runtime; nothing about the notch is
+/// hard-coded.
 @MainActor
 final class GapPassThroughContainer: NSView {
     /// The gap's x range in this view's coordinates.
     var gapRange: Range<CGFloat> = 0..<0
-    /// S-038: the system Live Activity owns the collapsed readout — the
+    /// The system Live Activity owns the collapsed readout — the
     /// whole panel is dead to the mouse so the system pill and the icons
     /// behind stay clickable. The card (expanded) resets this.
     var passThroughAll = false
@@ -206,7 +206,7 @@ final class IslandWindowController: NSObject {
         }
         RunLoop.main.add(dodgeTimer, forMode: .common)
         self.dodgeTimer = dodgeTimer
-        // S-034: a frontmost switch swaps the app-menu run instantly — the
+        // A frontmost switch swaps the app-menu run instantly — the
         // run's width is the left flank's constraint, so remeasure NOW
         // instead of waiting the 5 s poll. The poll stays as the backstop
         // for slower changes (clock width, indicators, Live Activities).
@@ -464,7 +464,7 @@ final class IslandWindowController: NSObject {
     /// Polls macOS's "show hidden menu bar items" toggle while the matching
     /// Settings switch is on.
     private var overflowTimer: Timer?
-    /// Fires the dodge remeasure on frontmost switches (S-034) — the app
+    /// Fires the dodge remeasure on frontmost switches — the app
     /// menu run, the left flank's constraint, changes with the frontmost app.
     private var frontmostObserver: NSObjectProtocol?
     /// Ask for Accessibility at most once per launch when the AX read is
@@ -585,7 +585,7 @@ final class IslandWindowController: NSObject {
         container.passThroughAll = !model.displayMode.showsNSPanelFlanks && !model.expanded
     }
 
-    /// Re-syncs width tier and position preference immediately (S-032 / S-033).
+    /// Re-syncs width tier and position preference immediately.
     private func applyNotchLayoutPreferenceChange() {
         guard let panel, !model.expanded,
               let screen = (panel.screen ?? Self.notchScreen ?? NSScreen.main) else { return }
@@ -678,8 +678,8 @@ final class IslandWindowController: NSObject {
             model.setResolvedWidth(width)
             applyLayout((dodge: dodge, leftOnly: leftOnly), panel: panel, on: screen)
         case .suppress:
-            // The frontmost app's menus reach the flank: the speeds yield
-            // (S-034). The frame stays — an empty surface is invisible and
+            // The frontmost app's menus reach the flank: the speeds yield.
+            // The frame stays — an empty surface is invisible and
             // the next clearing tick re-applies through the debounce.
             model.setFlanksSuppressed(true)
         case .hold:
@@ -688,7 +688,7 @@ final class IslandWindowController: NSObject {
         updateGapRange()
     }
 
-    /// The icon-run sources, MERGED (S-031): per-app `AXExtrasMenuBar`
+    /// The icon-run sources, MERGED: per-app `AXExtrasMenuBar`
     /// (macOS 26–27.1's primary source; on 27.2 only some third-party apps —
     /// 微信, live probe — still expose their own items) plus the MenuBarAgent
     /// composite chain (27.0+, every visible item including the system ones

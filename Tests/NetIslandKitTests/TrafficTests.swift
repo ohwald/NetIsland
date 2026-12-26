@@ -4,7 +4,7 @@ import Foundation
 
 struct SpeedFormatTests {
     @Test func formatTable() {
-        // The story's acceptance table (S-003).
+        // The story's acceptance table.
         #expect(SpeedFormat.format(0) == ("0.0", "KB/s"))
         #expect(SpeedFormat.format(999.9 * 1000) == ("999.9", "KB/s"))
         #expect(SpeedFormat.format(1_000_000) == ("1.0", "MB/s"))
@@ -176,7 +176,7 @@ struct TrafficTests {
     }
 
     @Test func totalSumsVisibleInterfacesAndSkipsHidden() {
-        // S-036 default flank source: a mixed setup reads as one total; the
+        // Default flank source: a mixed setup reads as one total; the
         // hidden interfaces (loopback, AirDrop) never leak into the sum.
         let speeds = [
             InterfaceSpeed(name: "en0", bytesInPerSecond: 100, bytesOutPerSecond: 50),
@@ -215,7 +215,7 @@ struct TrafficTests {
     @Test func backgroundTunnelsDoNotHijackBusyPhysical() {
         // macOS keeps system utuns alive with 1 KiB heartbeats. A tunnel only
         // a fraction as busy as the physical NIC must not take the display —
-        // S-024 regression (measured en0=292 KB/s vs utun6=7 KB/s).
+        // Regression (measured en0=292 KB/s vs utun6=7 KB/s).
         let speeds = [
             InterfaceSpeed(name: "utun3", bytesInPerSecond: 500, bytesOutPerSecond: 400),
             InterfaceSpeed(name: "utun5", bytesInPerSecond: 4_000, bytesOutPerSecond: 4_000),

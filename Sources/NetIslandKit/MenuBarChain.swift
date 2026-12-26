@@ -8,8 +8,7 @@ import CoreGraphics
 /// of them, but the hidden items' frames are PARKED: they stack in a pile
 /// left of the overflow toggle, overlapping each other and grazing the
 /// cutout, while the visible icons tile without touching (8–16 pt gaps —
-/// live probe 2026-11-15, docs/research/platform.md). Two rules separate
-/// the populations:
+/// live probe 2026-11-15). Two rules separate the populations:
 ///
 /// 1. drop frames intersecting the cutout zone;
 /// 2. drop frames with a positive-area overlap on ANY other frame (parked

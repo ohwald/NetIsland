@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Corner radii. Values are category-standard for notch islands:
 /// concave "ears" that blend into the notch and a convex bottom
-/// (see docs/research/design.md, NotchShape measurements).
+/// (from NotchShape measurements).
 /// Never hard-code a radius in a view.
 nonisolated enum Radius {
     /// Chips and key caps.
