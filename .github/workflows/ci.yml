@@ -8,7 +8,9 @@ on:
 jobs:
   test:
     name: Test & checks (macOS)
-    runs-on: macos-15
+    # The package needs Swift tools 6.2 and the macOS 26 SDK; the macos-15
+    # image ships Swift 6.1 and could not even read the manifest.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
