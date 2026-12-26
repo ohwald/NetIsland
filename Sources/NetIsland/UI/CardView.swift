@@ -130,7 +130,7 @@ struct CardView: View {
         let peak = SpeedFormat.format(model.peakSpeed, unit: model.speedUnit)
         return VStack(alignment: .leading, spacing: Space.sm) {
             sectionHeader("Speed")
-            GraphLegend(peak: "\(peak.value) \(peak.unit)")
+            GraphLegend(peak: "\(peak.value) \(peak.unit)", window: model.graphWindowLabel)
             TrafficGraph(model: model)
                 .frame(height: 88)
                 .allowsHitTesting(false)

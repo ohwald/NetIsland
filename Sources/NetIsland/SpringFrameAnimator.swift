@@ -12,6 +12,10 @@ import AppKit
 final class SpringFrameAnimator {
     private weak var panel: NSPanel?
     private var link: CADisplayLink?
+    /// Safety fallback when WindowServer pauses `CADisplayLink` (display
+    /// sleep, screen lock, headless CI): if no tick lands within one response
+    /// window, snap cleanly to `target` so the panel never stays stuck.
+    private var stallTimer: Timer?
     private var response: Double = Motion.springResponse
     private var damping: Double = Motion.springDamping
     private var position: [Double] = [0, 0, 0, 0]   // x, y, width, height
@@ -46,15 +50,49 @@ final class SpringFrameAnimator {
         if link == nil {
             // macOS constructs CADisplayLink through NSScreen (the plain
             // target/selector factory is iOS-only).
-            guard let screen = NSScreen.main else { return }
+            guard let screen = panel.screen ?? NSScreen.main else {
+                panel.setFrame(to, display: true)
+                let finish = self.onFinish
+                self.onFinish = nil
+                finish?()
+                return
+            }
             let link = screen.displayLink(target: self, selector: #selector(step(_:)))
             link.add(to: .main, forMode: .common)
             self.link = link
         }
+        armStallFallback()
+    }
+
+    private func armStallFallback() {
+        stallTimer?.invalidate()
+        let timeout = max(response, 0.25)
+        let timer = Timer(timeInterval: timeout, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.finishImmediately() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        stallTimer = timer
+    }
+
+    private func finishImmediately() {
+        stallTimer?.invalidate()
+        stallTimer = nil
+        link?.invalidate()
+        link = nil
+        velocity = [0, 0, 0, 0]
+        lastTimestamp = 0
+        let rect = NSRect(x: target[0], y: target[1],
+                          width: max(target[2], 1), height: max(target[3], 1))
+        let finish = onFinish
+        onFinish = nil
+        panel?.setFrame(rect, display: true)
+        finish?()
     }
 
     /// Stops any flight; the frame stays wherever integration left it.
     func stop() {
+        stallTimer?.invalidate()
+        stallTimer = nil
         link?.invalidate()
         link = nil
         velocity = [0, 0, 0, 0]
@@ -63,6 +101,8 @@ final class SpringFrameAnimator {
     }
 
     @objc private func step(_ link: CADisplayLink) {
+        stallTimer?.invalidate()
+        stallTimer = nil
         let dt = lastTimestamp == 0
             ? 1 / 120
             : min(max(link.targetTimestamp - lastTimestamp, 1 / 240), 1 / 30)

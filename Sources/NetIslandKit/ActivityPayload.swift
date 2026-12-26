@@ -43,6 +43,11 @@ public struct LiveActivityNetworkIntel: Codable, Hashable, Sendable {
     public var graphCeiling: Int?
     /// User's chosen accent RGB hex from Settings > Appearance (nil = system blue).
     public var accentHex: UInt32?
+    /// Formatted peak speed matching the user's `SpeedUnit` preference (e.g.
+    /// "940.0 Mbps" or "18.4 MB/s"); nil on older payloads falls back locally.
+    public var peakText: String?
+    /// Sampling cadence in seconds (1, 3, or 5); nil defaults to 1 s.
+    public var sampleIntervalSeconds: Int?
     public var geoShares: [LiveActivityShare]
     public var appShares: [LiveActivityShare]
     public var domainShares: [LiveActivityShare]
@@ -69,6 +74,8 @@ public struct LiveActivityNetworkIntel: Codable, Hashable, Sendable {
         graphStep: Int? = nil,
         graphCeiling: Int? = nil,
         accentHex: UInt32? = nil,
+        peakText: String? = nil,
+        sampleIntervalSeconds: Int? = nil,
         geoShares: [LiveActivityShare],
         appShares: [LiveActivityShare],
         domainShares: [LiveActivityShare],
@@ -94,10 +101,33 @@ public struct LiveActivityNetworkIntel: Codable, Hashable, Sendable {
         self.graphStep = graphStep
         self.graphCeiling = graphCeiling
         self.accentHex = accentHex
+        self.peakText = peakText
+        self.sampleIntervalSeconds = sampleIntervalSeconds
         self.geoShares = geoShares
         self.appShares = appShares
         self.domainShares = domainShares
         self.protocolShares = protocolShares
+    }
+
+    /// Compact span label for the 60-sample window (e.g. "60 s", "3 m", "5 m").
+    public var windowSpanLabel: String {
+        Self.formatWindowSpan(seconds: max(sampleIntervalSeconds ?? 1, 1) * 60)
+    }
+
+    /// Left-edge axis label for the 60-sample sparkline (e.g. "-60 s", "-3 m").
+    public var windowLeftLabel: String { "-\(windowSpanLabel)" }
+
+    /// Midpoint axis label for the 60-sample sparkline (e.g. "-30 s", "-90 s", "-2.5 m").
+    public var windowMidLabel: String {
+        let half = max(sampleIntervalSeconds ?? 1, 1) * 30
+        if half < 120 { return "-\(half) s" }
+        if half % 60 == 0 { return "-\(half / 60) m" }
+        return String(format: "-%.1f m", Double(half) / 60.0)
+    }
+
+    public static func formatWindowSpan(seconds: Int) -> String {
+        if seconds >= 120, seconds % 60 == 0 { return "\(seconds / 60) m" }
+        return "\(seconds) s"
     }
 }
 

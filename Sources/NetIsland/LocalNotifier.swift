@@ -11,11 +11,27 @@ import UserNotifications
 /// one alert toggle in Settings. Safely no-ops outside a bundled `.app` or
 /// during automation (`Snapshot` / `SelfTest`).
 @MainActor
-final class LocalNotifier {
+final class LocalNotifier: NSObject, UNUserNotificationCenterDelegate {
     static let shared = LocalNotifier()
     private nonisolated static let log = Logger(subsystem: "com.nux.netisland", category: "notifications")
 
     private var evaluator = NetworkAlertEvaluator()
+    private var delegateInstalled = false
+
+    /// Registers `self` as the notification center delegate so local banners
+    /// still appear even when NetIsland's Settings or Card is frontmost.
+    private func ensureDelegate() {
+        guard !delegateInstalled, Self.canUseNotificationCenter else { return }
+        UNUserNotificationCenter.current().delegate = self
+        delegateInstalled = true
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .sound]
+    }
 
     /// True only when running inside a proper `.app` bundle and not under
     /// automated test/snapshot harnesses. Calling `UNUserNotificationCenter.current()`
@@ -40,6 +56,7 @@ final class LocalNotifier {
     /// a notification toggle in Settings.
     func requestAuthorizationIfNeeded() async -> Bool {
         guard Self.canUseNotificationCenter else { return false }
+        ensureDelegate()
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         switch settings.authorizationStatus {
@@ -91,6 +108,7 @@ final class LocalNotifier {
 
     private func post(_ event: NetworkAlertEvent) {
         guard Self.canUseNotificationCenter else { return }
+        ensureDelegate()
         let content = UNMutableNotificationContent()
         content.sound = .default
 

@@ -837,8 +837,13 @@ final class IslandModel {
         speedWindow.reduce(0.0) { max($0, max($1.down, $1.up)) }
     }
 
-    /// The newest 60 samples: the minute the graphs show.
+    /// The newest 60 samples: the rolling window the graphs show.
     var speedWindow: ArraySlice<SpeedSample> { history.suffix(60) }
+
+    /// Compact span label for the 60-sample window ("60 s", "3 m", "5 m").
+    var graphWindowLabel: String {
+        LiveActivityNetworkIntel.formatWindowSpan(seconds: refreshInterval.rawValue * 60)
+    }
 
     /// Slots in the capsule panel's graph ring. The panel animates by
     /// morphing each shape from the previous push, so every sample must keep
@@ -1228,6 +1233,7 @@ final class IslandModel {
             sinceText = "boot"
         }
 
+        let peak = SpeedFormat.format(peakSpeed, unit: speedUnit)
         let intel = LiveActivityNetworkIntel(
             bearer: bearer.rawValue,
             bearerMetered: bearer.isMetered,
@@ -1247,6 +1253,8 @@ final class IslandModel {
             graphUp: graphRing(\.up),
             graphCeiling: Int((graphCeiling / 1024).rounded()),
             accentHex: ThemeStore.shared.theme.shades?.base,
+            peakText: "\(peak.value) \(peak.unit)",
+            sampleIntervalSeconds: refreshInterval.rawValue,
             geoShares: geoShares.map { .init(label: $0.label, percent: $0.percent) },
             appShares: telemetry.appShares.map { .init(label: $0.label, percent: $0.percent) },
             domainShares: telemetry.domainShares.map { .init(label: $0.label, percent: $0.percent) },

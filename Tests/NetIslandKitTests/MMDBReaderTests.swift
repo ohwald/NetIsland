@@ -72,7 +72,6 @@ private struct TestMMDBBuilder {
         }
 
         // 4. Serialize the tree.
-        let nodeSize = recordSize * 2 / 8
         let recordBytes = recordSize / 8
         var tree = Data()
         for node in nodes {

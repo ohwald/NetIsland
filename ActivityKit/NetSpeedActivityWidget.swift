@@ -350,7 +350,7 @@ private struct NetworkExpandedInset: View {
                         .foregroundStyle(IslandTokens.ink)
                 }
                 Spacer(minLength: 4)
-                Text("Peak \(Self.formatPeak(kbPerSec: peakKB))")
+                Text("Peak \(net?.peakText ?? Self.formatPeak(kbPerSec: peakKB))")
                     .font(.system(size: 10, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(IslandTokens.secondary)
@@ -358,14 +358,15 @@ private struct NetworkExpandedInset: View {
 
             SparklineView(down: down, up: up, tick: net?.graphTick,
                           step: net?.graphStep, ceilingKB: net?.graphCeiling,
+                          intervalSeconds: net?.sampleIntervalSeconds ?? 1,
                           accent: accent)
                 .frame(maxWidth: .infinity)
                 .frame(height: 60)
 
             HStack {
-                Text("-60 s")
+                Text(net?.windowLeftLabel ?? "-60 s")
                 Spacer()
-                Text("-30 s")
+                Text(net?.windowMidLabel ?? "-30 s")
                 Spacer()
                 Text("Now")
             }
@@ -621,6 +622,9 @@ private struct SparklineView: View {
     let step: Int?
     /// Sticky axis ceiling in KB/s from the model; nil falls back locally.
     let ceilingKB: Int?
+    /// Sampling cadence in seconds (1, 3, or 5) so the conveyor glides at 1 slot
+    /// per sampling interval.
+    let intervalSeconds: Int
     let accent: Color
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -654,8 +658,8 @@ private struct SparklineView: View {
         // would make every point rise or fall to its neighbour's value; the
         // ring keeps each sample in a segment of its own, so the morph is a
         // rigid slide. A sliding push advanced `step` samples and slides
-        // `step` seconds: one slot per second, whatever the pacing.
-        .animation(slide ? .linear(duration: Double(step ?? 1)) : nil, value: tick)
+        // `step * intervalSeconds` seconds: one slot per sampling interval.
+        .animation(slide ? .linear(duration: Double((step ?? 1) * max(intervalSeconds, 1))) : nil, value: tick)
     }
 
     /// One view per ring slot, holding the piece from its sample to the next

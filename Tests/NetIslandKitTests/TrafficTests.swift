@@ -365,4 +365,41 @@ struct AddressTests {
         #expect(t.headline?.bytesInPerSecond == 300_000)
         #expect(t.flankRows.count == 2)
     }
+
+    @Test func activityPayloadWindowLabelsAndPeakText() throws {
+        func intel(interval: Int?, peak: String?) -> LiveActivityNetworkIntel {
+            LiveActivityNetworkIntel(
+                bearer: "wifi", bearerMetered: false,
+                vpnActive: false, vpnInterface: "", vpnPercent: 0,
+                latencyMs: nil, latencyRange: "", latencySpike: false,
+                activeConnections: 0, lens: 0, confirmingReset: false,
+                sessionSince: "boot", totalDown: "0 KB", totalUp: "0 KB",
+                graphDown: [], graphUp: [],
+                peakText: peak, sampleIntervalSeconds: interval,
+                geoShares: [], appShares: [], domainShares: [], protocolShares: []
+            )
+        }
+        let one = intel(interval: 1, peak: "940.0 Mbps")
+        #expect(one.windowSpanLabel == "60 s")
+        #expect(one.windowLeftLabel == "-60 s")
+        #expect(one.windowMidLabel == "-30 s")
+
+        let three = intel(interval: 3, peak: nil)
+        #expect(three.windowSpanLabel == "3 m")
+        #expect(three.windowLeftLabel == "-3 m")
+        #expect(three.windowMidLabel == "-90 s")
+
+        let five = intel(interval: 5, peak: "12.5 MB/s")
+        #expect(five.windowSpanLabel == "5 m")
+        #expect(five.windowLeftLabel == "-5 m")
+        #expect(five.windowMidLabel == "-2.5 m")
+
+        // Archived payloads without the new optional fields default to 1 s.
+        let legacy = intel(interval: nil, peak: nil)
+        #expect(legacy.windowSpanLabel == "60 s")
+        let encoded = try JSONEncoder().encode(one)
+        let decoded = try JSONDecoder().decode(LiveActivityNetworkIntel.self, from: encoded)
+        #expect(decoded.peakText == "940.0 Mbps")
+        #expect(decoded.sampleIntervalSeconds == 1)
+    }
 }

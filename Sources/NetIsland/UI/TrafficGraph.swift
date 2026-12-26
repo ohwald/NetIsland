@@ -26,12 +26,13 @@ struct TrafficGraph: View {
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 } else {
                     TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !flowing)) { timeline in
-                        // Elapsed fraction of the current second feeds ONLY the
-                        // offset: between samples the path geometry is frozen,
-                        // so the strip glides left linearly and peaks never
-                        // morph. No Animation API — phase is the clock.
+                        // Elapsed fraction of the current sample interval feeds
+                        // ONLY the offset: between samples the path geometry is
+                        // frozen, so the strip glides left linearly at 1 slot
+                        // per interval regardless of 1 s / 3 s / 5 s cadence.
+                        let interval = max(model.refreshInterval.seconds, 0.1)
                         let fraction = flowing
-                            ? min(max(timeline.date.timeIntervalSince(model.lastSampleDateForGraph ?? timeline.date), 0), 1)
+                            ? min(max(timeline.date.timeIntervalSince(model.lastSampleDateForGraph ?? timeline.date) / interval, 0), 1)
                             : 0
                         ZStack {
                             curve(\.down, width: geo.size.width, height: geo.size.height)
@@ -52,7 +53,7 @@ struct TrafficGraph: View {
     /// One-line summary so VoiceOver can describe a chart it cannot see.
     private var spokenSummary: String {
         let peak = SpeedFormat.format(model.peakSpeed, unit: model.speedUnit)
-        return "Speed over the last 60 seconds. Peak \(peak.value) \(peak.unit)."
+        return "Speed over the last \(model.graphWindowLabel). Peak \(peak.value) \(peak.unit)."
     }
 
     /// Direction themes color each curve its own hue; Ink keeps the accent
@@ -94,6 +95,7 @@ struct TrafficGraph: View {
 /// opacity alone — arrows always carry the direction.
 struct GraphLegend: View {
     let peak: String
+    var window: String = "60 s"
 
     var body: some View {
         HStack(spacing: Space.sm) {
@@ -101,7 +103,7 @@ struct GraphLegend: View {
             legend("↑", Palette.separatesDirections ? Palette.upOnIsland : Palette.accent.opacity(0.45))
             Spacer()
             Text("Peak \(peak)").font(.caption).foregroundStyle(Surface.islandSecondary)
-            Text("60 s").font(.caption).foregroundStyle(Surface.islandSecondary)
+            Text(window).font(.caption).foregroundStyle(Surface.islandSecondary)
         }
         .font(.system(size: 11, weight: .medium))
     }
