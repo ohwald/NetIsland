@@ -380,12 +380,17 @@ private struct PeekHintRow: View {
     let model: IslandModel
 
     var body: some View {
-        let down = SpeedFormat.format(model.totalsIn)
-        let up = SpeedFormat.format(model.totalsOut)
+        let down = SpeedFormat.format(model.download)
         HStack(spacing: Space.sm) {
-            Text("\(down.value) \(down.unit) ↓   \(up.value) \(up.unit) ↑")
+            Text("\(down.value) \(down.unit) ↓")
                 .font(.system(size: 10, weight: .medium).monospacedDigit())
                 .foregroundStyle(Surface.islandSecondary)
+            if let region = model.region, !region.city.isEmpty {
+                Text("\(region.city) \(region.countryCode.uppercased()) \(CardView.flag(for: region.countryCode))")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Surface.islandSecondary)
+                    .lineLimit(1)
+            }
             Spacer(minLength: Space.sm)
             Label("Click to expand", systemImage: "chevron.down")
                 .font(.system(size: 10, weight: .semibold))
