@@ -432,7 +432,12 @@ enum SelfTest {
                 ", controlcenter = \(AXExtras.targetTrusted("com.apple.controlcenter"))")
             emit("AX overflow identifiers (all displays) = \(AXExtras.overflowIdentifiers())")
             emit("AX grant probe: \(AXExtras.grantProbe())")
-            #if canImport(ActivityKit)
+            // Both guards are needed: the overlay flag keeps the code out of a
+            // pre-27.3 SDK build (the macOS 26 SDK marks `ActivityAuthorizationInfo`
+            // unavailable on macOS, which `#available` cannot lift), and
+            // `#available` satisfies the 27.3 SDK, where the type is newer
+            // than the deployment target.
+            #if ACTIVITYKIT_OVERLAY
             if #available(macOS 27.3, *) {
                 emit("ActivityKit areActivitiesEnabled = \(ActivityAuthorizationInfo().areActivitiesEnabled)")
                 emit("App plist NSSupportsLiveActivities = " +
