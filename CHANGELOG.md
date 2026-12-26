@@ -3,7 +3,7 @@
 All notable changes to NetIsland are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.6] - 2026-12-26
 
 ### Added
 - `tools/release.sh` cuts a release in one command — build, notarize,
@@ -48,6 +48,8 @@ All notable changes to NetIsland are documented here. The format follows
   `stats/downloads.csv`.
 - `CONTRIBUTING.md` and a refreshed `ARCHITECTURE.md`.
 - Site i18n repair and a `make_dmg.sh` version fix.
+- The site lists usage history, local alerts, the notch peek, and the
+  refresh interval.
 
 ### Changed
 - NetIsland no longer keeps the Mac awake. Since 0.1 it held a
@@ -85,6 +87,12 @@ All notable changes to NetIsland are documented here. The format follows
   the row did nothing.
 - VoiceOver: the labels of the live readouts no longer change every
   second; the numbers ride in the value.
+- The site never loaded `i18n.js`. The Chinese page showed a stale copy
+  from `app.js`: no notarization, a build command as the install step,
+  and a DMG that does not exist. The page now has one dictionary, two
+  checks fail if a second one returns, and the copy names the Dynamic
+  Island for the 3-second cadence, the versioned zip, and when
+  Accessibility is used.
 
 ## [0.5] - 2026-12-26
 
@@ -121,7 +129,7 @@ All notable changes to NetIsland are documented here. The format follows
 - Initial public release: notch flanks, expanded detail card, menu bar
   readout.
 
-[Unreleased]: https://github.com/ohwald/NetIsland/compare/v0.5...HEAD
+[0.6]: https://github.com/ohwald/NetIsland/compare/v0.5...v0.6
 [0.5]: https://github.com/ohwald/NetIsland/compare/v0.4...v0.5
 [0.4]: https://github.com/ohwald/NetIsland/compare/v0.3...v0.4
 [0.3]: https://github.com/ohwald/NetIsland/compare/v0.2...v0.3
