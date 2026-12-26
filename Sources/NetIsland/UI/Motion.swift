@@ -60,6 +60,8 @@ nonisolated enum Motion {
     /// occasional text changes 200–250 ms). The number rolls, the unit
     /// suffix never does.
     /// Apply as `.contentTransition(.numericText())` + `.animation(numberRoll, value:)`.
+    /// Do not use this on the 1 Hz collapsed readout: `numericText` keeps
+    /// CoreGraphics glyph bitmaps alive for every digit change.
     static let numberRoll: Animation? = .snappy(duration: 0.25)
 
     /// Inserted content (card rows, feedback swaps) fades in with `appear`

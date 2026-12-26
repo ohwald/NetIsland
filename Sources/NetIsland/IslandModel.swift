@@ -1178,15 +1178,17 @@ final class IslandModel {
         if !isReady { isReady = true }
         everActive = tick.everActive
         if interfaces != tick.interfaces { interfaces = tick.interfaces }
-        rawTotalsIn = tick.rawTotalsIn
-        rawTotalsOut = tick.rawTotalsOut
+        if rawTotalsIn != tick.rawTotalsIn { rawTotalsIn = tick.rawTotalsIn }
+        if rawTotalsOut != tick.rawTotalsOut { rawTotalsOut = tick.rawTotalsOut }
         // The kernel counters reset on reboot or interface reattach: a raw
         // total below the baseline re-anchors it, so the displayed total
         // never goes negative.
         if rawTotalsIn < totalsBaselineIn { totalsBaselineIn = rawTotalsIn }
         if rawTotalsOut < totalsBaselineOut { totalsBaselineOut = rawTotalsOut }
-        totalsIn = max(0, rawTotalsIn - totalsBaselineIn)
-        totalsOut = max(0, rawTotalsOut - totalsBaselineOut)
+        let nextTotalsIn = max(0, rawTotalsIn - totalsBaselineIn)
+        let nextTotalsOut = max(0, rawTotalsOut - totalsBaselineOut)
+        if totalsIn != nextTotalsIn { totalsIn = nextTotalsIn }
+        if totalsOut != nextTotalsOut { totalsOut = nextTotalsOut }
         if tick.deltaIn > 0 || tick.deltaOut > 0 {
             let nowDate = Date()
             usageLedger.record(bytesIn: tick.deltaIn, bytesOut: tick.deltaOut, at: nowDate)
@@ -1211,23 +1213,29 @@ final class IslandModel {
         if flankRows != tick.flankRows { flankRows = tick.flankRows }
         guard let active = tick.active, let headline = tick.headline else {
             // Nothing moved on any interface: keep the interface name.
-            download = 0
-            upload = 0
-            downloadTier = SpeedTier.resolve(download, previous: downloadTier)
-            uploadTier = SpeedTier.resolve(upload, previous: uploadTier)
+            publishHeadline(down: 0, up: 0)
             recordSample(SpeedSample(down: 0, up: 0))
             publishSystemIsland()
             publishMenuBar()
             return
         }
-        download = headline.bytesInPerSecond
-        upload = headline.bytesOutPerSecond
-        downloadTier = SpeedTier.resolve(download, previous: downloadTier)
-        uploadTier = SpeedTier.resolve(upload, previous: uploadTier)
+        publishHeadline(down: headline.bytesInPerSecond, up: headline.bytesOutPerSecond)
         if interfaceName != active.name { interfaceName = active.name }
         recordSample(SpeedSample(down: download, up: upload))
         publishSystemIsland()
         publishMenuBar()
+    }
+
+    /// Publishes the collapsed/card headline only when a value changed.
+    /// `@Observable` notifies on assignment even when the new value equals
+    /// the old one, and this runs once a second for as long as the app is open.
+    private func publishHeadline(down: Double, up: Double) {
+        if download != down { download = down }
+        if upload != up { upload = up }
+        let nextDownTier = SpeedTier.resolve(download, previous: downloadTier)
+        let nextUpTier = SpeedTier.resolve(upload, previous: uploadTier)
+        if downloadTier != nextDownTier { downloadTier = nextDownTier }
+        if uploadTier != nextUpTier { uploadTier = nextUpTier }
     }
 
     /// How often the interface addresses are re-read between network

@@ -22,9 +22,18 @@ enum AXExtras {
     /// Per-target verdict under the 27.3 scoped model: a process-level
     /// `trusted` can stay false while specific targets answer reads, and a
     /// scoped grant ("Choose Apps") authorizes only the listed targets.
+    ///
+    /// The scoped option is a macOS 27.3 API. On earlier releases HIServices
+    /// does not know the key: when this process is not yet Accessibility-
+    /// trusted, the lookup yields NULL and `CFGetTypeID` is called without a
+    /// nil check (`EXC_BAD_ACCESS` at `0x8`). Those releases only support the
+    /// process-level verdict, which is what `AXIsProcessTrusted()` returns.
     static func targetTrusted(_ bundleID: String) -> Bool {
-        AXIsProcessTrustedWithOptions(
-            ["AXTrustedCheckOptionTargetBundleIdentifier": bundleID] as CFDictionary)
+        if #available(macOS 27.3, *) {
+            return AXIsProcessTrustedWithOptions(
+                ["AXTrustedCheckOptionTargetBundleIdentifier": bundleID] as CFDictionary)
+        }
+        return AXIsProcessTrusted()
     }
 
     /// 27.3 grant canaries: cross-app reads that must answer under a valid
