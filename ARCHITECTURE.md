@@ -103,8 +103,29 @@ ActivityKit/ (macOS 27.3+ SDK only, compiled via build.sh)
   `manifest.releaseURL.host == feedURL.host`; `UpdateTrust` verifies the
   Ed25519 signature over the zip URL before any install; the feed lives on
   the canonical GitHub Releases host. Unsigned or re-hosted manifests fail
-  verification, which is also why no proxy may rewrite the feed. Store
-  builds remove the updater entirely.
+  verification, which is also why no proxy may rewrite the feed, and
+  `UpdateInstaller` refuses an update whose Team Identifier differs from
+  the running copy's. Store builds remove the updater entirely.
+- **The app never keeps the Mac awake.** `IslandModel.start()` holds
+  `.userInitiatedAllowingIdleSystemSleep` and nothing stronger.
+  `.userInitiated` includes `idleSystemSleepDisabled`; it held a
+  `PreventUserIdleSystemSleep` assertion from 0.1 to 0.6. Check with
+  `pmset -g assertions`.
+- **Tests and captures leave the person's data alone.** The self-test
+  journals every Settings key it writes (`SettingsJournal`) and the next
+  launch restores them if the run dies; its traffic fixtures go to a
+  throwaway usage ledger (`APP_USAGE_STORE`). A capture run
+  (`tools/snap.sh`) shows seeded documentation values only: no real
+  address, location, network name or usage history may reach an image that
+  is published.
+- **A release is notarized or it does not exist.** `tools/release.sh` is
+  the way to produce release assets. It refuses a build that is not signed
+  with a Developer ID certificate under the hardened runtime, or that
+  Apple did not accept, and verifies the manifest with the keys compiled
+  into the app.
+- **Nothing identifies a Mac in this repo.** Fixtures and captures use RFC
+  5737 and RFC 3849 addresses, a fictional city, and locally administered
+  MAC addresses.
 
 ## Seams
 
