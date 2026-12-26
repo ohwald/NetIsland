@@ -235,8 +235,10 @@ struct IslandView: View {
                     Text(compactReadout.value)
                         .fontWeight(hot ? .bold : .semibold)
                         .foregroundStyle(ink)
-                        .contentTransition(animating ? .numericText() : .identity)
-                        .animation(animating ? Motion.numberRoll : nil, value: compactReadout.value)
+                        // Identity, not numericText: the collapsed readout
+                        // changes every second, and the digit-roll display
+                        // list retains CoreGraphics glyph bitmaps.
+                        .contentTransition(.identity)
                         .fixedSize(horizontal: true, vertical: false)
                     Text(compactReadout.unit)
                         .foregroundStyle(mutedInk(materialized: materialized))
@@ -250,8 +252,7 @@ struct IslandView: View {
                         Text(formatted.value)
                             .fontWeight(hot ? .bold : .semibold)
                             .foregroundStyle(ink)
-                            .contentTransition(animating ? .numericText() : .identity)
-                            .animation(animating ? Motion.numberRoll : nil, value: formatted.value)
+                            .contentTransition(.identity)
                             .fixedSize(horizontal: true, vertical: false)
                     }
                     .frame(width: Island.flankPairWidth, alignment: fieldAlignment)
@@ -276,8 +277,7 @@ struct IslandView: View {
                             Text(formatted.value)
                                 .fontWeight(hot ? .bold : .semibold)
                                 .foregroundStyle(ink)
-                                .contentTransition(animating ? .numericText() : .identity)
-                                .animation(animating ? Motion.numberRoll : nil, value: formatted.value)
+                                .contentTransition(.identity)
                                 .fixedSize(horizontal: true, vertical: false)
                         }
                         .frame(width: Island.flankPairWidth, alignment: fieldAlignment)
@@ -355,8 +355,7 @@ struct IslandView: View {
                     .fontWeight(hot ? .bold : .semibold)
                     .foregroundStyle(dimmed ? mutedInk(materialized: false)
                                      : (hot ? direction.adaptive : Surface.islandText))
-                    .contentTransition(animating ? .numericText() : .identity)
-                    .animation(animating ? Motion.numberRoll : nil, value: formatted.value)
+                    .contentTransition(.identity)
                 Text(formatted.unit).foregroundStyle(mutedInk(materialized: false))
             }
         }

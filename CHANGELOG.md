@@ -5,6 +5,14 @@ All notable changes to NetIsland are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- The collapsed speed readout no longer grows memory for as long as the app
+  stays open. Digits update in place, and a sample whose download, upload,
+  or totals did not change no longer redraws the island.
+- `--selftest` no longer crashes on macOS before 27.3 when the app is not
+  yet trusted for Accessibility. The scoped per-app trust check runs only
+  on macOS 27.3 or later; earlier releases use the process-level verdict.
+
 ### Changed
 - NetIsland is presented as a Dynamic Island app for macOS 27.3 or later:
   the README, the site, and the repository description say so. The build is
