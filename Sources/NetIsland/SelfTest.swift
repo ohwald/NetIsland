@@ -524,6 +524,8 @@ enum SelfTest {
             // Per-direction units on mixed speeds (18.6 MB/s down + 3.1 KB/s up)
             let mixedA = [InterfaceCounters(name: "en0", bytesIn: 0, bytesOut: 0)]
             let mixedB = [InterfaceCounters(name: "en0", bytesIn: 18_600_000, bytesOut: 3_100)]
+            let unitBeforeByteFixture = model.speedUnit
+            model.setSpeedUnit(.autoBytes, persist: false)
             model.apply(previous: mixedA, now: mixedB, elapsed: 1)
             check("system-island splits units per direction (18.6 MB/s + 3.1 KB/s)",
                   lastSnapshot?.down == "18.6" && lastSnapshot?.downUnit == "MB/s"
@@ -534,6 +536,7 @@ enum SelfTest {
                       && lastSnapshot?.minimalDigits == "19"
                       && lastSnapshot?.minimalUnit == "M",
                   "min=\(lastSnapshot?.minimalArrow ?? "")\(lastSnapshot?.minimalDigits ?? "")\(lastSnapshot?.minimalUnit ?? "")")
+            model.setSpeedUnit(unitBeforeByteFixture, persist: false)
             // Sticky ceiling — rises instantly for a burst, holds
             // while the burst stays in the window, decays one quantized
             // step only after 15 s of the window idling well below it.
@@ -650,8 +653,8 @@ enum SelfTest {
             check("menu bar item appears with the other icons",
                   MenuBarReadout.shared.statusItem?.button != nil)
             model.apply(previous: idleNow, now: busy, elapsed: 1)
-            let expectDown = SpeedFormat.format(model.download)
-            let expectUp = SpeedFormat.format(model.upload)
+            let expectDown = SpeedFormat.format(model.download, unit: model.speedUnit)
+            let expectUp = SpeedFormat.format(model.upload, unit: model.speedUnit)
             check("menu bar item shows the live speeds",
                   MenuBarReadout.shared.currentDown == expectDown.value
                       && MenuBarReadout.shared.currentUp == expectUp.value

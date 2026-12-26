@@ -61,12 +61,15 @@ struct NetworkServicesSettings: View {
     var body: some View {
         Toggle("Public IP & region", isOn: $publicIPEnabled)
             .help("Off by default. Fetches your public IP and region from an HTTPS JSON endpoint you provide. Responses stay in memory only.")
-            .onChange(of: publicIPEnabled) { _, _ in
+            .onChange(of: publicIPEnabled) { _, isOn in
+                if isOn && publicIPEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    publicIPEndpoint = "https://ipwho.is/"
+                }
                 IslandWindowController.shared.model.reloadPublicIPSettings()
             }
         if publicIPEnabled {
             TextField("HTTPS endpoint", text: $publicIPEndpoint,
-                      prompt: Text("https://example.com/json"))
+                      prompt: Text("https://ipwho.is/"))
                 .textFieldStyle(.roundedBorder)
                 .onChange(of: publicIPEndpoint) { _, _ in
                     IslandWindowController.shared.model.reloadPublicIPSettings()
@@ -76,6 +79,9 @@ struct NetworkServicesSettings: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            Text("Any HTTPS JSON endpoint returning ip, city and country_code fields works.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
 
         Toggle("Wi-Fi signal details", isOn: $wifiSignalEnabled)

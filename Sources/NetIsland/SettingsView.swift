@@ -6,6 +6,11 @@ import SwiftUI
 /// macOS 27.3+), Left of notch, Notch flanks, and Menu bar icons.
 struct SettingsView: View {
     @AppStorage("displayMode") private var storedMode = Self.defaultModeRaw
+    @State private var selectedTab: Int = {
+        guard let raw = ProcessInfo.processInfo.environment["APP_SETTINGS_TAB"],
+              let value = Int(raw), (0..<4).contains(value) else { return 0 }
+        return value
+    }()
 
     private static var defaultModeRaw: String {
         DisplayMode.resolved(nil, supportsSystemPill: IslandModel.systemPillEffective).rawValue
@@ -16,55 +21,80 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        Form {
-            Section("Display mode") {
-                DisplayModeSettings(storedMode: $storedMode)
-            }
-            if activeMode.showsNSPanelFlanks {
-                Section("Notch layout") {
-                    DisplaySettings(mode: activeMode)
-                    if activeMode == .notchFlanks {
-                        DodgeSettings()
+        TabView(selection: $selectedTab) {
+            Form {
+                Section("Display mode") {
+                    DisplayModeSettings(storedMode: $storedMode)
+                }
+                if activeMode.showsNSPanelFlanks {
+                    Section("Notch layout") {
+                        DisplaySettings(mode: activeMode)
+                        if activeMode == .notchFlanks {
+                            DodgeSettings()
+                        }
+                    }
+                } else {
+                    Section("Speeds") {
+                        FlankSourcePicker()
+                        SpeedUnitPicker()
+                        RefreshIntervalPicker()
                     }
                 }
-            } else {
-                Section("Speeds") {
-                    FlankSourcePicker()
-                    SpeedUnitPicker()
-                    RefreshIntervalPicker()
+            }
+            .formStyle(.grouped)
+            .fitsContent(max: 680)
+            .tag(0)
+            .tabItem { Label("Display", systemImage: "display") }
+
+            Form {
+                Section("General") {
+                    LaunchAtLoginSettings()
+                    UsageCycleSettings()
+                }
+                Section("Notifications") {
+                    NotificationsSettings()
                 }
             }
-            Section("General") {
-                LaunchAtLoginSettings()
-                UsageCycleSettings()
+            .formStyle(.grouped)
+            .fitsContent(max: 680)
+            .tag(1)
+            .tabItem { Label("General", systemImage: "gearshape") }
+
+            Form {
+                Section("Network services") {
+                    NetworkServicesSettings()
+                }
             }
-            Section("Notifications") {
-                NotificationsSettings()
-            }
-            Section("Network services") {
-                NetworkServicesSettings()
-            }
-            Section("Appearance") {
-                AppearanceSettings()
-            }
-            Section("Updates") {
-                #if !APP_STORE
-                UpdateSettings()
-                #else
-                LabeledContent("Version") {
-                    Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+            .formStyle(.grouped)
+            .fitsContent(max: 680)
+            .tag(2)
+            .tabItem { Label("Network", systemImage: "network") }
+
+            Form {
+                Section("Appearance") {
+                    AppearanceSettings()
+                }
+                Section("Updates") {
+                    #if !APP_STORE
+                    UpdateSettings()
+                    #else
+                    LabeledContent("Version") {
+                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                            .foregroundStyle(.secondary)
+                    }
+                    Text("Updates are delivered by the App Store.")
+                        .font(.caption)
                         .foregroundStyle(.secondary)
+                    #endif
+                    SupportSettings()
+                    LegalSettings()
                 }
-                Text("Updates are delivered by the App Store.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                #endif
-                SupportSettings()
-                LegalSettings()
             }
+            .formStyle(.grouped)
+            .fitsContent(max: 680)
+            .tag(3)
+            .tabItem { Label("More", systemImage: "ellipsis.circle") }
         }
-        .formStyle(.grouped)
-        .fitsContent(max: 910)
         .frame(width: 520)
         .noInitialFocus()
     }

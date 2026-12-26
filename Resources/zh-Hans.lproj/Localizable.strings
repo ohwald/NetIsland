@@ -9,7 +9,7 @@
 "Left of notch" = "刘海左侧";
 "Notch flanks (left & right)" = "刘海两侧（左和右）";
 "Menu bar icons" = "菜单栏图标";
-"Show island on" = "显示位置";
+"Show island on" = "显示屏幕";
 "Notched display" = "刘海屏";
 "Main display (pill)" = "主屏悬浮胶囊";
 "Notch layout" = "刘海布局";
@@ -240,7 +240,7 @@
 "Weak" = "较弱";
 
 /* 刘海宽度档位与位置 */
-"Position" = "显示位置";
+"Position" = "刘海相对位置";
 "Auto" = "自动";
 "Straddle notch" = "刘海两侧";
 "Left flank" = "刘海左侧";
@@ -248,3 +248,7 @@
 "Compact" = "紧凑";
 "Medium" = "标准";
 "Wide" = "宽幅";
+"Display" = "显示";
+"More" = "更多";
+"Any HTTPS JSON endpoint returning ip, city and country_code fields works." = "支持任何返回 ip、city 和 country_code 字段的 HTTPS JSON 接口。";
+"Version" = "版本";
