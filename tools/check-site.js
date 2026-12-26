@@ -131,6 +131,12 @@ check('script starts in English', /var lang = 'en'/.test(i18nSrc));
 check('language is opt-in, not inferred from the browser',
   i18nSrc.includes("localStorage.getItem('ni-lang')") && !i18nSrc.includes('navigator.language'));
 check('language toggle and script are wired in', /id="lang-toggle"/.test(html) && i18nSrc.includes("getElementById('lang-toggle')"));
+check('page loads i18n.js before app.js',
+  /<script src="i18n\.js" defer><\/script>\s*<script src="app\.js" defer><\/script>/.test(html));
+// The page has one dictionary. A second one in app.js went stale while
+// every check here passed, because the checks only read i18n.js.
+const appSrc = fs.readFileSync(path.join(site, 'app.js'), 'utf8');
+check('app.js has no page dictionary of its own', !/el\.innerHTML\s*=\s*ZH\[/.test(appSrc));
 
 // Default HTML text must match the English dictionary exactly.
 function defaultText(key) {

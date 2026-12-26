@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NetIsland: Network Speed in the macOS Dynamic Island</title>
-  <meta name="description" content="Live download and upload speeds in the macOS Dynamic Island or menu bar. One click opens a 60-second speed chart, VPN routing status, latency, and top apps or domains. Free and open source.">
+  <meta name="description" content="Live download and upload speeds in the macOS Dynamic Island or menu bar. One click opens a 60-second speed chart, VPN routing status, and the apps or domains using your bandwidth. Free and open source.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="font.css">
   <link rel="stylesheet" href="menu.css">
   <link rel="stylesheet" href="site.css">
   <script src="menu.js" defer></script>
+  <script src="i18n.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -50,7 +51,7 @@
       </h1>
 
       <p class="hero-lede" data-i18n="hero_context">
-        See live download and upload speeds in the macOS Dynamic Island or menu bar without flickering digits. Click to open a 60-second speed chart, VPN routing status, ping latency, and which apps or domains are using your bandwidth.
+        See live download and upload speeds in the macOS Dynamic Island or menu bar without flickering digits. Click to open a 60-second speed chart, VPN routing status, and which apps or domains are using your bandwidth.
       </p>
 
       <div class="hero-actions">
@@ -174,7 +175,7 @@
         </div>
         <div class="hairline-rows is-dark">
           <div class="h-row"><span class="h-k" data-i18n="c_r1k">Fixed layout</span><span class="h-v" data-i18n="c_r1v">Fixed width that never pushes icons</span></div>
-          <div class="h-row"><span class="h-k" data-i18n="c_r2k">3-second cadence</span><span class="h-v" data-i18n="c_r2v">Updates every 3 s without rolling digits</span></div>
+          <div class="h-row"><span class="h-k" data-i18n="c_r2k">3-second cadence</span><span class="h-v" data-i18n="c_r2v">Dynamic Island numbers wait 3 s between changes and never roll</span></div>
           <div class="h-row"><span class="h-k" data-i18n="c_r3k">Clean menu bar</span><span class="h-v" data-i18n="c_r3v">One active display style, never two</span></div>
         </div>
         <p class="sec-caption is-dark" data-i18n="p2_context">
@@ -315,7 +316,11 @@
       <dl class="spec-list">
         <div class="spec-row">
           <dt data-i18n="s_lat_t">Speed history, ping &amp; connections</dt>
-          <dd data-i18n="s_lat_d">Full-width 60-second download and upload graph paired with live ping latency and active connection count.</dd>
+          <dd data-i18n="s_lat_d">Full-width 60-second download and upload graph in KB/s, MB/s, or Mbps, paired with the active connection count, and with ping latency once you choose a probe target.</dd>
+        </div>
+        <div class="spec-row">
+          <dt data-i18n="s_cad_t">A readout that holds still</dt>
+          <dd data-i18n="s_cad_d">On the Dynamic Island a speed waits 3 s between changes, while going offline or a jump from KB/s to MB/s shows at once. The other display styles follow the interval you pick: 1, 3, or 5 s.</dd>
         </div>
         <div class="spec-row">
           <dt data-i18n="s_vpn_t">VPN routing status</dt>
@@ -332,6 +337,18 @@
         <div class="spec-row">
           <dt data-i18n="s_totals_t">Session totals &amp; safe reset</dt>
           <dd data-i18n="s_totals_d">Tracks cumulative download and upload since boot, with an inline confirmation step so a stray click never wipes your totals.</dd>
+        </div>
+        <div class="spec-row">
+          <dt data-i18n="s_usage_t">Usage history &amp; billing cycle</dt>
+          <dd data-i18n="s_usage_d">Daily, weekly, and monthly download and upload totals, kept in one small file on your Mac, with the month starting on the day you choose.</dd>
+        </div>
+        <div class="spec-row">
+          <dt data-i18n="s_alert_t">Local alerts</dt>
+          <dd data-i18n="s_alert_d">Turn on a notification for a dropped connection, a VPN that disconnects, or a public IP change (only when that feature is on). macOS shows it from your Mac. Nothing is pushed from a server.</dd>
+        </div>
+        <div class="spec-row">
+          <dt data-i18n="s_peek_t">Peek before you click</dt>
+          <dd data-i18n="s_peek_d">Rest the pointer on the notch to see one line: your download speed, and your region when that feature is on. Click to open the card. Move away and it retracts.</dd>
         </div>
         <div class="spec-row">
           <dt data-i18n="s_ip_t">Public IP &amp; region (optional)</dt>
@@ -467,14 +484,14 @@
       <div class="install-body">
         <h2 class="sec-heading ts-title" id="install-heading" data-i18n="p8_heading">Download free, or build from source</h2>
         <p data-i18n="p8_p1">
-          Releases ship a Developer ID signed, Apple notarized <code>NetIsland.zip</code>. Unzip it, drag <strong>NetIsland.app</strong> into <strong>Applications</strong>, and open it directly with no Gatekeeper workaround.
+          Releases ship a Developer ID signed, Apple notarized zip (<code>NetIsland-&lt;version&gt;.zip</code>). Unzip it, drag <strong>NetIsland.app</strong> into <strong>Applications</strong>, and open it directly with no Gatekeeper workaround.
         </p>
         <div class="cmd-row">
           <pre class="cmd-box"><code id="xattr-cmd">./build.sh --open</code></pre>
           <button type="button" class="cmd-copy" id="copy-cmd-btn" data-i18n="copy_cmd">Copy</button>
         </div>
         <p class="install-note" data-i18n="p8_p2">
-          Prefer building locally? Clone the repo and run <code>./build.sh --open</code>. Accessibility permission is optional, only needed if you enable menu-bar icon dodging or overflow hiding.
+          Prefer building locally? Clone the repo and run <code>./build.sh --open</code>. Accessibility is optional and never requested at launch: menu bar icon dodging (on by default) and overflow hiding use it to read icon positions. Grant it from Settings, or switch those features off.
         </p>
 
         <div class="install-actions">

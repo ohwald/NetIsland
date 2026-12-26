@@ -265,115 +265,9 @@
     },
   };
 
-  const ZH = {
-    skip: '跳到正文',
-    nav_modes: '显示样式',
-    nav_features: '功能',
-    nav_workbench: '在线体验',
-    nav_install: '下载',
-    hero_line1: '实时网速',
-    hero_line2: '就在 macOS 灵动岛。',
-    hero_context: '在 macOS 灵动岛或菜单栏显示上传与下载网速，不闪烁、不挤图标。点开可看 60 秒网速走势、VPN 分流状态、延迟，以及哪个应用或网站正在占带宽。',
-    hero_cta: '下载 macOS 版',
-    hero_source: 'GitHub 源码',
-    hero_req: '免费开源（MIT）· 支持 macOS 26+ · 灵动岛需 macOS 27.3+',
-    pop_down_label: '下载',
-    pop_up_label: '上传',
-    hero_vpn_badge: '分流 · VPN 38%',
-    lg_down: '下载',
-    lg_up: '上传',
-    hero_peak: '峰值 24.0 MB/s',
-    axis_now: '现在',
-    hero_split_meta: '38% 走隧道 · 62% 直连',
-    pop_conns_k: '连接数',
-    lens_geo: '路由与区域',
-    lens_apps: '应用',
-    lens_domains: '域名',
-    lens_protocols: '协议',
-    pop_total: '本次开机',
-    cadence_live: '3 秒示例 · 暂停',
-    cadence_paused: '3 秒示例 · 继续',
-    c_n1k: '每秒都在跳',
-    c_n1: '小数位不停闪烁分散注意力',
-    c_n2k: '宽度来回变',
-    c_n2: '把旁边的菜单栏图标挤来挤去',
-    c_n3k: '重复显示',
-    c_n3: '刘海和菜单栏同时出现两份数字',
-    c_r1k: '固定宽度',
-    c_r1v: '稳稳停在原位，不推挤旁边图标',
-    c_r2k: '平稳刷新',
-    c_r2v: '平时每 3 秒更新，不翻滚小数位',
-    c_r3k: '界面干净',
-    c_r3v: '只启用一种样式，绝不重复显示',
-    p2_second: '<strong>常见网速工具</strong>每秒都在屏幕顶部闪烁，工作时很容易分心。',
-    p2_context: '<strong>NetIsland 实机截图（macOS 27.3）：</strong>平时安静扫一眼就够，网速突变或点击时立刻响应。',
-    p3_heading: '适配全系 Mac，选你顺手的位置。',
-    p3_sub: '四种样式随时切换，选中一种会自动关闭其他三种，菜单栏绝不出现重复数字。',
-    m_pill_t: '灵动岛胶囊',
-    m_pill_d: 'macOS 27.3 原生胶囊与下拉面板',
-    m_left_t: '刘海左侧',
-    m_left_d: '放在刘海左边，避开右侧拥挤图标',
-    m_flank_t: '刘海左右',
-    m_flank_d: '下载在左、上传在右（14″ / 16″ MacBook）',
-    m_icon_t: '菜单栏图标',
-    m_icon_d: '紧凑排在 Wi-Fi 和电池旁边',
-    mode_reset: '恢复默认',
-    p4_title: '网速变慢？点一下就知道原因。',
-    p4_context: '光看一个瞬时数字很难判断问题出在哪。点开 NetIsland，一眼看清最近 1 分钟走势、VPN 是全局还是分流，以及到底是谁在占网速。',
-    sp1_t: '60 秒上传与下载走势',
-    sp1_d: '把下载和上传曲线并排画出来，视频会议卡顿时一眼分清是上传跑满还是网络抖动。',
-    sp2_t: '全局 VPN、分流还是 5G 热点',
-    sp2_d: '直接标出当前是 100% 全局 VPN、规则分流还是正在用手机热点，避免后台下载偷偷跑完流量。',
-    sp3_t: '按应用、域名和协议查流量',
-    sp3_d: '几秒钟找出占满带宽的网盘同步、浏览器标签页或后台更新，不用开活动监视器或终端。',
-    p5_heading: '只做网络，不塞多余功能。',
-    p5_lead: '没有 CPU 温度、内存表盘和风扇转速，每一项都只围绕你的网络连接。',
-    s_lat_t: '网速走势、延迟与连接数',
-    s_lat_d: '60 秒上传下载双曲线，下方同步显示当前延迟（Ping）与活跃连接数。',
-    s_vpn_t: 'VPN 路由状态',
-    s_vpn_d: '明确区分全局 VPN（100%）、规则分流（兼容 Clash、Surge、Tailscale、WireGuard）与直连。',
-    s_bearer_t: 'Wi-Fi、有线与 5G 热点提醒',
-    s_bearer_d: '自动识别当前联网方式，连上手机个人热点时自动提示计费网络。',
-    s_lens_t: '流量去向标签页',
-    s_lens_d: '弹窗内一键切换 <strong>路由与区域</strong>、<strong>应用</strong>、<strong>域名</strong> 与 <strong>协议</strong>（HTTP/3、TLS、DNS）。',
-    s_totals_t: '开机累计与防误触重置',
-    s_totals_d: '记录本次开机后的累计上传和下载，点“重置累计”先在原位确认，不怕误点清零。',
-    s_ip_t: '公网 IP 一键复制',
-    s_ip_d: '联网时显示公网 IPv4 / IPv6 与所在地区，仅留在内存不写盘，点一下即可复制。',
-    s_out_t: '默认保护隐私',
-    s_out_d: '100% 本地运行，无需账号、无任何统计上报、无第三方依赖，MIT 协议完全开源。',
-    p6_heading: '安静配合 macOS 日常使用',
-    p6_intro: '点选下面几种日常场景，看 NetIsland 怎么处理：',
-    e_full_t: '全屏看视频',
-    e_crowd_t: '菜单栏图标挤满',
-    e_sleep_t: '休眠与唤醒',
-    e_off_t: '断网与切网',
-    wb_title: '在线体验下拉面板',
-    wb_sub: '切换几种常见网络场景，看看顶部胶囊、60 秒曲线和 VPN 状态如何跟着变化。',
-    wb_scene_label: '选择网络场景（交互示例）',
-    sc_wifi: 'Wi-Fi 日常浏览',
-    sc_vpn: '全局 VPN 下载',
-    sc_5g: '5G 热点计费',
-    sc_off: '断网离线',
-    wb_cap_label: '菜单栏胶囊',
-    reset_btn: '重置累计',
-    p8_chosen_k: '你在上方选中的样式',
-    p8_change: '换一种显示样式',
-    p8_heading: '免费下载，或从源码自己编译',
-    p8_p1: 'GitHub 直发安装包目前为个人签名、暂未做 Apple 公证。首次打开如果被 macOS 拦截，在终端运行一次即可：',
-    p8_p2: '习惯自己编译？克隆仓库运行 <code>./build.sh --open</code> 即可。辅助功能权限完全可选，仅在开启菜单栏图标避让时才需要。',
-    copy_cmd: '复制',
-    p8_download: '下载最新版 DMG',
-    p8_github: 'GitHub 源码',
-  };
-
-  // Capture default English markup so toggling back from Chinese restores exact HTML
-  const EN_ORIGINALS = new Map();
-  document.querySelectorAll('[data-i18n]').forEach((el) => {
-    EN_ORIGINALS.set(el, el.innerHTML);
-  });
-
-  let lang = 'en';
+  // Page copy lives in i18n.js, which also owns the language toggle and runs
+  // before this script. The demos below only read the language.
+  let lang = document.documentElement.lang === 'zh-CN' ? 'zh' : 'en';
   let currentHeroLens = 'geo';
   let currentMode = 'systemPill';
   let currentEdge = 'fullscreen';
@@ -498,19 +392,7 @@
     });
   }
 
-  function applyLang() {
-    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
-    const btn = document.getElementById('lang-toggle');
-    btn.textContent = lang === 'en' ? '中文' : 'EN';
-    btn.setAttribute('aria-label', lang === 'en' ? '切换中文' : 'Switch to English');
-    document.querySelectorAll('[data-i18n]').forEach((el) => {
-      const key = el.dataset.i18n;
-      if (lang === 'en') {
-        el.innerHTML = EN_ORIGINALS.get(el);
-      } else if (ZH[key]) {
-        el.innerHTML = ZH[key];
-      }
-    });
+  function renderDemos() {
     renderHeroLens();
     renderMode();
     renderEdge();
@@ -561,8 +443,10 @@
   });
 
   document.getElementById('lang-toggle').addEventListener('click', () => {
-    lang = lang === 'en' ? 'zh' : 'en';
-    applyLang();
+    // i18n.js switched the page first: its listener was added before this one.
+    lang = document.documentElement.lang === 'zh-CN' ? 'zh' : 'en';
+    renderDemos();
+    syncCadenceControl();
   });
 
   // Calm 3-second perpetual micro-interaction on the inline hero capsule & popover

@@ -79,7 +79,10 @@ Zero third-party network requests by default. Live speeds, totals, VPN split and
 - **Updates (optional, direct builds only)**: checking for updates sends a parameter-free HTTPS GET to `github.com` (`.../releases/latest/download/latest.json`), the project's own release host, with no device identifier and no analytics payload, at most once a day for automatic checks. The manifest is verified against an Ed25519 signature compiled into the app, and the update has to carry the same signing team as the copy you are running. GitHub records standard web access logs (including IP addresses) for these requests; turn off automatic checks to avoid them.
 - **App Store builds**: contain no self-updater and no network diagnostics sampler (updates come from the App Store and speeds come from local counters only). Diagnostics zip export and GitHub issue links remain manual and user-initiated, and a Privacy Policy link and the MIT license text are available in Settings.
 - **Windows**: `CGWindowListCopyWindowInfo` reads bounds, layer and number. It does not read titles or content.
-- **Accessibility**: requested only when you turn on menu bar icon dodging or overflow hiding, and used only to read icon frames.
+- **Usage history**: one local file with one row per day (the date and the bytes sent and received); no addresses, network names, or app names.
+- **Notifications (optional)**: asked for only when you turn on an alert in Settings; alerts are scheduled locally and no push server is involved.
+- **Location Services (optional)**: asked for only if you turn on Wi-Fi signal details and then ask to show the network name; the app requests the authorization but never reads your location.
+- **Accessibility**: never requested at launch. Menu bar icon dodging (on by default) and overflow hiding use it to read icon frames; grant it in Settings or switch those features off.
 
 ## Build from source
 

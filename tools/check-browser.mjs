@@ -177,6 +177,10 @@ for (const [width, height] of SIZES) {
     await sleep(80);
     const zhText = await evalJs(`document.querySelector('[data-i18n="nav_modes"]').textContent`);
     check(`${label} zh: toggle switches to Chinese`, zhText === '显示样式', zhText);
+    const zhInstall = await evalJs(`document.querySelector('[data-i18n="p8_p1"]').textContent`);
+    check(`${label} zh: install copy describes the notarized zip`, /Apple 公证/.test(zhInstall) && !/暂未做/.test(zhInstall), zhInstall.slice(0, 48));
+    const zhDownload = await evalJs(`document.querySelector('[data-i18n="p8_download"]').textContent`);
+    check(`${label} zh: download button names a zip`, /\.zip/.test(zhDownload) && !/DMG/i.test(zhDownload), zhDownload);
     v = await evalJs(OVERFLOW_JS);
     check(`${label} zh: no horizontal overflow`, v.scroll <= v.inner, `scrollWidth ${v.scroll} > ${v.inner}`);
     tap = await evalJs(TAP_JS);
