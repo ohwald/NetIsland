@@ -44,8 +44,8 @@ MacBook 刘海区的常驻网速监控。收起态一眼看到上传/下载速�
 
 ## 安装
 
-1. 从 [Releases](https://github.com/ohwald/NetIsland/releases/latest) 下载 `NetIsland.zip` 并解压。
-2. 把 `NetIsland.app` 拖进 `Applications`（或 `~/Applications`）直接打开即可。Release 均使用 Developer ID 证书签名并经 Apple 公证，Gatekeeper 不会拦截首次启动，无需「右键打开」或 `xattr` 等绕过操作。
+1. 从 [Releases](https://github.com/ohwald/NetIsland/releases/latest) 下载带版本号的压缩包（`NetIsland-<版本>.zip`）并解压。
+2. 把 `NetIsland.app` 拖进 `Applications`（或 `~/Applications`）直接打开即可。Release 均使用 Developer ID 证书签名并经 Apple 公证，Gatekeeper 不会拦截首次启动，无需「右键打开」或 `xattr` 等绕过操作。发布包由 `tools/release.sh` 产出，未经 Apple 公证的构建会被它拒绝。
 
 ### 本地构建
 
@@ -70,7 +70,7 @@ MacBook 刘海区的常驻网速监控。收起态一眼看到上传/下载速�
 - **对端 IP 国家拆解（可选，默认关闭）**：为远端对端 IP 解析国家归属，可使用你自带的本地 `.mmdb` 数据库文件（完全离线），或你自行配置的 HTTPS 接口。会话临时建立，结果仅缓存在内存中。
 - **反向 DNS（可选，默认关闭）**：通过本机 DNS 解析器查询远端 IP 的 PTR 记录。
 - **延迟探测（可选，默认关闭）**：向你自行配置的 `host:port` 目标发起 TCP 握手测量 RTT，不发送任何用户数据。
-- **检查更新（可选，仅直发版）**：向项目自身的发布主机 `github.com`（`.../releases/latest/download/latest.json`）发起不带参数、不带设备标识的 HTTPS GET（自动检查每天最多一次，也可手动 ⌘U 触发），清单经编译进应用的 Ed25519 签名校验，下载更新时从同一站点拉取 zip。应用不上报任何更新统计；GitHub 会按其隐私政策记录标准 Web 访问日志（含 IP 地址）。关闭自动检查即可避免此类请求。
+- **检查更新（可选，仅直发版）**：向项目自身的发布主机 `github.com`（`.../releases/latest/download/latest.json`）发起不带参数、不带设备标识的 HTTPS GET（自动检查每天最多一次，也可手动 ⌘U 触发），清单经编译进应用的 Ed25519 签名校验，更新包必须与你正在运行的副本出自同一签名开发者，下载更新时从同一站点拉取 zip。应用不上报任何更新统计；GitHub 会按其隐私政策记录标准 Web 访问日志（含 IP 地址）。关闭自动检查即可避免此类请求。
 - **App Store 版**：不包含自更新器和网络诊断采集器（更新由 App Store 提供，网速仅来自本地接口计数）。诊断压缩包导出与 GitHub 反馈链接均由你手动触发；设置内提供隐私政策链接与 MIT 许可证全文查看。
 - **窗口位置**：`CGWindowListCopyWindowInfo` 只读取窗口 bounds / layer / number，不读取标题或内容。
 - **辅助功能**：仅在开启「菜单栏图标避让」或「溢出隐藏」时才请求，用于读取菜单栏图标的位置（frame）。

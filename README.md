@@ -44,7 +44,7 @@ The captures use RFC 5737 / 3849 documentation addresses. No real IP, MAC addres
 
 ## Install
 
-1. Download `NetIsland.zip` from [Releases](https://github.com/ohwald/NetIsland/releases/latest) and unzip it.
+1. Download the versioned zip (`NetIsland-<version>.zip`) from [Releases](https://github.com/ohwald/NetIsland/releases/latest) and unzip it.
 2. Move `NetIsland.app` into `Applications` (or `~/Applications`) and open it. Releases are signed with a Developer ID Application certificate and notarized by Apple, so Gatekeeper opens the app directly with no right-click-Open or `xattr` workaround.
 
 ### Building locally
@@ -53,7 +53,9 @@ The captures use RFC 5737 / 3849 documentation addresses. No real IP, MAC addres
 
 ### Updates
 
-The app checks GitHub Releases for a signed update at most once a day, or from **Check for Updates** (⌘U). Every update is verified against an Ed25519 signature compiled into the app before anything is installed: no Sparkle, no telemetry; see `docs/RELEASE.md`.
+The app checks GitHub Releases for a signed update at most once a day, or from **Check for Updates** (⌘U). Every update is verified against an Ed25519 signature compiled into the app before anything is installed, and has to be signed by the same developer as the copy you are running: no Sparkle, no telemetry; see `docs/RELEASE.md`.
+
+Releases are cut with `tools/release.sh`. It stops unless Apple has notarized the build, so every package on the Releases page opens without a Gatekeeper warning.
 
 ## What it does
 
@@ -74,7 +76,7 @@ Zero third-party network requests by default. Live speeds, totals, VPN split and
 - **Peer IP country breakdown (optional, off by default)**: resolves country codes for remote peer IPs either from your own local `.mmdb` database file (completely offline) or from an HTTPS endpoint you configure. Sessions are ephemeral and results are cached in memory only.
 - **Reverse DNS (optional, off by default)**: shows PTR names for remote IPs via your Mac's local DNS resolver.
 - **Latency probe (optional, off by default)**: measures RTT with a TCP handshake to a `host:port` target you configure; no user data is sent.
-- **Updates (optional, direct builds only)**: checking for updates sends a parameter-free HTTPS GET to `github.com` (`.../releases/latest/download/latest.json`), the project's own release host, with no device identifier and no analytics payload, at most once a day for automatic checks. The manifest is verified against an Ed25519 signature compiled into the app. GitHub records standard web access logs (including IP addresses) for these requests; turn off automatic checks to avoid them.
+- **Updates (optional, direct builds only)**: checking for updates sends a parameter-free HTTPS GET to `github.com` (`.../releases/latest/download/latest.json`), the project's own release host, with no device identifier and no analytics payload, at most once a day for automatic checks. The manifest is verified against an Ed25519 signature compiled into the app, and the update has to carry the same signing team as the copy you are running. GitHub records standard web access logs (including IP addresses) for these requests; turn off automatic checks to avoid them.
 - **App Store builds**: contain no self-updater and no network diagnostics sampler (updates come from the App Store and speeds come from local counters only). Diagnostics zip export and GitHub issue links remain manual and user-initiated, and a Privacy Policy link and the MIT license text are available in Settings.
 - **Windows**: `CGWindowListCopyWindowInfo` reads bounds, layer and number. It does not read titles or content.
 - **Accessibility**: requested only when you turn on menu bar icon dodging or overflow hiding, and used only to read icon frames.
