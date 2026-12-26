@@ -337,8 +337,10 @@ struct TrafficTests {
 
 struct AddressTests {
     @Test func macFormattingIsLowercaseColonPairs() {
-        #expect(Traffic.formatMAC([0xf4, 0xd4, 0x88, 0x5f, 0x4a, 0x7c])
-                == "f4:d4:88:5f:4a:7c")
+        // A locally administered address (no vendor prefix), with letters
+        // so lowercase is really tested.
+        #expect(Traffic.formatMAC([0x02, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e])
+                == "02:0a:0b:0c:0d:0e")
         #expect(Traffic.formatMAC([0x00, 0x11, 0x22]) == nil)
         #expect(Traffic.formatMAC([]) == nil)
     }
@@ -353,7 +355,8 @@ struct AddressTests {
     }
 
     @Test func publicIPv6ReturnsGlobalUnicast() {
-        let v6 = "2409:8a1e:9734:5c70:e853:b48c:b498:cc56"
+        // RFC 3849 documentation address: global unicast, and nobody's.
+        let v6 = "2001:db8:34:5678::1"
         #expect(Traffic.publicIPv6(in: ["en0": ["192.168.1.12", v6]]) == v6)
     }
 

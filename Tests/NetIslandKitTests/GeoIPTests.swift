@@ -3,22 +3,23 @@ import Foundation
 @testable import NetIslandKit
 
 struct GeoIPTests {
-    /// ipwho.is's real payload shape (2026-11): snake_case keys. The decoder
-    /// must read `country_code` — a camelCase miss silently emptied the
-    /// country code, killing the flag, the hover notch text, and the card's
-    /// country (regression for the region swap).
+    /// The payload shape common geolocation services return: snake_case
+    /// keys. The decoder must read `country_code` — a camelCase miss
+    /// silently emptied the country code, killing the flag, the hover notch
+    /// text, and the card's country (regression for the region swap).
+    /// Documentation values only (RFC 5737, a fictional city).
     @Test func parsesSnakeCaseCountryCode() throws {
         let json = """
-        {"ip": "45.78.40.214", "success": true, "type": "IPv4",
-         "continent": "Asia", "continent_code": "AS",
-         "country": "Hong Kong", "country_code": "HK", "city": "Hong Kong"}
+        {"ip": "203.0.113.9", "success": true, "type": "IPv4",
+         "continent": "North America", "continent_code": "NA",
+         "country": "United States", "country_code": "US", "city": "Springfield"}
         """
         let region = try GeoIP.parse(Data(json.utf8))
-        #expect(region.ip == "45.78.40.214")
-        #expect(region.city == "Hong Kong")
-        #expect(region.countryCode == "HK")
-        #expect(region.shortText == "Hong Kong HK")
-        #expect(region.notchText == "🇭🇰 HK")
+        #expect(region.ip == "203.0.113.9")
+        #expect(region.city == "Springfield")
+        #expect(region.countryCode == "US")
+        #expect(region.shortText == "Springfield US")
+        #expect(region.notchText == "🇺🇸 US")
     }
 
     /// A failed probe must not decode into a region.

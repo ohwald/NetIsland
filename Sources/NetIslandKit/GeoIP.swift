@@ -13,7 +13,7 @@ public struct GeoLocation: Codable, Sendable, Equatable {
         self.countryCode = countryCode
     }
 
-    /// "Hong Kong HK" — empty parts collapse away.
+    /// "Springfield US" — empty parts collapse away.
     public var shortText: String {
         [city, countryCode].filter { !$0.isEmpty }.joined(separator: " ")
     }
