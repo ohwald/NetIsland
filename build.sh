@@ -8,10 +8,15 @@
 #        ./build.sh --open     install, then quit the running copy and open the new one
 #        VERSION=1.2.0         marketing version baked into Info.plist (default 0.1)
 #        UPDATE_FEED_URL=<https url>   enable online updates (docs/RELEASE.md)
+#        NI_APP_DIR=<dir>     build the bundle into <dir> instead of ~/Applications
 set -euo pipefail
 here=${0:A:h}
 name="NetIsland"
-scratch="$HOME/Library/Developer/$name/build"
+# Separate scratch directories for the two variants: APP_STORE changes the
+# Swift compilation conditions, so they must not share incremental products.
+variant=""
+[[ "${APP_STORE:-0}" == "1" ]] && variant="-appstore"
+scratch="$HOME/Library/Developer/$name/build$variant"
 config=release
 [[ " $* " == *" --debug "* ]] && config=debug
 
@@ -104,8 +109,9 @@ if [[ -n "$stale" ]]; then
   exit 1
 fi
 
-app="$HOME/Applications/$name.app"
-mkdir -p "$HOME/Applications"
+dest="${NI_APP_DIR:-$HOME/Applications}"
+app="$dest/$name.app"
+mkdir -p "$dest"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/$name"
@@ -183,6 +189,11 @@ if [[ -d "$activity_src" ]]; then
     # rebuild (seen live 27.3: stale record answered plist checks).
     sed -e "s/__BUILD__/2/" "$activity_dir/NetIslandActivity-Info.plist" \
       > "$appex/Contents/Info.plist"
+    # The privacy manifest must be inside the appex before it is signed:
+    # anything added afterwards invalidates the nested signature.
+    if [[ -f "$here/PrivacyInfo.xcprivacy" ]]; then
+      cp "$here/PrivacyInfo.xcprivacy" "$appex/Contents/Resources/"
+    fi
     # pkd refuses unsandboxed plug-ins (27.3), so the appex carries the
     # app-sandbox entitlement; the payload reaches the widget through
     # ActivityContent, so no app group is needed.
@@ -201,6 +212,12 @@ if [[ -d "$here/Resources" ]]; then
     [[ -d "$lproj" ]] || continue
     cp -R "$lproj" "$app/Contents/Resources/"
   done
+fi
+# The privacy manifest rides in both bundles: App Store Connect rejects
+# uploads that use a required-reason API without declaring it. The appex copy
+# is made before the appex is signed, further up.
+if [[ -f "$here/PrivacyInfo.xcprivacy" ]]; then
+  cp "$here/PrivacyInfo.xcprivacy" "$app/Contents/Resources/"
 fi
 xattr -cr "$app"
 # Hardened runtime + secure timestamp: notarization requires both on every

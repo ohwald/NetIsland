@@ -6,7 +6,8 @@
 #                                          the system language). The README
 #                                          and site captures are in English.
 set -u
-app=~/Applications/NetIsland.app/Contents/MacOS/NetIsland
+# NI_APP=<bundle> lets a store or test build be captured instead.
+app="${NI_APP:-$HOME/Applications/NetIsland.app}/Contents/MacOS/NetIsland"
 shots=/tmp/NetIsland-shots
 # A previous instance (user's --open run) would photobomb the strip: the
 # old island window sits exactly where the new one renders.

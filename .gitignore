@@ -31,10 +31,11 @@ Sources/NetIsland/Activity/
 /Resources/AppIcon.icns
 
 # Internal working material is not published: design files, specs, research and plans.
-# Only docs/RELEASE.md is tracked.
+# Only the two operational guides are tracked.
 /design/
 /elyx.json
 /outputs/
 /plans/
 /docs/*
 !/docs/RELEASE.md
+!/docs/APP-STORE.md

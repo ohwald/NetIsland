@@ -235,6 +235,9 @@ struct DisplaySettings: View {
             IslandWindowController.shared.model
                 .setWidthTier(FlankWidthTier.resolved(newValue))
         }
+        #if APP_STORE
+        StoreSandboxNote()
+        #else
         Toggle("Hide speeds when menu bar icons expand", isOn: $avoidOverflow)
             .onChange(of: avoidOverflow) { _, newValue in
                 if newValue { AXExtras.requestAccessibility() }
@@ -243,6 +246,7 @@ struct DisplaySettings: View {
         if avoidOverflow {
             AccessibilityStatusRow()
         }
+        #endif
     }
 }
 
@@ -251,12 +255,32 @@ struct DodgeSettings: View {
     @AppStorage("dodgeIcons") private var dodgeIcons = true
 
     var body: some View {
+        #if APP_STORE
+        // DisplaySettings already carries the note: this struct sits in the
+        // same Notch layout section, so a second one would read as a repeat.
+        EmptyView()
+        #else
         Toggle("Dodge menu bar icons", isOn: $dodgeIcons)
         if dodgeIcons {
             AccessibilityStatusRow()
         }
+        #endif
     }
 }
+
+#if APP_STORE
+/// App Store builds cannot read other apps' UI: the sandbox refuses those
+/// reads, so icon avoidance and overflow hiding are not offered at all.
+/// Shown in place of those toggles instead of a control that does nothing.
+private struct StoreSandboxNote: View {
+    var body: some View {
+        Label("Icon avoidance is not available in the App Store build", systemImage: "hand.raised.slash")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+#endif
 
 /// Shared Accessibility grant badge + System Settings deep link; polls only
 /// while visible in the Settings window.

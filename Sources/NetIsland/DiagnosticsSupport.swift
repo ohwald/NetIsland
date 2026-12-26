@@ -99,9 +99,10 @@ enum DiagnosticsSupport {
         try fm.createDirectory(at: staging, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: staging) }
 
+        let reports = crashReports ?? recentCrashReports()
         var includedNames: [String] = []
         var leftOut = 0
-        for crashURL in (crashReports ?? recentCrashReports()) {
+        for crashURL in reports {
             guard let raw = try? String(contentsOf: crashURL, encoding: .utf8) else { continue }
             // A report this cannot redact is left out, never shared as it is.
             guard let scrubbed = DiagnosticsContext.scrubbedCrashReport(raw) else {
@@ -115,9 +116,16 @@ enum DiagnosticsSupport {
 
         let context = DiagnosticsContext.current(crashFileNames: includedNames,
                                                  lastExitUnexpected: lastExitWasUnexpected())
-        let text = context.issueBody() + "\n\nIncluded files: diagnostics.txt"
+        var text = context.issueBody() + "\n\nIncluded files: diagnostics.txt"
             + (includedNames.isEmpty ? "" : ", \(includedNames.joined(separator: ", "))") + "\n"
             + (leftOut == 0 ? "" : "Left out: \(leftOut) crash report(s) that could not be redacted.\n")
+        #if APP_STORE
+        if crashReports == nil && reports.isEmpty {
+            // The sandboxed build cannot read DiagnosticReports; say so
+            // instead of implying there were no crashes.
+            text += "Crash reports: not available to this build (App Sandbox).\n"
+        }
+        #endif
         try text.write(to: staging.appendingPathComponent("diagnostics.txt"),
                        atomically: true, encoding: .utf8)
 

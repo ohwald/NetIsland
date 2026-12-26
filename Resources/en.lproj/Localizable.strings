@@ -251,3 +251,6 @@
 "More" = "More";
 "Any HTTPS JSON endpoint returning ip, city and country_code fields works." = "Any HTTPS JSON endpoint returning ip, city and country_code fields works.";
 "Version" = "Version";
+
+/* App Store build: shown instead of the icon-dodging toggles. */
+"Icon avoidance is not available in the App Store build" = "Icon avoidance is not available in the App Store build";

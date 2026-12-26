@@ -20,6 +20,11 @@ enum SelfTest {
     static var exitCode: Int32 = 0
     private static var failures = 0
     private static var count = 0
+    /// True inside the App Sandbox: home is the app container. Used only to
+    /// choose what the checks assert about cross-process reads.
+    private static var sandboxed: Bool {
+        NSHomeDirectory().contains("/Library/Containers/")
+    }
     /// Every self-test line, mirrored to /tmp/NetIsland-selftest-result.txt
     /// at the end: an `open` launch loses stdout, and tools/selftest.sh
     /// reads its verdict from that file.
@@ -262,9 +267,13 @@ enum SelfTest {
             // The displayed en0 IPv4 must equal what the system reports.
             let reported = shell("ipconfig getifaddr en0").trimmingCharacters(in: .whitespacesAndNewlines)
             let displayed = Traffic.addresses()["en0"]?.first { !$0.contains(":") }
-            check("en0 address matches ipconfig",
-                  !reported.isEmpty && displayed == reported,
-                  "displayed=\(displayed ?? "nil") ipconfig=\(reported)")
+            if sandboxed {
+                emit("SKIP en0 address vs ipconfig (App Sandbox blocks the tool's configd lookup)")
+            } else {
+                check("en0 address matches ipconfig",
+                      !reported.isEmpty && displayed == reported,
+                      "displayed=\(displayed ?? "nil") ipconfig=\(reported)")
+            }
 
             // The graph buffer holds one ring of samples and no more.
             for _ in 0..<80 { model.apply(previous: idleNow, now: tunnel, elapsed: 1) }
@@ -469,6 +478,11 @@ enum SelfTest {
                 ", controlcenter = \(AXExtras.targetTrusted("com.apple.controlcenter"))")
             emit("AX overflow identifiers (all displays) = \(AXExtras.overflowIdentifiers())")
             emit("AX grant probe: \(AXExtras.grantProbe())")
+            // The App Sandbox's on-screen list contains only the app's own
+            // windows: store builds see this instead of every app's windows.
+            let visibleWindows = WindowList.onScreen()
+            emit("Window list: \(visibleWindows.count) on-screen entries visible; "
+                + "layer-0 entries = \(visibleWindows.filter { $0.layer == 0 }.count)")
             // Both guards are needed: the overlay flag keeps the code out of a
             // pre-27.3 SDK build (the macOS 26 SDK marks `ActivityAuthorizationInfo`
             // unavailable on macOS, which `#available` cannot lift), and
@@ -486,13 +500,23 @@ enum SelfTest {
             // MenuBarAgent composite chain (27.2+ primary). With the grant
             // at least one source must answer on this OS build, and the
             // chain filter must hand the tick a sorted, non-overlapping run.
-            check("icon-run sources answer (per-app AX or chain)",
-                  !AXExtras.iconFrames().isEmpty
-                      || !AXExtras.menuBarChildrenFrames().isEmpty)
-            check("frontmost menu run is readable",
-                  AXExtras.frontmostMenuRunEnd() != nil || !AXExtras.trusted
-                      || NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.loginwindow",
-                  "frontmost=\(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nil")")
+            if sandboxed {
+                // App Sandbox refuses cross-process AX reads with -25204
+                // (cannotComplete) although TCC says trusted. The build must
+                // fall back to its safe layout rather than guess positions.
+                check("sandboxed: icon-run reads stay empty (safe layout)",
+                      AXExtras.iconFrames().isEmpty && AXExtras.menuBarChildrenFrames().isEmpty)
+                check("sandboxed: overflow identifiers stay empty",
+                      AXExtras.overflowIdentifiers().isEmpty)
+            } else {
+                check("icon-run sources answer (per-app AX or chain)",
+                      !AXExtras.iconFrames().isEmpty
+                          || !AXExtras.menuBarChildrenFrames().isEmpty)
+                check("frontmost menu run is readable",
+                      AXExtras.frontmostMenuRunEnd() != nil || !AXExtras.trusted
+                          || NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.loginwindow",
+                      "frontmost=\(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nil")")
+            }
             check("flank source defaults to total",
                   UserDefaults.standard.object(forKey: "flankSource") != nil
                       || model.flankSource == .total)
@@ -1132,9 +1156,13 @@ enum SelfTest {
     static func finish(code: Int32) {
         exitCode = code
         // tools/selftest.sh reads its verdict from this file: an `open`
-        // launch loses stdout, so this is the only channel back.
+        // launch loses stdout, so this is the only channel back. A sandboxed
+        // build cannot write to /tmp, so the script hands it a path inside
+        // the app's container instead.
+        let environment = ProcessInfo.processInfo.environment
+        let resultPath = environment["APP_SELFTEST_RESULT"] ?? "/tmp/NetIsland-selftest-result.txt"
         try? log.joined(separator: "\n").write(
-            to: URL(fileURLWithPath: "/tmp/NetIsland-selftest-result.txt"),
+            to: URL(fileURLWithPath: resultPath),
             atomically: true, encoding: .utf8)
         // Every block above restored its own keys; the journal is not needed.
         SettingsJournal.end()

@@ -259,3 +259,6 @@
 "More" = "更多";
 "Any HTTPS JSON endpoint returning ip, city and country_code fields works." = "支持任何返回 ip、city 和 country_code 字段的 HTTPS JSON 接口。";
 "Version" = "版本";
+
+/* App Store 版：替代图标避让开关的说明。 */
+"Icon avoidance is not available in the App Store build" = "图标避让在 App Store 版中不可用";
