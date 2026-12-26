@@ -205,4 +205,28 @@ struct AddressTests {
         let v6 = "2409:8a1e:9734:5c70:e853:b48c:b498:cc56"
         #expect(Traffic.publicIPv6(in: ["en0": ["192.168.1.12", v6]]) == v6)
     }
+
+    @Test func tickBuildsStableRowsVpnAwareTotalsAndHeadline() {
+        let prev = [
+            InterfaceCounters(name: "en0", bytesIn: 1_000_000, bytesOut: 100_000),
+            InterfaceCounters(name: "utun6", bytesIn: 500_000, bytesOut: 50_000),
+            InterfaceCounters(name: "lo0", bytesIn: 999_999, bytesOut: 999_999),
+        ]
+        let now = [
+            InterfaceCounters(name: "en0", bytesIn: 1_400_000, bytesOut: 120_000),
+            InterfaceCounters(name: "utun6", bytesIn: 800_000, bytesOut: 60_000),
+            InterfaceCounters(name: "lo0", bytesIn: 1_999_999, bytesOut: 1_999_999),
+        ]
+        let t = Traffic.tick(
+            previous: prev, now: now, elapsed: 1,
+            everActive: ["en1"], followActive: false
+        )
+        // Loopback excluded; previously seen en1 kept at 0 in name-sorted order.
+        #expect(t.interfaces.map(\.name) == ["en0", "en1", "utun6"])
+        #expect(t.interfaces[1].bytesInPerSecond == 0)
+        // utun6 carries 300K vs en0 400K (>= 50% dominance) → VPN-aware total counts utun6 only.
+        #expect(t.rawTotalsIn == 800_000)
+        #expect(t.headline?.bytesInPerSecond == 300_000)
+        #expect(t.flankRows.count == 2)
+    }
 }

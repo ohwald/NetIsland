@@ -71,7 +71,8 @@ EOS
 overlay_flags=()
 if swiftc -typecheck "$probe" >/dev/null 2>&1; then
   mkdir -p "$activity_src"
-  cp -p "$activity_dir/NetSpeedAttributes.swift" "$activity_dir/NetSpeedActivityController.swift" "$activity_src/"
+  rm -f "$activity_src/NetSpeedAttributes.swift"
+  cp -p "$activity_dir/NetSpeedActivityController.swift" "$activity_src/"
   # The seam (SystemIslandSeam.swift) compiles the real facade only when
   # the overlay is in — see ActivityKit/README.md step 2.
   overlay_flags=(-Xswiftc -DACTIVITYKIT_OVERLAY)
@@ -133,16 +134,20 @@ if [[ -d "$activity_src" ]]; then
   appex="$app/Contents/PlugIns/NetIslandActivity.appex"
   objdir=$(mktemp -d)
   ok=1
-  for sf in "$activity_src/NetSpeedAttributes.swift" "$activity_dir/NetSpeedActivityWidget.swift"; do
-    out="$objdir/$(basename "${sf%.swift}").o"
-    swiftc -parse-as-library -c "$sf" -o "$out" \
-      -framework SwiftUI -framework WidgetKit -framework ActivityKit 2>/dev/null || true
-    if [[ ! -f "$out" ]]; then
-      echo "appex compile failed: $sf — extension skipped"
-      ok=0
-      break
-    fi
-  done
+  # Compile the shared pure-Foundation payload from NetIslandKit directly into
+  # the widget extension alongside NetSpeedActivityWidget.swift — one wire
+  # format, zero hand-synced struct copies.
+  payload_src="$here/Sources/NetIslandKit/ActivityPayload.swift"
+  widget_out="$objdir/NetSpeedActivityWidget.o"
+  swiftc -parse-as-library -emit-object \
+    "$payload_src" "$activity_dir/NetSpeedActivityWidget.swift" \
+    -module-name NetIslandActivity -whole-module-optimization \
+    -o "$widget_out" \
+    -framework SwiftUI -framework WidgetKit -framework ActivityKit 2>&1 | grep -E "error:|warning:" || true
+  if [[ ! -f "$widget_out" ]]; then
+    echo "appex compile failed — extension skipped"
+    ok=0
+  fi
   if (( ok )); then
     mkdir -p "$appex/Contents/MacOS"
     mkdir -p "$appex/Contents/Resources"
@@ -161,9 +166,9 @@ if [[ -d "$activity_src" ]]; then
     # directly." and nm shows `U _NSExtensionMain`.
     swiftc -emit-executable -application-extension \
       -o "$appex/Contents/MacOS/NetIslandActivity" \
-      "$objdir/NetSpeedAttributes.o" "$objdir/NetSpeedActivityWidget.o" \
+      "$widget_out" \
       -framework SwiftUI -framework WidgetKit -framework ActivityKit \
-      -Xlinker -e -Xlinker _NSExtensionMain 2>/dev/null || true
+      -Xlinker -e -Xlinker _NSExtensionMain 2>&1 | grep -E "error:|warning:" || true
     if [[ ! -f "$appex/Contents/MacOS/NetIslandActivity" ]]; then
       echo "appex link failed — extension skipped"
       ok=0

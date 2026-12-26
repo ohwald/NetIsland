@@ -36,15 +36,21 @@ public enum DisplayMode: String, CaseIterable, Codable, Hashable, Sendable {
         self == .systemPill
     }
 
+    /// True on macOS 27.3+ where system Live Activities own the capsule.
+    public static var systemPillSupported: Bool {
+        if #available(macOS 27.3, *) { return true }
+        return false
+    }
+
     /// Modes selectable on the current OS build.
-    public static func available(supportsSystemPill: Bool) -> [DisplayMode] {
+    public static func available(supportsSystemPill: Bool = systemPillSupported) -> [DisplayMode] {
         supportsSystemPill
             ? [.systemPill, .notchLeft, .notchFlanks, .menuBarIcons]
             : [.notchLeft, .notchFlanks, .menuBarIcons]
     }
 
     /// Resolves a stored preference string with safe fallback for older macOS.
-    public static func resolved(_ raw: String?, supportsSystemPill: Bool) -> DisplayMode {
+    public static func resolved(_ raw: String?, supportsSystemPill: Bool = systemPillSupported) -> DisplayMode {
         let defaultMode: DisplayMode = supportsSystemPill ? .systemPill : .notchFlanks
         guard let raw, let parsed = DisplayMode(rawValue: raw) else {
             return defaultMode

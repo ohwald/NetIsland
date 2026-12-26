@@ -1,98 +1,39 @@
 @preconcurrency import ActivityKit
 import Foundation
+import NetIslandKit
+import os
 
-/// App-side twin of the widget extension's ActivityAttributes: the system
-/// matches activities to the rendering extension by type name, and the
-/// ContentState travels as Codable JSON — the two declarations must stay
-/// field-identical (see ActivityKit/NetSpeedActivityWidget.swift).
-///
-/// Backwards compatibility: every field added beyond the original
-/// `down/up/unit/offline` MUST be optional so WidgetKit can re-decode
-/// archived activities from older builds without dropping the whole pill.
+/// App-side `ActivityAttributes` using `NetIslandKit.LiveActivityState`
+/// directly — zero duplicated payload structs.
 nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
-    struct Share: Codable, Hashable {
-        var label: String
-        var percent: Int
-    }
-
-    struct NetworkIntel: Codable, Hashable {
-        var bearer: String
-        var bearerMetered: Bool
-        var vpnActive: Bool
-        var vpnInterface: String
-        var vpnPercent: Int
-        var latencyMs: Int?
-        var latencyRange: String
-        var latencySpike: Bool
-        var activeConnections: Int
-        var lens: Int
-        var confirmingReset: Bool
-        var sessionSince: String
-        var totalDown: String
-        var totalUp: String
-        /// The graph ring in slot order (KB/s): a sample's slot is its count
-        /// mod the ring capacity, so it keeps one slot for its life and the
-        /// panel's per-segment morph is a pure leftward slide.
-
-        var graphDown: [Int]
-        var graphUp: [Int]
-        /// Sample count of the newest sample (the head of the graph ring) and
-        /// the samples advanced since the previous push. The panel slides
-        /// every ring segment left by that many slots over that many seconds.
-        /// Optional so archived payloads re-decode.
-        var graphTick: Int?
-        var graphStep: Int?
-        /// Sticky axis ceiling in KB/s, computed in the model; the panel
-        /// renders with exactly this scale instead of re-deriving its own.
-        var graphCeiling: Int?
-        var geoShares: [Share]
-        var appShares: [Share]
-        var domainShares: [Share]
-        var protocolShares: [Share]
-    }
-
-    struct ContentState: Codable, Hashable {
-        var down: String
-        var downUnit: String?
-        var up: String
-        var upUnit: String?
-        var compactDown: String?
-        var compactDownUnit: String?
-        var compactUp: String?
-        var compactUpUnit: String?
-        var unit: String
-        var minimalArrow: String?
-        var minimalDigits: String?
-        var minimalUnit: String?
-        var offline: Bool
-        var network: NetworkIntel?
-    }
+    typealias ContentState = LiveActivityState
     var interfaceName: String
 }
 
 /// App-side driver of the system Live Activity: requests it when the user
-/// enables the system island (macOS 27.3+ required), pushes each 1 Hz
-/// snapshot through SystemIslandHook.update, and ends it on quit or toggle.
-/// Compiled only by build.sh when the SDK supports Mac Live Activities.
+/// enables the system island (macOS 27.3+ required), pushes each snapshot
+/// through `SystemIslandHook.update`, and ends it on quit or toggle.
+/// Compiled only by `build.sh` when the SDK supports Mac Live Activities.
 @MainActor @available(macOS 27.3, *)
 enum SystemIslandActivity {
-    private struct ActivityBox: @unchecked Sendable {
-        let activity: Activity<LiveNetSpeedAttributes>?
-    }
-
-    private nonisolated(unsafe) static var activity: Activity<LiveNetSpeedAttributes>?
-    private nonisolated(unsafe) static var retryTask: Task<Void, Never>?
-    private nonisolated(unsafe) static var stateWatchTask: Task<Void, Never>?
-    private nonisolated(unsafe) static var desiredActive = false
+    private static let log = Logger(subsystem: "com.nux.netisland", category: "activity")
+    private static var activity: Activity<LiveNetSpeedAttributes>?
+    private static var retryTask: Task<Void, Never>?
+    private static var stateWatchTask: Task<Void, Never>?
+    private static var desiredActive = false
     private static let retryDelays: [UInt64] = [30, 60, 120, 240, 480, 600]
+    /// Sample count of the last push. Unchanged snapshots never reach this
+    /// far, so the step also counts the samples a paced-out push skipped.
+    private static var lastPushedTick: Int?
+
     static func install() {
         SystemIslandHook.activate = { activate() }
-        SystemIslandHook.update = { snapshot, tick in update(snapshot, tick: tick) }
+        SystemIslandHook.update = { state, tick in update(state, tick: tick) }
         SystemIslandHook.deactivate = { deactivate() }
     }
 
-    private static func initialState() -> LiveNetSpeedAttributes.ContentState {
-        LiveNetSpeedAttributes.ContentState(
+    private static func initialState() -> LiveActivityState {
+        LiveActivityState(
             down: "0.0", downUnit: "KB/s",
             up: "0.0", upUnit: "KB/s",
             compactDown: "0", compactDownUnit: "K",
@@ -117,12 +58,10 @@ enum SystemIslandActivity {
             activity = created
             watchActivityLifecycle(created)
         } catch let error as ActivityAuthorizationError {
-            print("ISLAND activity request failed: \(error) — " +
-                "reason: \(error.failureReason ?? "none"), " +
-                "recovery: \(error.recoverySuggestion ?? "none")")
+            log.error("activity request failed: \(String(describing: error), privacy: .public)")
             scheduleActivationRetry()
         } catch {
-            print("ISLAND activity request failed: \(error)")
+            log.error("activity request failed: \(error.localizedDescription, privacy: .public)")
             scheduleActivationRetry()
         }
     }
@@ -131,11 +70,9 @@ enum SystemIslandActivity {
     /// sleep/wake dismissal) and re-requests automatically while active.
     private static func watchActivityLifecycle(_ act: Activity<LiveNetSpeedAttributes>) {
         stateWatchTask?.cancel()
-        let box = ActivityBox(activity: act)
         let targetID = act.id
-        stateWatchTask = Task { @MainActor in
-            guard let tracked = box.activity else { return }
-            for await state in tracked.activityStateUpdates {
+        stateWatchTask = Task {
+            for await state in act.activityStateUpdates {
                 if Task.isCancelled { return }
                 if state == .ended || state == .dismissed {
                     if activity?.id == targetID {
@@ -152,7 +89,7 @@ enum SystemIslandActivity {
 
     private static func scheduleActivationRetry() {
         retryTask?.cancel()
-        retryTask = Task { @MainActor in
+        retryTask = Task {
             var attempt = 0
             while !Task.isCancelled && desiredActive {
                 let delay = retryDelays[min(attempt, retryDelays.count - 1)]
@@ -168,75 +105,32 @@ enum SystemIslandActivity {
                     )
                     activity = created
                     watchActivityLifecycle(created)
-                    print("ISLAND activity request succeeded on retry \(attempt) (delay \(delay)s)")
+                    log.info("activity request succeeded on retry \(attempt) (delay \(delay)s)")
                     return
                 } catch {
-                    print("ISLAND activity retry \(attempt) (delay \(delay)s) failed: \(error)")
+                    log.error("activity retry \(attempt) (delay \(delay)s) failed: \(error.localizedDescription, privacy: .public)")
                 }
             }
         }
     }
+
     private static func endStaleActivities() {
         let stale = Activity<LiveNetSpeedAttributes>.activities
-        print("ISLAND stale activities = \(stale.count)")
+        log.debug("ending \(stale.count) stale activities")
         for old in stale {
             Task { await old.end(nil, dismissalPolicy: .immediate) }
         }
     }
 
-    /// Sample count of the last push. Unchanged snapshots never reach this
-    /// far, so the step also counts the samples a paced-out push skipped.
-    private static var lastPushedTick: Int?
-
-    private static func update(_ snapshot: IslandCardSnapshot, tick: Int) {
+    private static func update(_ state: LiveActivityState, tick: Int) {
         let step = lastPushedTick.map { max(tick - $0, 1) } ?? 1
         lastPushedTick = tick
-        let box = ActivityBox(activity: activity)
-        Task { @MainActor in
-            guard let activity = box.activity else { return }
-            let state = LiveNetSpeedAttributes.ContentState(
-                down: snapshot.down,
-                downUnit: snapshot.downUnit,
-                up: snapshot.up,
-                upUnit: snapshot.upUnit,
-                compactDown: snapshot.compactDown,
-                compactDownUnit: snapshot.compactDownUnit,
-                compactUp: snapshot.compactUp,
-                compactUpUnit: snapshot.compactUpUnit,
-                unit: snapshot.downUnit,
-                minimalArrow: snapshot.minimalArrow,
-                minimalDigits: snapshot.minimalDigits,
-                minimalUnit: snapshot.minimalUnit,
-                offline: snapshot.offline,
-                network: LiveNetSpeedAttributes.NetworkIntel(
-                    bearer: snapshot.bearer,
-                    bearerMetered: snapshot.bearerMetered,
-                    vpnActive: snapshot.vpnActive,
-                    vpnInterface: snapshot.vpnInterface,
-                    vpnPercent: snapshot.vpnPercent,
-                    latencyMs: snapshot.latencyMs,
-                    latencyRange: snapshot.latencyRange,
-                    latencySpike: snapshot.latencySpike,
-                    activeConnections: snapshot.activeConnections,
-                    lens: snapshot.lens,
-                    confirmingReset: snapshot.confirmingReset,
-                    sessionSince: snapshot.sessionSince,
-                    totalDown: snapshot.totalDown,
-                    totalUp: snapshot.totalUp,
-                    graphDown: snapshot.graphDown,
-                    graphUp: snapshot.graphUp,
-                    graphTick: tick,
-                    graphStep: step,
-                    graphCeiling: snapshot.graphCeilingKB,
-                    geoShares: snapshot.geoShares.map { .init(label: $0.label, percent: $0.percent) },
-                    appShares: snapshot.appShares.map { .init(label: $0.label, percent: $0.percent) },
-                    domainShares: snapshot.domainShares.map { .init(label: $0.label, percent: $0.percent) },
-                    protocolShares: snapshot.protocolShares.map { .init(label: $0.label, percent: $0.percent) }
-                )
-            )
-            await activity.update(
-                ActivityContent(state: state, staleDate: nil)
-            )
+        var next = state
+        next.network?.graphTick = tick
+        next.network?.graphStep = step
+        Task {
+            guard let activity else { return }
+            await activity.update(ActivityContent(state: next, staleDate: nil))
         }
     }
 
@@ -246,10 +140,10 @@ enum SystemIslandActivity {
         retryTask = nil
         stateWatchTask?.cancel()
         stateWatchTask = nil
-        let box = ActivityBox(activity: activity)
+        let running = activity
         activity = nil
-        Task { @MainActor in
-            if let running = box.activity {
+        Task {
+            if let running {
                 await running.end(nil, dismissalPolicy: .immediate)
             }
             for old in Activity<LiveNetSpeedAttributes>.activities {

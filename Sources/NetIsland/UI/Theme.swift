@@ -144,7 +144,10 @@ final class ThemeStore {
     static let brand: Theme? = nil
 
     var themeID: String {
-        didSet { UserDefaults.standard.set(themeID, forKey: "appearance.accent") }
+        didSet {
+            UserDefaults.standard.set(themeID, forKey: "appearance.accent")
+            IslandWindowController.shared.model.publishSystemIsland(force: true)
+        }
     }
 
     var speedThemeID: String {

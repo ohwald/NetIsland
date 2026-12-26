@@ -177,9 +177,7 @@ final class IslandModel {
     /// display modes. Always tears down the inactive surfaces immediately so
     /// two readouts can never coexist.
     func setDisplayMode(_ mode: DisplayMode, persist: Bool = true) {
-        let supportsPill: Bool
-        if #available(macOS 27.3, *) { supportsPill = true } else { supportsPill = false }
-        let resolved = mode == .systemPill && !supportsPill ? .notchFlanks : mode
+        let resolved = mode == .systemPill && !DisplayMode.systemPillSupported ? .notchFlanks : mode
         displayMode = resolved
         if persist {
             UserDefaults.standard.set(resolved.rawValue, forKey: "displayMode")
@@ -241,12 +239,7 @@ final class IslandModel {
         if Snapshot.isActive {
             displayMode = .notchFlanks
         } else {
-            let supportsPill: Bool
-            if #available(macOS 27.3, *) { supportsPill = true } else { supportsPill = false }
-            displayMode = DisplayMode.resolved(
-                UserDefaults.standard.string(forKey: "displayMode"),
-                supportsSystemPill: supportsPill
-            )
+            displayMode = DisplayMode.resolved(UserDefaults.standard.string(forKey: "displayMode"))
         }
         if displayMode.forcesLeftOnly { leftOnly = true }
         // The totals reset baseline survives relaunch; reboots re-baseline
@@ -367,8 +360,14 @@ final class IslandModel {
         return String(localized: "Ethernet")
     }
 
-    @ObservationIgnored private var wifiInterfaceNames: Set<String> {
-        Set(CWWiFiClient.shared().interfaces()?.compactMap(\.interfaceName) ?? [])
+    /// Cached once per session (like `hardwareMACs`) so CoreWLAN is not
+    /// queried on every 1 Hz sample.
+    @ObservationIgnored private var cachedWifiInterfaceNames: Set<String>?
+    private var wifiInterfaceNames: Set<String> {
+        if let cached = cachedWifiInterfaceNames { return cached }
+        let names = Set(CWWiFiClient.shared().interfaces()?.compactMap(\.interfaceName) ?? [])
+        cachedWifiInterfaceNames = names
+        return names
     }
 
     /// First IP to show for an interface, IPv4 preferred; nil when unknown.
@@ -912,27 +911,16 @@ final class IslandModel {
     }
     /// Testable core of `sample`: two snapshots in, published state out.
     func apply(previous: [InterfaceCounters], now: [InterfaceCounters], elapsed: TimeInterval) {
-        let speeds = Traffic.speeds(from: previous, to: now, elapsed: elapsed)
+        let tick = Traffic.tick(
+            previous: previous, now: now, elapsed: elapsed,
+            everActive: everActive, followActive: flankSource == .active
+        )
         vpnSplit.record(previous: previous, now: now)
         isReady = true
-        // carried traffic joins the set and keeps its row (0.0 when idle);
-        // rows are ordered by interface name and never re-sorted by speed
-        // (user requirement: 按网口固定，不跳动).
-        for speed in speeds where !InterfaceSpeed.hidden(speed.name) && speed.totalPerSecond > 0 {
-            everActive.insert(speed.name)
-        }
-        var rows: [InterfaceSpeed] = []
-        for name in everActive.sorted() {
-            let speed = speeds.first { $0.name == name }
-                ?? InterfaceSpeed(name: name, bytesInPerSecond: 0, bytesOutPerSecond: 0)
-            rows.append(speed)
-        }
-        interfaces = Array(rows.prefix(8))
-        // Cumulative counters use the VPN-aware set from Traffic.total so a
-        // full-tunnel session does not double-count encapsulated bytes.
-        let countedNames = Traffic.countedNames(in: speeds)
-        rawTotalsIn = Double(now.filter { countedNames.contains($0.name) }.reduce(0) { $0 + $1.bytesIn })
-        rawTotalsOut = Double(now.filter { countedNames.contains($0.name) }.reduce(0) { $0 + $1.bytesOut })
+        everActive = tick.everActive
+        interfaces = tick.interfaces
+        rawTotalsIn = tick.rawTotalsIn
+        rawTotalsOut = tick.rawTotalsOut
         // The kernel counters reset on reboot or interface reattach: a raw
         // total below the baseline re-anchors it, so the displayed total
         // never goes negative (S-037).
@@ -941,17 +929,8 @@ final class IslandModel {
         totalsIn = max(0, rawTotalsIn - totalsBaselineIn)
         totalsOut = max(0, rawTotalsOut - totalsBaselineOut)
         addresses = Traffic.addresses()
-        // Split-source rows (S-036): top two by current speed, displayed
-        // name-ordered so the rows never swap positions.
-        flankRows = Array(speeds
-            .filter { !InterfaceSpeed.hidden($0.name) }
-            .sorted { a, b in
-                a.totalPerSecond != b.totalPerSecond
-                    ? a.totalPerSecond > b.totalPerSecond
-                    : a.name < b.name
-            }
-            .prefix(2))
-        guard let active = Traffic.active(in: speeds) else {
+        flankRows = tick.flankRows
+        guard let active = tick.active, let headline = tick.headline else {
             // Nothing moved on any interface: keep the interface name.
             download = 0
             upload = 0
@@ -960,13 +939,6 @@ final class IslandModel {
             publishMenuBar()
             return
         }
-        // Headline source by setting (S-036): total = the sum across all
-        // non-hidden interfaces (the default, most complete for any mix);
-        // active = the tunnel-aware busiest; split renders per-interface
-        // rows on the flanks while the card headline stays the total.
-        let headline = flankSource == .active
-            ? active
-            : (Traffic.total(in: speeds) ?? active)
         download = headline.bytesInPerSecond
         upload = headline.bytesOutPerSecond
         interfaceName = active.name
@@ -977,7 +949,7 @@ final class IslandModel {
 
     /// Last snapshot pushed through the seam — change-only updates: the
     /// widget re-renders only when something actually changed (HIG; battery).
-    @ObservationIgnored private var lastIslandSnapshot: IslandCardSnapshot?
+    @ObservationIgnored private var lastIslandSnapshot: LiveActivityState?
     /// Calm update cadence for the peripheral system capsule: passive 1 Hz
     /// speed jiggles wait 3 s between Live Activity updates, while state flips,
     /// unit-tier jumps (K↔M), and user interactions push immediately.
@@ -1009,6 +981,9 @@ final class IslandModel {
     /// Unchanged snapshots never cross the seam; passive ticks pace to 3 s so
     /// the peripheral capsule stays calm.
     func publishSystemIsland(force: Bool = false) {
+        // Skip all per-second ring & string allocations when another surface
+        // owns the menu bar (SelfTest injects its own hook closure).
+        guard force || SelfTest.requested || displayMode.showsSystemPill else { return }
         let payload = speedPayload
         let compactDown = SpeedFormat.compact(download)
         let compactUp = SpeedFormat.compact(upload)
@@ -1031,7 +1006,31 @@ final class IslandModel {
             sinceText = "boot"
         }
 
-        let snapshot = IslandCardSnapshot(
+        let intel = LiveActivityNetworkIntel(
+            bearer: bearer.rawValue,
+            bearerMetered: bearer.isMetered,
+            vpnActive: vpnActive,
+            vpnInterface: vpnIface,
+            vpnPercent: vpnSplit.vpnPercent,
+            latencyMs: telemetry.latencyMs,
+            latencyRange: telemetry.latencyRange,
+            latencySpike: telemetry.latencySpike,
+            activeConnections: telemetry.activeConnections,
+            lens: liveActivityLens.rawValue,
+            confirmingReset: confirmingReset,
+            sessionSince: sinceText,
+            totalDown: speedTotal(totalsIn),
+            totalUp: speedTotal(totalsOut),
+            graphDown: graphRing(\.down),
+            graphUp: graphRing(\.up),
+            graphCeiling: Int((graphCeiling / 1024).rounded()),
+            accentHex: ThemeStore.shared.theme.shades?.base,
+            geoShares: geoShares.map { .init(label: $0.label, percent: $0.percent) },
+            appShares: telemetry.appShares.map { .init(label: $0.label, percent: $0.percent) },
+            domainShares: telemetry.domainShares.map { .init(label: $0.label, percent: $0.percent) },
+            protocolShares: telemetry.protocolShares.map { .init(label: $0.label, percent: $0.percent) }
+        )
+        let snapshot = LiveActivityState(
             down: payload.down,
             downUnit: payload.downUnit,
             up: payload.up,
@@ -1045,34 +1044,7 @@ final class IslandModel {
             minimalDigits: minimal.digits,
             minimalUnit: minimal.unit,
             offline: payload.offline,
-            graphDown: graphRing(\.down),
-            graphUp: graphRing(\.up),
-            graphCeilingKB: Int((graphCeiling / 1024).rounded()),
-            peak: formatPeak(),
-            rows: islandCardRows(),
-            totalDown: speedTotal(totalsIn),
-            totalUp: speedTotal(totalsOut),
-            publicIP: publicIPText ?? "",
-            region: region.map { "\($0.shortText) \($0.flag)" } ?? "",
-            mac: macAddress ?? "",
-            ipv6: publicIPv6 ?? "",
-            connected: networkSatisfied,
-            bearer: bearer.rawValue,
-            bearerMetered: bearer.isMetered,
-            vpnActive: vpnActive,
-            vpnInterface: vpnIface,
-            vpnPercent: vpnSplit.vpnPercent,
-            latencyMs: telemetry.latencyMs,
-            latencyRange: telemetry.latencyRange,
-            latencySpike: telemetry.latencySpike,
-            activeConnections: telemetry.activeConnections,
-            lens: liveActivityLens.rawValue,
-            confirmingReset: confirmingReset,
-            sessionSince: sinceText,
-            geoShares: geoShares,
-            appShares: telemetry.appShares,
-            domainShares: telemetry.domainShares,
-            protocolShares: telemetry.protocolShares
+            network: intel
         )
         if snapshot == lastIslandSnapshot { return }
         let urgent = force
@@ -1080,9 +1052,10 @@ final class IslandModel {
             || Snapshot.isActive
             || lastIslandSnapshot == nil
             || snapshot.offline != lastIslandSnapshot?.offline
-            || snapshot.bearer != lastIslandSnapshot?.bearer
-            || snapshot.lens != lastIslandSnapshot?.lens
-            || snapshot.confirmingReset != lastIslandSnapshot?.confirmingReset
+            || snapshot.network?.bearer != lastIslandSnapshot?.network?.bearer
+            || snapshot.network?.lens != lastIslandSnapshot?.network?.lens
+            || snapshot.network?.confirmingReset != lastIslandSnapshot?.network?.confirmingReset
+            || snapshot.network?.accentHex != lastIslandSnapshot?.network?.accentHex
             || snapshot.compactDownUnit != lastIslandSnapshot?.compactDownUnit
             || snapshot.compactUpUnit != lastIslandSnapshot?.compactUpUnit
         if !urgent, let lastPush = lastSystemIslandPush,
@@ -1099,25 +1072,6 @@ final class IslandModel {
         f.dateFormat = "HH:mm"
         return f
     }()
-    /// Top two interfaces, pre-formatted like the Card's rows.
-    private func islandCardRows() -> [IslandCardRow] {
-        interfaces.prefix(2).map { speed in
-            let down = SpeedFormat.format(speed.bytesInPerSecond)
-            let up = SpeedFormat.format(speed.bytesOutPerSecond)
-            let unit = SpeedFormat.sharedUnit(down, up) ?? down.unit
-            return IslandCardRow(
-                name: speed.name,
-                badge: typeLabel(for: speed),
-                ip: ipText(for: speed.name) ?? "",
-                down: down.value, up: up.value, unit: unit
-            )
-        }
-    }
-
-    private func formatPeak() -> String {
-        let peak = SpeedFormat.format(peakSpeed)
-        return "\(peak.value) \(peak.unit)"
-    }
 
     private func speedTotal(_ bytes: Double) -> String {
         let text = SpeedFormat.format(bytes)

@@ -282,6 +282,77 @@ public enum Traffic {
         return nil
     }
 
+    /// Pure result of one 1 Hz traffic counter sample, ready to publish on the
+    /// UI model. Keeping aggregation in Kit makes it unit-testable without
+    /// launching the app.
+    public struct Tick: Sendable, Equatable {
+        /// Stable name-sorted list of up to 8 interfaces that have moved bytes.
+        public var interfaces: [InterfaceSpeed]
+        /// Updated set of ever-active interface names.
+        public var everActive: Set<String>
+        /// Top two non-hidden interfaces by current speed (for split flanks).
+        public var flankRows: [InterfaceSpeed]
+        /// VPN-aware raw cumulative totals across counted interfaces.
+        public var rawTotalsIn: Double
+        public var rawTotalsOut: Double
+        /// Busiest tunnel-aware interface (nil when all interfaces are idle).
+        public var active: InterfaceSpeed?
+        /// Headline speed for the chosen mode (`followActive` vs total).
+        public var headline: InterfaceSpeed?
+    }
+
+    /// Computes one tick's stable row list, VPN-aware totals, split flanks,
+    /// and headline from two counter snapshots.
+    public static func tick(
+        previous: [InterfaceCounters],
+        now: [InterfaceCounters],
+        elapsed: TimeInterval,
+        everActive previousActive: Set<String>,
+        followActive: Bool,
+        rowCap: Int = 8
+    ) -> Tick {
+        let speeds = Self.speeds(from: previous, to: now, elapsed: elapsed)
+        var everActive = previousActive
+        for speed in speeds where !InterfaceSpeed.hidden(speed.name) && speed.totalPerSecond > 0 {
+            everActive.insert(speed.name)
+        }
+        var rows: [InterfaceSpeed] = []
+        rows.reserveCapacity(min(everActive.count, rowCap))
+        for name in everActive.sorted() {
+            let speed = speeds.first { $0.name == name }
+                ?? InterfaceSpeed(name: name, bytesInPerSecond: 0, bytesOutPerSecond: 0)
+            rows.append(speed)
+        }
+        let interfaces = Array(rows.prefix(rowCap))
+        let countedNames = Self.countedNames(in: speeds)
+        let rawTotalsIn = Double(now.filter { countedNames.contains($0.name) }.reduce(0) { $0 + $1.bytesIn })
+        let rawTotalsOut = Double(now.filter { countedNames.contains($0.name) }.reduce(0) { $0 + $1.bytesOut })
+        let flankRows = Array(speeds
+            .filter { !InterfaceSpeed.hidden($0.name) }
+            .sorted { a, b in
+                a.totalPerSecond != b.totalPerSecond
+                    ? a.totalPerSecond > b.totalPerSecond
+                    : a.name < b.name
+            }
+            .prefix(2))
+        let active = Self.active(in: speeds)
+        let headline: InterfaceSpeed?
+        if let active {
+            headline = followActive ? active : (Self.total(in: speeds) ?? active)
+        } else {
+            headline = nil
+        }
+        return Tick(
+            interfaces: interfaces,
+            everActive: everActive,
+            flankRows: flankRows,
+            rawTotalsIn: rawTotalsIn,
+            rawTotalsOut: rawTotalsOut,
+            active: active,
+            headline: headline
+        )
+    }
+
     /// inet_ntop over typed sockaddr casts; nil for anything malformed.
     static func string(from address: UnsafeMutablePointer<sockaddr>, family: UInt8) -> String? {
         var host = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))

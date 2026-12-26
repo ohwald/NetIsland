@@ -1,5 +1,6 @@
 import AppKit
 import NetIslandKit
+import os
 
 /// S-039: an iStat-style readout in the system status area beside the other
 /// icons — two stacked rows (download over upload), monospaced digits, the
@@ -11,6 +12,7 @@ import NetIslandKit
 @MainActor
 final class MenuBarReadout: NSObject {
     static let shared = MenuBarReadout()
+    private static let log = Logger(subsystem: "com.nux.netisland", category: "menubar")
 
     private(set) var statusItem: NSStatusItem?
     private let readoutView = ReadoutView()
@@ -45,7 +47,7 @@ final class MenuBarReadout: NSObject {
             readoutView.removeFromSuperview()
             statusItem = nil
         }
-        print("MENUBAR item \(on ? "on" : "off")")
+        Self.log.debug("menu bar status item \(on ? "enabled" : "disabled", privacy: .public)")
     }
 
     /// The model's 1 Hz push. Identical payloads never redraw: the status

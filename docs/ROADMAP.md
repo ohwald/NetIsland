@@ -13,8 +13,11 @@ notarization run on the maintainer's Mac first, and CI stays keyless.
 - [x] Releases `v0.1` / `v0.2` re-published here under the same tags with
       the same assets; `mac-netspeed-monitor` archived.
 - [ ] Rename the local checkout folder to `NetIsland` (cosmetic).
-- [ ] Review `ux-fixes-no-notarize` (pre-island UX work: sleep, login
-      item, VPN totals, units, dismiss, zh-Hans) for portable ideas.
+- [x] Review `ux-fixes-no-notarize` (pre-island UX work: sleep, login
+      item, VPN totals, units, dismiss, zh-Hans) for portable ideas:
+      reviewed and ported. Login item, VPN-aware totals, outside-click
+      dismissal and the Dock-less menu-bar agent shipped in v0.4; zh-Hans
+      localization shipped in v0.5.
 
 ## P1 — Developer ID signing + notarization (done 2026-12-25)
 
@@ -37,9 +40,8 @@ notarization run on the maintainer's Mac first, and CI stays keyless.
 
 - [x] `docs/RELEASE.md` points at
       `https://github.com/ohwald/NetIsland/releases/latest/download/latest.json`.
-- [ ] Ship the next build with that feed. Installs built before the merge
-      carry the old repo's feed until they are replaced (only the
-      maintainer's Mac today).
+- [x] Ship the next build with that feed. Shipped from v0.3 onward;
+      releases publish from `ohwald/NetIsland` with a signed `latest.json`.
 
 ## P3 — usage statistics: channel-side only (no in-app telemetry)
 
@@ -78,13 +80,13 @@ redeployed server-side at any time.
 - [x] README (EN + zh-CN): update checks reach GitHub Releases (bare GET,
       at most once a day for auto checks) and GitHub records standard web
       access logs (including IPs).
-- [ ] Site privacy copy: same GitHub update-log note, and state that Region
-      lookups contact `ipwho.is`. Blocked on repairing the `site/` i18n
-      mismatch (index.html keys vs i18n.js dictionary); READMEs already
-      state `ipwho.is` (`README.md` Privacy, `README.zh-CN.md` 权限与隐私).
-- [ ] Public privacy policy URL (needed for Mac App Store guideline
-      5.1.1(i)): host it on the site, add a link in App Store Connect and
-      inside the app Settings.
+- [x] Site privacy copy: the `site/` i18n mismatch is repaired and the
+      privacy copy now describes the zero-binding opt-in network
+      architecture, including bring-your-own offline `.mmdb` files for
+      peer-IP country lookup. No vendor is mandatory.
+- [x] Public privacy policy URL (needed for Mac App Store guideline
+      5.1.1(i)): `site/privacy.html` is hosted on the site (GitHub Pages)
+      and linked from the app's Settings > Legal section.
 - [ ] App Store Connect privacy label for the MAS build (with App Analytics
       only and no in-app SDKs): Tracking = No (no ATT prompt); follow
       Apple's App Privacy guidance for platform-collected aggregate data.
@@ -136,8 +138,11 @@ stays free, open source and self-updating.
       diagnostics are unavailable. Privacy Policy link and embedded MIT
       license viewer are in Settings. `APP_STORE=1 ./build.sh` builds a
       local store-mode rehearsal app (also refuses to write an update feed
-      URL). A `Background network diagnostics` opt-out switch is available
-      in direct builds.
+      URL). Background network diagnostics split into two independent
+      switches in direct builds: `localNettopEnabled` (the local `nettop`
+      sampler, on by default) and the opt-in toggles in
+      `NetworkServicesSettings` (public IP and region, reverse DNS,
+      latency RTT, peer-IP country), all defaulting OFF.
 - [ ] Packaging: Mac App Store requires an Xcode Archive `.pkg` flow (the
       repo currently builds via SwiftPM + `build.sh` only). Add a dedicated
       MAS target (e.g. via XcodeGen) or build configuration with `APP_STORE`

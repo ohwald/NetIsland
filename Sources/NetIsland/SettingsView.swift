@@ -8,14 +8,11 @@ struct SettingsView: View {
     @AppStorage("displayMode") private var storedMode = Self.defaultModeRaw
 
     private static var defaultModeRaw: String {
-        if #available(macOS 27.3, *) { return DisplayMode.systemPill.rawValue }
-        return DisplayMode.notchFlanks.rawValue
+        DisplayMode.resolved(nil).rawValue
     }
 
     private var activeMode: DisplayMode {
-        let supportsPill: Bool
-        if #available(macOS 27.3, *) { supportsPill = true } else { supportsPill = false }
-        return DisplayMode.resolved(storedMode, supportsSystemPill: supportsPill)
+        DisplayMode.resolved(storedMode)
     }
 
     var body: some View {
@@ -72,10 +69,7 @@ struct DisplayModeSettings: View {
     @Binding var storedMode: String
 
     private var availableModes: [DisplayMode] {
-        if #available(macOS 27.3, *) {
-            return DisplayMode.available(supportsSystemPill: true)
-        }
-        return DisplayMode.available(supportsSystemPill: false)
+        DisplayMode.available()
     }
 
     var body: some View {
@@ -85,9 +79,7 @@ struct DisplayModeSettings: View {
             }
         }
         .onChange(of: storedMode) { _, newValue in
-            let supportsPill: Bool
-            if #available(macOS 27.3, *) { supportsPill = true } else { supportsPill = false }
-            let resolved = DisplayMode.resolved(newValue, supportsSystemPill: supportsPill)
+            let resolved = DisplayMode.resolved(newValue)
             IslandWindowController.shared.model.setDisplayMode(resolved)
         }
     }
@@ -126,7 +118,6 @@ struct DisplaySettings: View {
     let mode: DisplayMode
     @AppStorage("islandPlacement") private var placement = "notched"
     @AppStorage("avoidOverflowIcons") private var avoidOverflow = false
-    @State private var granted = AXExtras.trusted
 
     var body: some View {
         FlankSourcePicker()
@@ -142,28 +133,8 @@ struct DisplaySettings: View {
                 if newValue { AXExtras.requestAccessibility() }
                 IslandWindowController.shared.refreshOverflowMonitoring()
             }
-            .task {
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(2))
-                    granted = AXExtras.trusted
-                }
-            }
         if avoidOverflow {
-            LabeledContent {
-                if granted {
-                    Label("Granted", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .labelStyle(.titleAndIcon)
-                } else {
-                    Button("Open System Settings…") {
-                        NSWorkspace.shared.open(
-                            URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
-                        )
-                    }
-                }
-            } label: {
-                Text("Accessibility")
-            }
+            AccessibilityStatusRow()
         }
     }
 }
@@ -171,35 +142,40 @@ struct DisplaySettings: View {
 /// Icon dodging needs the Accessibility grant; shown only in `.notchFlanks`.
 struct DodgeSettings: View {
     @AppStorage("dodgeIcons") private var dodgeIcons = true
-    @State private var granted = AXExtras.granted
-    @State private var tick = 0
 
     var body: some View {
-        Group {
-            Toggle("Dodge menu bar icons", isOn: $dodgeIcons)
-            if dodgeIcons {
-                LabeledContent {
-                    if granted {
-                        Label("Granted", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
-                            .labelStyle(.titleAndIcon)
-                    } else {
-                        Button("Open System Settings…") {
-                            NSWorkspace.shared.open(
-                                URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
-                            )
-                        }
-                    }
-                } label: {
-                    Text("Accessibility")
+        Toggle("Dodge menu bar icons", isOn: $dodgeIcons)
+        if dodgeIcons {
+            AccessibilityStatusRow()
+        }
+    }
+}
+
+/// Shared Accessibility grant badge + System Settings deep link; polls only
+/// while visible in the Settings window.
+private struct AccessibilityStatusRow: View {
+    @State private var granted = AXExtras.trusted
+
+    var body: some View {
+        LabeledContent {
+            if granted {
+                Label("Granted", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                    .labelStyle(.titleAndIcon)
+            } else {
+                Button("Open System Settings…") {
+                    NSWorkspace.shared.open(
+                        URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
+                    )
                 }
             }
+        } label: {
+            Text("Accessibility")
         }
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(2))
-                granted = AXExtras.granted
-                tick += 1
+                granted = AXExtras.trusted
             }
         }
     }

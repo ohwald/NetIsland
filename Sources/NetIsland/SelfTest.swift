@@ -489,7 +489,7 @@ enum SelfTest {
             // payloads. Restore the person's persisted choice afterwards.
             let savedSystemIsland = UserDefaults.standard.object(forKey: "systemIsland")
             var seamCalls = 0
-            var lastSnapshot: IslandCardSnapshot?
+            var lastSnapshot: LiveActivityState?
             let savedUpdate = SystemIslandHook.update
             SystemIslandHook.update = { snapshot, _ in
                 seamCalls += 1
@@ -502,12 +502,12 @@ enum SelfTest {
                   seamCalls == afterFirst, "calls \(afterFirst)->\(seamCalls)")
             model.apply(previous: idleNow, now: busy, elapsed: 1)
             check("changed speeds cross the seam (S-038)", seamCalls > afterFirst)
-            check("system-island snapshot carries the expanded card (S-040)",
-                  (lastSnapshot?.graphDown.isEmpty == false)
-                      && (lastSnapshot?.rows.isEmpty == false)
-                      && (lastSnapshot?.totalDown.isEmpty == false)
-                      && (lastSnapshot?.peak.isEmpty == false),
-                  "graph=\(lastSnapshot?.graphDown.count ?? -1) rows=\(lastSnapshot?.rows.count ?? -1) total=\(lastSnapshot?.totalDown ?? "nil") peak=\(lastSnapshot?.peak ?? "nil")")
+            check("system-island snapshot carries the expanded capsule payload (S-040)",
+                  (lastSnapshot?.network?.graphDown.isEmpty == false)
+                      && (lastSnapshot?.network?.totalDown.isEmpty == false)
+                      && (lastSnapshot?.network?.bearer.isEmpty == false)
+                      && (lastSnapshot?.network?.graphCeiling != nil),
+                  "graph=\(lastSnapshot?.network?.graphDown.count ?? -1) total=\(lastSnapshot?.network?.totalDown ?? "nil") bearer=\(lastSnapshot?.network?.bearer ?? "nil")")
 
             // Per-direction units on mixed speeds (18.6 MB/s down + 3.1 KB/s up)
             let mixedA = [InterfaceCounters(name: "en0", bytesIn: 0, bytesOut: 0)]
@@ -539,15 +539,15 @@ enum SelfTest {
             model.publishSystemIsland(force: true)
             let slot = model.sampleTick % IslandModel.graphRingCapacity
             check("graph ring files each sample under its own slot (S-007)",
-                  lastSnapshot?.graphDown.count == IslandModel.graphRingCapacity
-                      && lastSnapshot?.graphDown[slot] == burstKB
-                      && (lastSnapshot?.graphDown.filter { $0 == burstKB }.count ?? 0) == 1,
-                  "slot=\(slot) at slot=\(String(describing: lastSnapshot?.graphDown[slot])) burst=\(burstKB)")
+                  lastSnapshot?.network?.graphDown.count == IslandModel.graphRingCapacity
+                      && lastSnapshot?.network?.graphDown[slot] == burstKB
+                      && (lastSnapshot?.network?.graphDown.filter { $0 == burstKB }.count ?? 0) == 1,
+                  "slot=\(slot) at slot=\(String(describing: lastSnapshot?.network?.graphDown[slot])) burst=\(burstKB)")
             model.recordSample(SpeedSample(down: 1024, up: 0))
             model.publishSystemIsland(force: true)
             check("the next sample takes the next ring slot (S-007)",
-                  lastSnapshot?.graphDown[(slot + 1) % IslandModel.graphRingCapacity] == 1
-                      && lastSnapshot?.graphDown[slot] == burstKB)
+                  lastSnapshot?.network?.graphDown[(slot + 1) % IslandModel.graphRingCapacity] == 1
+                      && lastSnapshot?.network?.graphDown[slot] == burstKB)
             // 59 more idle samples: the burst has just left the minute.
             for _ in 0..<59 { model.recordSample(SpeedSample(down: 1024, up: 0)) }
             check("graph ceiling holds while the burst is in the window (S-007)",
@@ -566,24 +566,24 @@ enum SelfTest {
             if model.networkDiagnosticsAvailable {
                 model.cycleIslandLens()
                 check("live activity lens cycles through breakdown views",
-                      model.liveActivityLens != startLens && lastSnapshot?.lens == model.liveActivityLens.rawValue)
+                      model.liveActivityLens != startLens && lastSnapshot?.network?.lens == model.liveActivityLens.rawValue)
                 model.setIslandLens(2)
                 check("live activity lens supports direct tab selection",
-                      model.liveActivityLens.rawValue == 2 && lastSnapshot?.lens == 2)
+                      model.liveActivityLens.rawValue == 2 && lastSnapshot?.network?.lens == 2)
                 model.setIslandLens(startLens.rawValue)
             } else {
                 model.setIslandLens(2)
                 model.cycleIslandLens()
                 check("live activity lens pinned to Route/Geo when diagnostics are off",
-                      model.liveActivityLens == .routeGeo && lastSnapshot?.lens == 0)
+                      model.liveActivityLens == .routeGeo && lastSnapshot?.network?.lens == 0)
             }
 
             model.requestResetConfirmation()
             check("reset prompt enters inline confirmation state",
-                  model.confirmingReset && lastSnapshot?.confirmingReset == true)
+                  model.confirmingReset && lastSnapshot?.network?.confirmingReset == true)
             model.cancelResetConfirmation()
             check("reset cancel exits inline confirmation without wiping",
-                  !model.confirmingReset && lastSnapshot?.confirmingReset == false)
+                  !model.confirmingReset && lastSnapshot?.network?.confirmingReset == false)
             // Unsolicited confirm (e.g. external `netisland://reset/confirm`)
             // must be ignored when not in confirmingReset state.
             let beforeUnsolicited = model.totalsIn
@@ -675,11 +675,8 @@ enum SelfTest {
             } else {
                 UserDefaults.standard.removeObject(forKey: "menuBarItem")
             }
-            let supportsPill: Bool
-            if #available(macOS 27.3, *) { supportsPill = true } else { supportsPill = false }
             model.setDisplayMode(
-                DisplayMode.resolved(UserDefaults.standard.string(forKey: "displayMode"),
-                                     supportsSystemPill: supportsPill),
+                DisplayMode.resolved(UserDefaults.standard.string(forKey: "displayMode")),
                 persist: false
             )
 
@@ -738,11 +735,8 @@ enum SelfTest {
             } else {
                 UserDefaults.standard.removeObject(forKey: "displayMode")
             }
-            let supportsPeekPill: Bool
-            if #available(macOS 27.3, *) { supportsPeekPill = true } else { supportsPeekPill = false }
             model.setDisplayMode(
-                DisplayMode.resolved(UserDefaults.standard.string(forKey: "displayMode"),
-                                     supportsSystemPill: supportsPeekPill),
+                DisplayMode.resolved(UserDefaults.standard.string(forKey: "displayMode")),
                 persist: false
             )
 

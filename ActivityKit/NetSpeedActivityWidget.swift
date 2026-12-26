@@ -4,75 +4,12 @@ import os
 import SwiftUI
 import WidgetKit
 
-/// Widget-side twin of `LiveNetSpeedAttributes` (must stay field-identical to
-/// `ActivityKit/NetSpeedActivityController.swift`). All new fields beyond the
-/// original `down/up/unit/offline` are Optional so archived activities decode
-/// cleanly instead of dropping the pill.
+/// Widget-side `ActivityAttributes` using `LiveActivityState` compiled directly
+/// from `Sources/NetIslandKit/ActivityPayload.swift` — one single wire format.
 nonisolated struct LiveNetSpeedAttributes: ActivityAttributes {
-    struct Share: Codable, Hashable {
-        var label: String
-        var percent: Int
-    }
-
-    struct NetworkIntel: Codable, Hashable {
-        var bearer: String
-        var bearerMetered: Bool
-        var vpnActive: Bool
-        var vpnInterface: String
-        var vpnPercent: Int
-        var latencyMs: Int?
-        var latencyRange: String
-        var latencySpike: Bool
-        var activeConnections: Int
-        var lens: Int
-        var confirmingReset: Bool
-        var sessionSince: String
-        var totalDown: String
-        var totalUp: String
-        /// The graph ring in slot order (KB/s): a sample's slot is its count
-        /// mod the ring capacity, so it keeps one slot for its life and the
-        /// panel's per-segment morph is a pure leftward slide.
-
-        var graphDown: [Int]
-        var graphUp: [Int]
-        /// Sample count of the newest sample (the head of the graph ring) and
-        /// the samples advanced since the previous push. The panel slides
-        /// every ring segment left by that many slots over that many seconds.
-        /// Optional so archived payloads re-decode.
-        var graphTick: Int?
-        var graphStep: Int?
-        /// Sticky axis ceiling in KB/s, computed in the model; the panel
-        /// renders with exactly this scale instead of re-deriving its own.
-        var graphCeiling: Int?
-        var geoShares: [Share]
-        var appShares: [Share]
-        var domainShares: [Share]
-        var protocolShares: [Share]
-    }
-
-    struct ContentState: Codable, Hashable {
-        var down: String
-        var downUnit: String?
-        var up: String
-        var upUnit: String?
-        var compactDown: String?
-        var compactDownUnit: String?
-        var compactUp: String?
-        var compactUpUnit: String?
-        var unit: String
-        var minimalArrow: String?
-        var minimalDigits: String?
-        var minimalUnit: String?
-        var offline: Bool
-        var network: NetworkIntel?
-
-        var resolvedDownUnit: String { downUnit ?? unit }
-        var resolvedUpUnit: String { upUnit ?? unit }
-        var shortDownUnit: String { compactDownUnit ?? resolvedDownUnit.first.map(String.init) ?? "K" }
-        var shortUpUnit: String { compactUpUnit ?? resolvedUpUnit.first.map(String.init) ?? "K" }
-        var pillDown: String { compactDown ?? down }
-        var pillUp: String { compactUp ?? up }
-    }
+    typealias Share = LiveActivityShare
+    typealias NetworkIntel = LiveActivityNetworkIntel
+    typealias ContentState = LiveActivityState
     var interfaceName: String
 }
 
@@ -89,6 +26,17 @@ private enum IslandTokens {
     static let arrowInk = Color(red: 0xA8 / 255, green: 0xA8 / 255, blue: 0xAD / 255)
     static let accent = Color(red: 0x0A / 255, green: 0x84 / 255, blue: 0xFF / 255)
     static let accentLight = Color(red: 0x7C / 255, green: 0xC0 / 255, blue: 0xFF / 255)
+
+    /// Resolves the user-chosen accent from the payload, falling back to Apple
+    /// system blue when the accent is "system" or absent in archived payloads.
+    static func resolvedAccent(_ hex: UInt32?) -> Color {
+        guard let hex else { return accent }
+        return Color(
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255
+        )
+    }
     static let uplink = Color(red: 0x5A / 255, green: 0xD8 / 255, blue: 0xA6 / 255)
     static let warning = Color(red: 0xFF / 255, green: 0x9F / 255, blue: 0x0A / 255)
     // Compact slot budget matched to Apple's native menu-bar pill scale (13 pt
@@ -381,12 +329,13 @@ private struct NetworkExpandedInset: View {
         let down = net?.graphDown ?? []
         let up = net?.graphUp ?? []
         let peakKB = Self.windowPeakKB(down: down, up: up, tick: net?.graphTick)
+        let accent = IslandTokens.resolvedAccent(net?.accentHex)
 
         VStack(spacing: 4) {
             HStack(spacing: 10) {
                 HStack(spacing: 4) {
                     RoundedRectangle(cornerRadius: 1)
-                        .fill(IslandTokens.accent)
+                        .fill(accent)
                         .frame(width: 8, height: 2.5)
                     Text("Down")
                         .font(.system(size: 10, weight: .medium))
@@ -408,7 +357,8 @@ private struct NetworkExpandedInset: View {
             }
 
             SparklineView(down: down, up: up, tick: net?.graphTick,
-                          step: net?.graphStep, ceilingKB: net?.graphCeiling)
+                          step: net?.graphStep, ceilingKB: net?.graphCeiling,
+                          accent: accent)
                 .frame(maxWidth: .infinity)
                 .frame(height: 60)
 
@@ -533,21 +483,25 @@ private struct NetworkExpandedInset: View {
     @ViewBuilder
     private func lowerLensBand(net: LiveNetSpeedAttributes.NetworkIntel?) -> some View {
         let lens = net?.lens ?? 0
+        let accent = IslandTokens.resolvedAccent(net?.accentHex)
         switch lens {
         case 1:
             SegmentedShareRow(
                 items: net?.appShares ?? [],
-                emptyText: String(localized: "Sampling app traffic…")
+                emptyText: String(localized: "Sampling app traffic…"),
+                accent: accent
             )
         case 2:
             SegmentedShareRow(
                 items: net?.domainShares ?? [],
-                emptyText: String(localized: "Enable in Settings")
+                emptyText: String(localized: "Enable in Settings"),
+                accent: accent
             )
         case 3:
             SegmentedShareRow(
                 items: net?.protocolShares ?? [],
-                emptyText: String(localized: "Sampling protocols…")
+                emptyText: String(localized: "Sampling protocols…"),
+                accent: accent
             )
         default:
             HStack(spacing: 12) {
@@ -567,7 +521,8 @@ private struct NetworkExpandedInset: View {
 
                 SegmentedShareRow(
                     items: net?.geoShares ?? [],
-                    emptyText: String(localized: "Off by default")
+                    emptyText: String(localized: "Off by default"),
+                    accent: accent
                 )
             }
         }
@@ -578,12 +533,15 @@ private struct NetworkExpandedInset: View {
 private struct SegmentedShareRow: View {
     let items: [LiveNetSpeedAttributes.Share]
     let emptyText: String
+    let accent: Color
 
-    private static let palette: [Color] = [
-        IslandTokens.accent,
-        IslandTokens.accent.opacity(0.50),
-        Color.white.opacity(0.26),
-    ]
+    private var palette: [Color] {
+        [
+            accent,
+            accent.opacity(0.50),
+            Color.white.opacity(0.26),
+        ]
+    }
 
     var body: some View {
         if items.isEmpty {
@@ -608,8 +566,9 @@ private struct SegmentedShareRow: View {
                         }
                     }
                 }
+                let colors = palette
                 let segs = Array(items.prefix(3).enumerated()).map { idx, item in
-                    (Double(max(1, item.percent)), Self.palette[min(idx, Self.palette.count - 1)])
+                    (Double(max(1, item.percent)), colors[min(idx, colors.count - 1)])
                 }
                 ProportionalBar(segments: segs)
             }
@@ -662,6 +621,7 @@ private struct SparklineView: View {
     let step: Int?
     /// Sticky axis ceiling in KB/s from the model; nil falls back locally.
     let ceilingKB: Int?
+    let accent: Color
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -725,7 +685,8 @@ private struct SparklineView: View {
                     downB: Self.point(down[next], age: nextAge, ceiling: ceiling, slot: slot, height: size.height),
                     upA: Self.point(up[k], age: age, ceiling: ceiling, slot: slot, height: size.height),
                     upB: Self.point(up[next], age: nextAge, ceiling: ceiling, slot: slot, height: size.height),
-                    base: size.height)
+                    base: size.height,
+                    accent: accent)
             }
         }
     }
@@ -762,9 +723,9 @@ private struct SparklineView: View {
         let maxValue = ceiling
         return ZStack {
             Self.area(down, maxValue: maxValue, in: size)
-                .fill(IslandTokens.accent.opacity(0.18))
+                .fill(accent.opacity(0.18))
             Self.curve(down, maxValue: maxValue, in: size)
-                .stroke(IslandTokens.accent, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                .stroke(accent, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
             Self.area(up, maxValue: maxValue, in: size)
                 .fill(IslandTokens.uplink.opacity(0.15))
             Self.curve(up, maxValue: maxValue, in: size)
@@ -813,12 +774,13 @@ private struct ConveyorSegment: View {
     let upA: CGPoint
     let upB: CGPoint
     let base: CGFloat
+    let accent: Color
 
     var body: some View {
         ZStack {
-            Self.area(downA, downB, base: base).fill(IslandTokens.accent.opacity(0.18))
+            Self.area(downA, downB, base: base).fill(accent.opacity(0.18))
             Self.line(downA, downB)
-                .stroke(IslandTokens.accent, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                .stroke(accent, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
             Self.area(upA, upB, base: base).fill(IslandTokens.uplink.opacity(0.15))
             Self.line(upA, upB)
                 .stroke(IslandTokens.uplink, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
