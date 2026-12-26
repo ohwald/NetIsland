@@ -141,4 +141,14 @@ public struct NotchGeometry {
         let start = max(width - flank - dodge, 0)
         return start..<(start + dodge)
     }
+
+    /// Whether the collapsed island should render as a floating capsule.
+    /// Notched placement keeps the island only when the chosen screen
+    /// actually produced an island frame. The controller's `notchScreen`
+    /// falls back to the main display, so a notchless Mac would otherwise
+    /// drop pill mode on the next screen-parameter refresh.
+    public static func usesPill(placementNotched: Bool,
+                                islandFrameAvailable: Bool) -> Bool {
+        !placementNotched || !islandFrameAvailable
+    }
 }

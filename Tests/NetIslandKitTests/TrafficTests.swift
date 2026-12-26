@@ -162,6 +162,32 @@ struct TrafficTests {
         #expect(Traffic.speeds(from: sample, to: sample, elapsed: 0).isEmpty)
     }
 
+    @Test func sampleGapRejectsSleepAndPauseIntervals() {
+        // Ordinary 1 Hz jitter is a live sample.
+        #expect(!Traffic.isSampleGap(1.0, interval: 1))
+        #expect(!Traffic.isSampleGap(1.2, interval: 1))
+        #expect(!Traffic.isSampleGap(3.0, interval: 1))
+        // Sleep, fullscreen pause, and a stalled timer are gaps: dividing
+        // by these intervals would publish a skewed first reading.
+        #expect(Traffic.isSampleGap(3.1, interval: 1))
+        #expect(Traffic.isSampleGap(60, interval: 1))
+        #expect(Traffic.isSampleGap(3600, interval: 1))
+        #expect(Traffic.isSampleGap(0, interval: 1))
+        #expect(Traffic.isSampleGap(-1, interval: 1))
+        // A 5 s cadence still treats a short stall as live, and a sleep as a gap.
+        #expect(!Traffic.isSampleGap(5.4, interval: 5))
+        #expect(!Traffic.isSampleGap(11.0, interval: 5))
+        #expect(Traffic.isSampleGap(11.1, interval: 5))
+        #expect(Traffic.isSampleGap(120, interval: 5))
+        // A sleep-length delta divided by 1 s would look like a spike; the
+        // same delta divided by the sleep duration would look like idle.
+        let before = [counters("en0", in: 1_000, out: 1_000)]
+        let after = [counters("en0", in: 1_000 + 50_000_000, out: 1_000)]
+        let skewed = Traffic.speeds(from: before, to: after, elapsed: 3600)
+        #expect((skewed.first?.bytesInPerSecond ?? 0) < 20_000)
+        #expect(Traffic.isSampleGap(3600, interval: 1))
+    }
+
     @Test func activeSelectionPicksMaxAndSkipsHidden() {
         let speeds = [
             InterfaceSpeed(name: "en0", bytesInPerSecond: 100, bytesOutPerSecond: 10),

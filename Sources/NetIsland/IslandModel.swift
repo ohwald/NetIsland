@@ -872,6 +872,13 @@ final class IslandModel {
 
     @ObservationIgnored private var previous: [InterfaceCounters] = []
     @ObservationIgnored private var lastSample: Date?
+    /// Monotonic instant of the last counter snapshot. Wall-clock `Date`
+    /// jumps across sleep; this clock still includes sleep, so a wake
+    /// sample sees a large gap and re-seeds instead of dividing by it.
+    @ObservationIgnored private var lastSampleInstant: ContinuousClock.Instant?
+    /// Set on sleep and on entering fullscreen so the next sample re-seeds
+    /// even if the elapsed time happens to fall under the gap ceiling.
+    @ObservationIgnored private var sampleGapPending = false
 
     /// When the most recent 1 Hz sample was taken — the graph flows the
     /// polyline left between samples from this date. Read-only view over
@@ -923,6 +930,7 @@ final class IslandModel {
     @ObservationIgnored private var fullscreenObservers: [NSObjectProtocol] = []
     @ObservationIgnored private var fullscreenWatchdog: Timer?
     @ObservationIgnored private var wakeObserver: NSObjectProtocol?
+    @ObservationIgnored private var sleepObserver: NSObjectProtocol?
 
     func start() {
         guard timer == nil else { return }
@@ -1064,19 +1072,74 @@ final class IslandModel {
         publishMenuBar()
     }
     /// One poll. The first poll only records a baseline; every later one
-    /// publishes speeds for the busiest interface in the window.
+    /// publishes speeds for the busiest interface in the window. A gap
+    /// (sleep, fullscreen pause, stalled timer) re-seeds the baseline and
+    /// records the byte delta without publishing a rate divided by the gap.
     func sample() {
         let now = Traffic.counters()
-        defer { lastSample = Date() }
-        guard let last = lastSample else {
+        let instant = ContinuousClock.now
+        defer {
+            lastSample = Date()
+            lastSampleInstant = instant
+        }
+        guard let lastInstant = lastSampleInstant, !sampleGapPending else {
+            if sampleGapPending, lastSampleInstant != nil, !previous.isEmpty {
+                recordGapUsage(previous: previous, now: now)
+            }
+            sampleGapPending = false
             previous = now
             return
         }
-        let elapsed = Date().timeIntervalSince(last)
+        let elapsed = Self.seconds(from: lastInstant, to: instant)
+        if Traffic.isSampleGap(elapsed, interval: refreshInterval.seconds) {
+            recordGapUsage(previous: previous, now: now)
+            previous = now
+            refreshRegionIfNeeded()
+            publishFullscreen()
+            return
+        }
         apply(previous: previous, now: now, elapsed: elapsed)
         previous = now
         refreshRegionIfNeeded()
         publishFullscreen()
+    }
+
+    /// Marks the next sample as a baseline seed. Sleep and fullscreen both
+    /// pause useful sampling while kernel counters keep moving.
+    func noteSampleGap() {
+        sampleGapPending = true
+    }
+
+    private static func seconds(from start: ContinuousClock.Instant,
+                                to end: ContinuousClock.Instant) -> TimeInterval {
+        let duration = start.duration(to: end)
+        return TimeInterval(duration.components.seconds)
+            + TimeInterval(duration.components.attoseconds) / 1e18
+    }
+
+    /// Sleep and fullscreen still move the kernel counters. Record those
+    /// bytes in the usage ledger and totals, but do not publish a speed.
+    private func recordGapUsage(previous: [InterfaceCounters], now: [InterfaceCounters]) {
+        // Cadence elapsed is only a stand-in so tick can name the counted
+        // interfaces; the published speed is discarded. The byte deltas
+        // themselves do not depend on elapsed.
+        let tick = Traffic.tick(
+            previous: previous, now: now, elapsed: refreshInterval.seconds,
+            everActive: everActive, followActive: flankSource == .active
+        )
+        if rawTotalsIn != tick.rawTotalsIn { rawTotalsIn = tick.rawTotalsIn }
+        if rawTotalsOut != tick.rawTotalsOut { rawTotalsOut = tick.rawTotalsOut }
+        if rawTotalsIn < totalsBaselineIn { totalsBaselineIn = rawTotalsIn }
+        if rawTotalsOut < totalsBaselineOut { totalsBaselineOut = rawTotalsOut }
+        let nextTotalsIn = max(0, rawTotalsIn - totalsBaselineIn)
+        let nextTotalsOut = max(0, rawTotalsOut - totalsBaselineOut)
+        if totalsIn != nextTotalsIn { totalsIn = nextTotalsIn }
+        if totalsOut != nextTotalsOut { totalsOut = nextTotalsOut }
+        if tick.deltaIn > 0 || tick.deltaOut > 0 {
+            let nowDate = Date()
+            usageLedger.record(bytesIn: tick.deltaIn, bytesOut: tick.deltaOut, at: nowDate)
+            refreshUsageSummaries(at: nowDate)
+        }
     }
 
     /// Fullscreen apps win the notch screen: the island gets out of the way
@@ -1102,6 +1165,7 @@ final class IslandModel {
         if covered {
             stopTimer()
             stopTelemetrySampler()
+            noteSampleGap()
             startFullscreenWatchers()
         } else {
             stopFullscreenWatchers()
@@ -1143,12 +1207,20 @@ final class IslandModel {
 
     private func observeSystemWake() {
         guard wakeObserver == nil else { return }
-        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+        let nc = NSWorkspace.shared.notificationCenter
+        sleepObserver = nc.addObserver(
+            forName: NSWorkspace.willSleepNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.noteSampleGap() }
+        }
+        wakeObserver = nc.addObserver(
             forName: NSWorkspace.didWakeNotification,
             object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
+                self.noteSampleGap()
                 self.publishFullscreen()
                 if !self.fullscreen {
                     self.startTimer()
@@ -1161,9 +1233,15 @@ final class IslandModel {
     }
 
     private func stopObservingSystemWake() {
-        guard let wakeObserver else { return }
-        NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
-        self.wakeObserver = nil
+        let nc = NSWorkspace.shared.notificationCenter
+        if let sleepObserver {
+            nc.removeObserver(sleepObserver)
+            self.sleepObserver = nil
+        }
+        if let wakeObserver {
+            nc.removeObserver(wakeObserver)
+            self.wakeObserver = nil
+        }
     }
     /// Testable core of `sample`: two snapshots in, published state out.
     func apply(previous: [InterfaceCounters], now: [InterfaceCounters], elapsed: TimeInterval) {
