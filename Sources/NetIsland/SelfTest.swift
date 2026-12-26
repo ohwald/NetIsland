@@ -533,13 +533,20 @@ enum SelfTest {
                   Island.pillTopMargin + Island.pillHeight <= 24,
                   "top=\(Island.pillTopMargin) h=\(Island.pillHeight)")
             let startLens = model.liveActivityLens
-            model.cycleIslandLens()
-            check("live activity lens cycles through breakdown views",
-                  model.liveActivityLens != startLens && lastSnapshot?.lens == model.liveActivityLens.rawValue)
-            model.setIslandLens(2)
-            check("live activity lens supports direct tab selection",
-                  model.liveActivityLens.rawValue == 2 && lastSnapshot?.lens == 2)
-            model.setIslandLens(startLens.rawValue)
+            if model.networkDiagnosticsAvailable {
+                model.cycleIslandLens()
+                check("live activity lens cycles through breakdown views",
+                      model.liveActivityLens != startLens && lastSnapshot?.lens == model.liveActivityLens.rawValue)
+                model.setIslandLens(2)
+                check("live activity lens supports direct tab selection",
+                      model.liveActivityLens.rawValue == 2 && lastSnapshot?.lens == 2)
+                model.setIslandLens(startLens.rawValue)
+            } else {
+                model.setIslandLens(2)
+                model.cycleIslandLens()
+                check("live activity lens pinned to Route/Geo when diagnostics are off",
+                      model.liveActivityLens == .routeGeo && lastSnapshot?.lens == 0)
+            }
 
             model.requestResetConfirmation()
             check("reset prompt enters inline confirmation state",
@@ -715,12 +722,14 @@ enum SelfTest {
                           && UpdateManifest.isNewer("1.2.0", 2, than: "1.2.0", 1)
                           && !UpdateManifest.isNewer("1.2.0", 1, than: "1.2.0", 2)
                           && !UpdateManifest.isNewer("1.2.0", 9, than: "1.2.0", 9))
+                #if !APP_STORE
                 check("daily auto-check is due only after 24h (S-042)",
                       UpdateCenter.autoCheckDue(last: nil)
                           && !UpdateCenter.autoCheckDue(last: Date())
                           && UpdateCenter.autoCheckDue(last: Date().addingTimeInterval(-25 * 60 * 60)))
                 check("selftest never arms the update timer (S-042)",
                       UpdateCenter.shared.dailyTimer == nil)
+                #endif
 
                 // S-007: the graph axis quantizes to 1/2/5×10ᵏ steps — stable
                 // while traffic wiggles inside a step, honest jumps at crossings.

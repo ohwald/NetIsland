@@ -1,3 +1,4 @@
+#if !APP_STORE
 import NetIslandKit
 import SwiftUI
 
@@ -73,3 +74,4 @@ struct UpdateSettings: View {
         }
     }
 }
+#endif

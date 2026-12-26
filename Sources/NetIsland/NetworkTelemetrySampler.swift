@@ -16,6 +16,7 @@ struct NetworkTelemetry: Sendable, Equatable {
     var regionShares: [NetworkShareItem] = []
 }
 
+#if !APP_STORE
 /// Developer ID direct-distribution background collector:
 /// - Runs `/usr/bin/nettop -L 1 -n -x -J bytes_in,bytes_out` off the main
 ///   thread (~50 ms every 5 s) for active connections, per-app traffic,
@@ -249,3 +250,4 @@ actor NetworkTelemetrySampler {
         return code.uppercased()
     }
 }
+#endif

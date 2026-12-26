@@ -120,6 +120,11 @@
 "%@ conn" = "连接 %@";
 
 /* 支持与诊断 */
+"Privacy Policy" = "隐私政策";
+"MIT License" = "MIT 许可证";
+"Background network diagnostics" = "后台网络诊断（延迟与流量细分）";
+"Run nettop traffic breakdown, TCP latency probes and peer IP country lookups. Turning off leaves only local interface counters." = "使用本机 nettop 统计细分流量、进行 TCP 延迟测试并查询对端 IP 归属国家；关闭后仅保留本地接口计数。";
+"Updates are delivered by the App Store." = "更新由 App Store 提供。";
 "Saved: %@" = "已保存：%@";
 "Export Diagnostics…" = "导出诊断报告…";
 "Report on GitHub…" = "在 GitHub 上反馈…";

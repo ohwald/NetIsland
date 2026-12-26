@@ -82,6 +82,14 @@ else
 fi
 rm -f "$probe"
 
+# Store-build rehearsal: APP_STORE=1 compiles out self-update and the nettop
+# telemetry sampler (-DAPP_STORE), and never writes an update feed URL.
+# Production MAS uploads use an Xcode Archive with APP_STORE in Swift flags.
+if [[ "${APP_STORE:-0}" == "1" ]]; then
+  overlay_flags+=(-Xswiftc -DAPP_STORE)
+  echo "APP_STORE build: self-update and background telemetry excluded"
+fi
+
 swift build -c $config --package-path "$here" --scratch-path "$scratch" ${overlay_flags[@]} 2>&1 | grep -E "error|warning|Build complete" | grep -v "^\[" || true
 
 bin="$scratch/$config/$name"
@@ -104,6 +112,9 @@ sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" -e "s/__VERSION__/$version/" "$here/In
 # The update feed (docs/RELEASE.md): only builds made with UPDATE_FEED_URL
 # can check for updates. No key = the updater stays off.
 feed="${UPDATE_FEED_URL:-}"
+if [[ "${APP_STORE:-0}" == "1" ]]; then
+  feed=""
+fi
 if [[ -n "$feed" ]]; then
   /usr/libexec/PlistBuddy -c "Add :NetIslandUpdateFeedURL string $feed" "$app/Contents/Info.plist"
 fi

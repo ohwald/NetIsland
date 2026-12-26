@@ -120,6 +120,11 @@
 "%@ conn" = "%@ conn";
 
 /* Support & diagnostics */
+"Privacy Policy" = "Privacy Policy";
+"MIT License" = "MIT License";
+"Background network diagnostics" = "Background network diagnostics";
+"Run nettop traffic breakdown, TCP latency probes and peer IP country lookups. Turning off leaves only local interface counters." = "Run nettop traffic breakdown, TCP latency probes and peer IP country lookups. Turning off leaves only local interface counters.";
+"Updates are delivered by the App Store." = "Updates are delivered by the App Store.";
 "Saved: %@" = "Saved: %@";
 "Export Diagnostics…" = "Export Diagnostics…";
 "Report on GitHub…" = "Report on GitHub…";

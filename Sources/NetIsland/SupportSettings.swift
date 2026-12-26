@@ -33,3 +33,17 @@ struct SupportSettings: View {
         }
     }
 }
+
+/// Opt-out switch for background nettop / RTT / peer-IP lookups (direct
+/// GitHub builds only; compiled out of the App Store build).
+struct NetworkDiagnosticsSettings: View {
+    @AppStorage("networkDiagnosticsEnabled") private var enabled = true
+
+    var body: some View {
+        Toggle("Background network diagnostics", isOn: $enabled)
+            .help("Run nettop traffic breakdown, TCP latency probes and peer IP country lookups. Turning off leaves only local interface counters.")
+            .onChange(of: enabled) { _, newValue in
+                IslandWindowController.shared.model.setNetworkDiagnosticsEnabled(newValue)
+            }
+    }
+}

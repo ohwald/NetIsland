@@ -91,9 +91,11 @@ final class MenuBarReadout: NSObject {
         let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
+        #if !APP_STORE
         let updates = NSMenuItem(title: "Check for Updates", action: #selector(checkForUpdates), keyEquivalent: "u")
         updates.target = self
         menu.addItem(updates)
+        #endif
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit NetIsland", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
@@ -109,9 +111,11 @@ final class MenuBarReadout: NSObject {
         _ = SettingsOpener.shared.openIfPossible()
     }
 
+    #if !APP_STORE
     @objc private func checkForUpdates() {
         UpdateCenter.shared.checkFromMenu()
     }
+    #endif
 
     @objc private func quit() {
         NSApp.terminate(nil)

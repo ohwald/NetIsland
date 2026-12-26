@@ -107,9 +107,22 @@ final class IslandModel {
     /// Rolling VPN vs Direct split tracker (fed by the 1 Hz counter ticks).
     @ObservationIgnored private var vpnSplit = VPNSplitTracker()
     /// Background telemetry sampler (nettop + RTT + lazy rDNS/Geo, every 5 s).
+    /// Compiled out of App Store builds so no nettop child process exists there.
+    #if !APP_STORE
     @ObservationIgnored private let telemetrySampler = NetworkTelemetrySampler()
+    #endif
     /// Latest telemetry snapshot from `telemetrySampler`.
     private(set) var telemetry = NetworkTelemetry()
+    /// True only when this build supports background diagnostics and the
+    /// user has left the switch on. Store builds always report false.
+    var networkDiagnosticsAvailable: Bool {
+        #if APP_STORE
+        return false
+        #else
+        return UserDefaults.standard.object(forKey: "networkDiagnosticsEnabled") == nil
+            || UserDefaults.standard.bool(forKey: "networkDiagnosticsEnabled")
+        #endif
+    }
     /// No notch on this screen: the island renders as a floating capsule.
     private(set) var pill = false
     /// status-item run (points; 0 = hug the notch). The window widens to
@@ -223,8 +236,10 @@ final class IslandModel {
         UserDefaults.standard.set(totalsBaselineIn, forKey: "totalsBaselineIn")
         UserDefaults.standard.set(totalsBaselineOut, forKey: "totalsBaselineOut")
         UserDefaults.standard.set(totalsResetDate, forKey: "totalsResetDate")
+        #if !APP_STORE
         let sampler = telemetrySampler
         Task { await sampler.resetSession() }
+        #endif
         publishSystemIsland(force: true)
     }
 
@@ -232,7 +247,7 @@ final class IslandModel {
     /// Domains → Protocols) and immediately pushes the updated snapshot.
     func cycleIslandLens() {
         confirmingReset = false
-        liveActivityLens = liveActivityLens.next
+        liveActivityLens = liveActivityLens.next(diagnosticsAvailable: networkDiagnosticsAvailable)
         publishSystemIsland(force: true)
     }
 
@@ -241,7 +256,7 @@ final class IslandModel {
     func setIslandLens(_ rawValue: Int) {
         guard let lens = LiveActivityLens(rawValue: rawValue) else { return }
         confirmingReset = false
-        liveActivityLens = lens
+        liveActivityLens = LiveActivityLens.resolve(lens, diagnosticsAvailable: networkDiagnosticsAvailable)
         publishSystemIsland(force: true)
     }
 
@@ -611,17 +626,39 @@ final class IslandModel {
         sample()
     }
     private func startTelemetrySampler() {
-        guard !Snapshot.isActive else { return }
+        guard !Snapshot.isActive, networkDiagnosticsAvailable else {
+            stopTelemetrySampler()
+            return
+        }
+        #if !APP_STORE
         let sampler = telemetrySampler
         Task { [weak self] in
             await sampler.start { @Sendable [weak self] next in
                 Task { @MainActor in self?.applyTelemetry(next) }
             }
         }
+        #endif
     }
     private func stopTelemetrySampler() {
+        #if !APP_STORE
         let sampler = telemetrySampler
         Task { await sampler.stop() }
+        #endif
+    }
+
+    /// Settings toggle for background diagnostics. Turning it off stops the
+    /// nettop loop, RTT probes and peer-IP lookups, drops cached telemetry,
+    /// and pins the Live Activity lens to Route/Geo.
+    func setNetworkDiagnosticsEnabled(_ enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: "networkDiagnosticsEnabled")
+        if networkDiagnosticsAvailable {
+            startTelemetrySampler()
+        } else {
+            stopTelemetrySampler()
+            telemetry = NetworkTelemetry()
+            liveActivityLens = .routeGeo
+            publishSystemIsland(force: true)
+        }
     }
 
     private func applyTelemetry(_ next: NetworkTelemetry) {

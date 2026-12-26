@@ -1,3 +1,4 @@
+#if !APP_STORE
 import AppKit
 import NetIslandKit
 import SwiftUI
@@ -214,3 +215,4 @@ final class UpdateCenter {
         alert.runModal()
     }
 }
+#endif

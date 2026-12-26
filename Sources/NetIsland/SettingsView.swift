@@ -37,17 +37,31 @@ struct SettingsView: View {
             }
             Section("General") {
                 LaunchAtLoginSettings()
+                #if !APP_STORE
+                NetworkDiagnosticsSettings()
+                #endif
             }
             Section("Appearance") {
                 AppearanceSettings()
             }
             Section("Updates") {
+                #if !APP_STORE
                 UpdateSettings()
+                #else
+                LabeledContent("Version") {
+                    Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                        .foregroundStyle(.secondary)
+                }
+                Text("Updates are delivered by the App Store.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                #endif
                 SupportSettings()
+                LegalSettings()
             }
         }
         .formStyle(.grouped)
-        .fitsContent(max: 830)
+        .fitsContent(max: 910)
         .frame(width: 520)
         .noInitialFocus()
     }

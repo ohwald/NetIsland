@@ -22,10 +22,12 @@ struct NetIslandApp: App {
         .windowResizability(.contentSize)
         .commands {
             CommandGroup(after: .appInfo) {
+                #if !APP_STORE
                 Button("Check for Updates") {
                     UpdateCenter.shared.checkFromMenu()
                 }
                 .keyboardShortcut("u", modifiers: .command)
+                #endif
                 Button("Export Diagnostics…") {
                     DiagnosticsSupport.presentExportPanel()
                 }
@@ -48,7 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.setActivationPolicy(.accessory)
         }
         UserDefaults.standard.register(defaults: ["dodgeIcons": true,
-                                                  "checkForUpdatesAutomatically": true])
+                                                  "checkForUpdatesAutomatically": true,
+                                                  "networkDiagnosticsEnabled": true])
         // ActivityKit overlay (Xcode 27.3+): installs the seam closures; the
         // single DisplayMode decides whether to activate it (strictly mutually
         // exclusive with NSPanel flanks and the menu bar icon readout).
@@ -64,8 +67,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Snapshot.runIfRequested()
         SelfTest.runIfRequested()
         // Auto-check for updates, at most once a day; snapshot/selftest runs
-        // never touch the network (UpdateCenter.checksAllowed).
+        // never touch the network (UpdateCenter.checksAllowed). Never in MAS.
+        #if !APP_STORE
         UpdateCenter.shared.start()
+        #endif
         // Automation runs do not touch the user's session-exit marker.
         if !SelfTest.requested && !Snapshot.isActive {
             DiagnosticsSupport.markSessionStart()

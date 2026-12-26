@@ -23,6 +23,16 @@ enum LiveActivityLens: Int, CaseIterable, Codable, Hashable, Sendable {
     var next: LiveActivityLens {
         LiveActivityLens(rawValue: (rawValue + 1) % Self.allCases.count) ?? .routeGeo
     }
+
+    /// Next lens for the current diagnostics capability: without the
+    /// background sampler, Apps/Domains/Protocols have no data and stay hidden.
+    func next(diagnosticsAvailable: Bool) -> LiveActivityLens {
+        diagnosticsAvailable ? next : .routeGeo
+    }
+
+    static func resolve(_ lens: LiveActivityLens, diagnosticsAvailable: Bool) -> LiveActivityLens {
+        diagnosticsAvailable ? lens : .routeGeo
+    }
 }
 
 /// The full snapshot pushed into the system Live Activity:

@@ -126,11 +126,20 @@ stays free, open source and self-updating.
       (or where DSA trader status applies to distribution) as an individual
       requires trader disclosure (public address and phone on the product
       page); skip EU initially if that is not acceptable.
+- [x] Code-level MAS isolation (`APP_STORE` compilation condition):
+      `UpdateCenter`/`UpdateSettings` and every menu/timer call site are
+      compiled out of store builds; `NetworkTelemetrySampler` (the nettop
+      child process, RTT TCP probes and peer-IP lookups) is also compiled
+      out, and Live Activity breakdown lenses stay on Route/Geo when
+      diagnostics are unavailable. Privacy Policy link and embedded MIT
+      license viewer are in Settings. `APP_STORE=1 ./build.sh` builds a
+      local store-mode rehearsal app (also refuses to write an update feed
+      URL). A `Background network diagnostics` opt-out switch is available
+      in direct builds.
 - [ ] Packaging: Mac App Store requires an Xcode Archive `.pkg` flow (the
       repo currently builds via SwiftPM + `build.sh` only). Add a dedicated
       MAS target (e.g. via XcodeGen) or build configuration with `APP_STORE`
-      compilation condition; keep GitHub builds free of any store-only code.
-      Embed the full MIT LICENSE text in an About / Legal view.
+      in Swift compilation conditions.
 - [ ] MAS sandbox and updater rules: enable `com.apple.security.app-sandbox`
       (and `com.apple.security.network.client` only if a needed feature
       makes outbound requests; MAS self-update is forbidden, so disable
