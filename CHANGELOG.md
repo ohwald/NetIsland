@@ -56,8 +56,8 @@ All notable changes to NetIsland are documented here. The format follows
   addresses are re-read at most every 5 s or when the network changes,
   unchanged values are not re-published, the icon-dodge poll backs off to
   30 s while the menu bar has room, and each icon frame costs one
-  Accessibility call instead of two. Idle CPU is about 0.66 % of one core,
-  down from 1.16 %.
+  Accessibility call instead of two. Measured back to back with the Time
+  Profiler, idle CPU is about 0.7 % of one core, down from about 1.3 %.
 - An update has to be signed by the same developer as the running copy.
 - Crash reports in a diagnostics zip are redacted: local user name, device
   and boot identifiers, and the time zone. A report that cannot be
