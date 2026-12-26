@@ -6,11 +6,19 @@ All notable changes to NetIsland are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `tools/release.sh` cuts a release in one command — build, notarize,
+  staple, sign, verify — and stops unless Apple has notarized the build.
+- "Report a Problem…" (⌥⌘B) in the app menu and the menu bar menu.
+- Issue forms, a pull request template, Dependabot for GitHub Actions, a
+  Contributor Covenant, and GitHub Actions pinned by commit.
 - Downward notch peek on hover: a live download-speed readout with region
   and a click invite appears below the island while it is collapsed.
   Expanding from the peek reverses the collapse spring mid-flight, the
-  frame spring retains velocity across state changes, and an 80 ms
-  hover-exit hysteresis prevents flicker. `Esc` dismisses the card.
+  frame spring retains velocity across state changes, and a 120 ms
+  hover-exit hysteresis prevents flicker; the peek waits 90 ms for the
+  pointer to rest, so brushing the notch on the way to a menu bar icon
+  does not pop it, and the pointer can move down onto the peeked row and
+  click it. `Esc` dismisses the card while NetIsland is the frontmost app.
 - The menu bar readout and the Live Activity capsule are localized.
 - Opt-in network insights, all OFF by default with no vendor lock-in:
   - A pure-Swift MaxMind DB format v2 reader (`MMDBReader`) so you can
@@ -20,10 +28,63 @@ All notable changes to NetIsland are documented here. The format follows
   - All optional requests use ephemeral `URLSession` sessions with zero
     disk cache, and the local `nettop` sampler is decoupled from external
     requests.
+- Daily, weekly, and monthly traffic history with a configurable billing-cycle
+  start day (`UsageHistory`, `UsageLedger`).
+- Speed unit choice, including bits per second (`SpeedUnit`, `SpeedFormat`).
+- Local notifications for connection changes, public IP changes, and VPN
+  drops (`LocalNotifier`).
+- Refresh interval choice and an on-demand `nettop` sampler
+  (`RefreshInterval`, `NetworkTelemetrySampler`).
+- Optional Wi-Fi signal details in the expanded card, off by default
+  (`wifiSignalEnabled`, CoreWLAN).
+- Notch width tiers and a notch position choice (`widthTier`,
+  `notchPosition`).
+- Diagnostics zip export from the menu bar and a pre-filled GitHub issue
+  (`DiagnosticsSupport`, `DiagnosticsReport`).
 - Unsolicited `netisland://reset/confirm` URLs are blocked.
-- GitHub Actions CI running `swift test`, `grid-lint`, and `check-i18n`.
+- GitHub Actions CI running `swift test`, `grid-lint`, and `check-i18n` on a
+  macOS 26 runner.
+- A daily release-download snapshot workflow appending to
+  `stats/downloads.csv`.
 - `CONTRIBUTING.md` and a refreshed `ARCHITECTURE.md`.
 - Site i18n repair and a `make_dmg.sh` version fix.
+
+### Changed
+- NetIsland no longer keeps the Mac awake. Since 0.1 it held a
+  `PreventUserIdleSystemSleep` assertion for as long as it ran.
+- Lower idle cost: interface names come from the counters read itself,
+  addresses are re-read at most every 5 s or when the network changes,
+  unchanged values are not re-published, the icon-dodge poll backs off to
+  30 s while the menu bar has room, and each icon frame costs one
+  Accessibility call instead of two. Idle CPU is about 0.66 % of one core,
+  down from 1.16 %.
+- An update has to be signed by the same developer as the running copy.
+- Crash reports in a diagnostics zip are redacted: local user name, device
+  and boot identifiers, and the time zone. A report that cannot be
+  redacted is left out, and the note in the zip says so.
+- The public IP feature no longer suggests an endpoint.
+- The menu bar readout keeps one width, so a changing number never moves
+  the icons beside it.
+- The dimmed idle ink fades instead of snapping, and no longer flickers
+  when a speed hovers at the threshold.
+- The expanded card is taller, so every section fits without scrolling.
+  Interface rows that carry two units use the short ones (`4.6M`,
+  `318.2K`).
+- The README captures are made from documentation values only. The seeds
+  no longer carry a real location or a real address.
+- README install steps name the versioned zip.
+
+### Fixed
+- A self-test that was killed before it ended left its Settings writes in
+  place, which could switch a network feature on or change the display
+  mode. The original values are journalled and restored at the next launch.
+- Self-test traffic no longer lands in the real usage history.
+- An interface row wrapped the upload speed onto a second line whenever
+  the two directions used different units.
+- Moving the pointer down onto the peeked row retracted it, and clicking
+  the row did nothing.
+- VoiceOver: the labels of the live readouts no longer change every
+  second; the numbers ride in the value.
 
 ## [0.5] - 2026-12-26
 
