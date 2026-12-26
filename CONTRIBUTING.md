@@ -5,10 +5,10 @@ building, verifying, and the conventions the codebase follows.
 
 ## Prerequisites
 
-- macOS 26 or later.
-- Xcode with the macOS 26 SDK. A macOS 27.3+ SDK is optional: it enables the
-  Dynamic Island Live Activity overlay (`ActivityKit/`). `build.sh`
-  auto-detects the SDK and degrades cleanly when the newer SDK is absent.
+- macOS 27.3 or later, with Xcode and the macOS 27.3 SDK. NetIsland is a
+  Dynamic Island app and the Live Activity (`ActivityKit/`) is part of that
+  SDK. On macOS 26 with the macOS 26 SDK, `build.sh` still builds the notch
+  and menu bar styles and leaves the Dynamic Island out.
 - Node.js (for the site and i18n checks).
 
 ## Build and run

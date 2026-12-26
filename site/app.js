@@ -58,17 +58,17 @@
       leftOfNotch: {
         name: 'Left of notch',
         silenced: 'Places both speeds on the left side of the camera notch so crowded status icons stay untouched.',
-        req: 'macOS 26+ MacBooks with a notch · Shortcut ⌥⌘N',
+        req: 'MacBooks with a notch · Shortcut ⌥⌘N',
       },
       notchFlanks: {
         name: 'Notch flanks',
         silenced: 'Download on the left of the notch, upload on the right. Automatically switches to a compact top pill on external displays.',
-        req: 'All macOS 26+ Macs (14″, 16″, and external monitors) · Shortcut ⌥⌘N',
+        req: 'MacBooks with a notch and external displays · Shortcut ⌥⌘N',
       },
       menuBarIcons: {
         name: 'Menu bar icon',
         silenced: 'Compact two-line readout sitting neatly beside Wi-Fi and Battery—ideal if you prefer the classic status bar.',
-        req: 'All macOS 26+ Macs · Shortcut ⌥⌘N',
+        req: 'Any Mac · Shortcut ⌥⌘N',
       },
     },
     zh: {
@@ -80,17 +80,17 @@
       leftOfNotch: {
         name: '刘海左侧',
         silenced: '把上传和下载集中在刘海左边，右侧图标再多也不会互相遮挡。',
-        req: '支持 macOS 26+ 刘海屏 MacBook · 快捷键 ⌥⌘N',
+        req: '刘海屏 MacBook · 快捷键 ⌥⌘N',
       },
       notchFlanks: {
         name: '刘海左右',
         silenced: '下载在左、上传在右，自动适配 14″ 和 16″ 刘海；外接显示器自动改用贴顶小胶囊。',
-        req: '支持 macOS 26+ 全系 Mac 与外接屏 · 快捷键 ⌥⌘N',
+        req: '刘海屏 MacBook 与外接屏 · 快捷键 ⌥⌘N',
       },
       menuBarIcons: {
         name: '菜单栏图标',
         silenced: '排在 Wi-Fi 和电池旁的紧凑双行读数，适合习惯传统菜单栏风格的用户。',
-        req: '支持 macOS 26+ 全系 Mac · 快捷键 ⌥⌘N',
+        req: '全系 Mac · 快捷键 ⌥⌘N',
       },
     },
   };

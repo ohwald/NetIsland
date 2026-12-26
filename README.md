@@ -1,6 +1,6 @@
 # NetIsland
 
-A small macOS app that keeps upload and download speeds in the MacBook notch. Click the strip to open a card with a live graph, per-interface detail and traffic totals.
+A small macOS app that shows upload and download speeds in the Dynamic Island. Click the capsule for a 60-second speed chart, VPN routing status, and which apps or domains are using your bandwidth.
 
 [中文说明](README.zh-CN.md) · [Website](https://ohwald.github.io/NetIsland/)
 
@@ -38,7 +38,7 @@ The captures use RFC 5737 / 3849 documentation addresses. No real IP, MAC addres
 
 ## Requirements
 
-- macOS 26.0 or later
+- macOS 27.3 or later
 - A MacBook with a notch; on a notchless display the island falls back to a floating capsule
 - Building from source needs Xcode 26+ / Swift 6.2 (`xcrun actool` generates the icon)
 
@@ -59,12 +59,12 @@ Releases are cut with `tools/release.sh`. It stops unless Apple has notarized th
 
 ## What it does
 
-- Collapsed strip: `↑x.x ↓x.x` with automatic units and the current region, in tabular figures; below 1 KB/s the digits dim.
+- Dynamic Island, the default on macOS 27.3+: a native capsule in the menu bar with live upload and download speeds. Click it for a 60-second speed chart, VPN routing status, connections, and a traffic breakdown by app, domain, and protocol.
+- Also a strip beside the notch: `↑x.x ↓x.x` with automatic units, in tabular figures; below 1 KB/s the digits dim.
 - Detail card: a 60-second graph, per-interface rows (type, IP, speed), totals since boot, public and private IPv4/IPv6 (click to copy), and a reset for the totals.
 - `⌥⌘N` expands and collapses; `⌘,` opens Settings.
 - Settings: speed source (all interfaces / split / active), notch or main display, accent and appearance, menu bar icon dodging.
 - Region refreshes when the network changes. The island hides in full screen, follows display changes, and lets you pick a display.
-- On macOS 27.3+ the speeds can go to a system Live Activity.
 
 ## Privacy
 

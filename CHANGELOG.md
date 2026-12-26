@@ -3,6 +3,13 @@
 All notable changes to NetIsland are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+- NetIsland is presented as a Dynamic Island app for macOS 27.3 or later:
+  the README, the site, and the repository description say so. The build is
+  unchanged and still starts on macOS 26 with the notch and menu bar styles.
+
 ## [0.6] - 2026-12-26
 
 ### Added
@@ -129,6 +136,7 @@ All notable changes to NetIsland are documented here. The format follows
 - Initial public release: notch flanks, expanded detail card, menu bar
   readout.
 
+[Unreleased]: https://github.com/ohwald/NetIsland/compare/v0.6...HEAD
 [0.6]: https://github.com/ohwald/NetIsland/compare/v0.5...v0.6
 [0.5]: https://github.com/ohwald/NetIsland/compare/v0.4...v0.5
 [0.4]: https://github.com/ohwald/NetIsland/compare/v0.3...v0.4

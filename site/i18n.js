@@ -24,7 +24,7 @@
     'hero_context': 'See live download and upload speeds in the macOS Dynamic Island or menu bar without flickering digits. Click to open a 60-second speed chart, VPN routing status, and which apps or domains are using your bandwidth.',
     'hero_cta': 'Download for macOS',
     'hero_source': 'GitHub',
-    'hero_req': 'Free &amp; open source (MIT) · macOS 26+ · Dynamic Island on macOS 27.3+',
+    'hero_req': 'Free &amp; open source (MIT) · macOS 27.3+',
 
     'pop_down_label': 'Download',
     'pop_up_label': 'Upload',
@@ -57,7 +57,7 @@
     'c_r3v': 'One active display style, never two',
     'p2_context': '<strong>NetIsland on macOS 27.3 (live screenshot):</strong> readable at a glance, still when traffic holds flat, and responsive the moment your connection changes.',
 
-    'p3_heading': 'Works on every Mac. Choose where it lives.',
+    'p3_heading': 'In the Dynamic Island by default. Three other places if you prefer.',
     'p3_sub': 'Switch between four display styles at any time. Picking one automatically turns off the others so you never get duplicate numbers.',
     'mode_reset': 'Reset to default',
     'm_pill_t': 'Dynamic Island',
@@ -145,7 +145,7 @@
     'hero_context': '在 macOS 灵动岛或菜单栏查看实时上下行速度，数字不再闪烁。点击打开 60 秒速度曲线、VPN 路由状态，以及正在占用带宽的应用或域名。',
     'hero_cta': '下载 macOS 版',
     'hero_source': 'GitHub',
-    'hero_req': '免费开源（MIT）· macOS 26+ · macOS 27.3+ 支持灵动岛',
+    'hero_req': '免费开源（MIT）· 需要 macOS 27.3+',
 
     'pop_down_label': '下载',
     'pop_up_label': '上传',
@@ -178,7 +178,7 @@
     'c_r3v': '同一时刻只有一种显示样式',
     'p2_context': '<strong>NetIsland 在 macOS 27.3 上的实拍截图：</strong>一眼可读，稳定时安静，网络变化时立即响应。',
 
-    'p3_heading': '每一台 Mac 都能用。由你决定它住在哪里。',
+    'p3_heading': '默认显示在灵动岛，也可以换到另外三个位置。',
     'p3_sub': '四种显示样式随时切换，选中一种会自动关闭其他样式，不会出现重复数字。',
     'mode_reset': '恢复默认',
     'm_pill_t': '灵动岛',
