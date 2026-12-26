@@ -31,6 +31,9 @@ An install happens only when ALL of these hold:
    passes `codesign --verify --strict`.
 6. The swap is a same-volume atomic rename beside the running app, and only
    a strictly newer version is ever offered — no rollback, no replay.
+7. Once the running copy carries a Team Identifier, the update has to carry
+   the same one, so a leaked signing key alone cannot install another
+   developer's build.
 
 Known limits, on purpose: a stolen signing key can publish signed updates
 until apps ship that drop the key — that is what rotation (below) manages;
@@ -52,20 +55,42 @@ the feed host itself stays trusted.
 ## Cutting a release
 
 ```zsh
-FEED=https://github.com/ohwald/NetIsland/releases/latest/download/latest.json
-VERSION=1.2.0 UPDATE_FEED_URL=$FEED ./build.sh
-UPDATE_FEED_URL=$FEED tools/sign_update.sh 1.2.0 "One line per change."
-gh release create v1.2.0 .release/NetIsland-1.2.0.zip .release/latest.json \
-  --title "NetIsland 1.2.0" --notes "…"
+tools/release.sh 1.2.0 "One line per change."
 ```
+
+`tools/release.sh` runs the whole chain and stops at the first step that is
+not release-grade:
+
+1. Builds with `VERSION` and `UPDATE_FEED_URL` (`./build.sh`), and refuses
+   a build that is not signed with a Developer ID Application certificate
+   under the hardened runtime.
+2. Submits the zip to Apple (`notarytool --wait`) and refuses every status
+   but `Accepted`.
+3. Staples the ticket into the app and checks that Gatekeeper reports
+   `accepted` from `Notarized Developer ID`.
+4. Signs the manifest (`tools/sign_update.sh`) from the stapled app.
+5. Unpacks the final zip and checks that copy with Gatekeeper too, then
+   verifies the manifest with `tools/verify_manifest.swift`, which checks
+   the Ed25519 signature against the keys compiled into `UpdateTrust.swift`
+   exactly as the app does.
+
+Nothing is published. The script leaves the two assets in `.release/` and
+prints the `gh release create` command for them.
+
+A build that was not notarized cannot come out of this script, so every
+package on the Releases page opens without a Gatekeeper warning. The
+notarization credentials live in a keychain profile on the release Mac
+(`xcrun notarytool store-credentials NetIslandNotary`, with an App Store
+Connect API key); `NOTARY_PROFILE` selects another profile. The Team ID and
+the API key never enter this repo.
 
 `sign_update.sh` derives the zip URL from the feed's directory, refuses a
 feed that does not end in `/latest.json`, and refuses a signing key whose
 public half is not compiled into `UpdateTrust.swift` (every app would
-refuse the manifest). Every installed app checks `$FEED` (auto, at most
+refuse the manifest). Every installed app checks the feed (auto, at most
 once a day, or via Check for Updates), verifies the signature, then
-downloads, hash-pins, and swaps in `NetIsland-1.2.0.zip`. The bundle in
-the zip must also carry the version and build the manifest promised.
+downloads, hash-pins, and swaps in the zip. The bundle in the zip must also
+carry the version and build the manifest promised.
 
 ## GitHub isolation rules
 

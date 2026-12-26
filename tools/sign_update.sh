@@ -26,7 +26,9 @@ feed=${UPDATE_FEED_URL:?set UPDATE_FEED_URL to the manifest url, e.g. https://gi
 feed_dir=${feed:h}
 
 key="${UPDATE_SIGNING_KEY:-$HOME/.netisland/update-signing.pem}"
-app="$HOME/Applications/NetIsland.app"
+# RELEASE_APP packages another copy than the installed one — tools/release.sh
+# points it at the stapled build.
+app="${RELEASE_APP:-$HOME/Applications/NetIsland.app}"
 [[ -f "$key" ]] || { echo "no $key — run tools/update_keys.sh"; exit 1 }
 # The key's public half must be compiled into the app, or every installed
 # copy would refuse the manifest we are about to sign.
