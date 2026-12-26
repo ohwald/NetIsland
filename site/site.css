@@ -110,6 +110,9 @@ code {
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  /* Two-character Chinese labels are 20 px wide on narrower CJK fallbacks. */
+  min-width: 24px;
   min-height: 24px;
 }
 .site-nav a:hover { text-decoration: underline; }
