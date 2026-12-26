@@ -140,20 +140,10 @@ final class IslandWindowController: NSObject {
         // heuristic handles every multi-display arrangement. On the main
         // display the opaque pill keeps other menu-bar items from showing
         // through; on the notched display the island keeps its original look.
-        if Self.placement == .notched, let screen = Self.notchScreen,
-           let frame = Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
-                                        slot: model.regionSlotWidth,
-                                        leftOnly: model.leftOnly,
-                                        flankWidth: model.activeFlankWidth) {
-            setUpPanel(frame: frame, on: screen, pill: false)
-            model.setIslandHeight(screen.safeAreaInsets.top)
-        } else if let screen = Self.pillScreen {
-            // Notchless / secondary display: a floating capsule near the top
-            // edge. Its opaque surface is what keeps other items from
-            // showing through.
-            setUpPanel(frame: Self.pillFrame(on: screen, pillWidth: model.activePillWidth),
-                       on: screen, pill: true)
-            model.setIslandHeight(Island.pillHeight)
+        if let surface = collapsedSurface() {
+            setUpPanel(frame: surface.frame, on: surface.screen, pill: surface.pill)
+            model.setIslandHeight(surface.pill ? Island.pillHeight
+                                               : surface.screen.safeAreaInsets.top)
         } else {
             Logger(subsystem: "com.nux.netisland", category: "window")
                 .warning("no screen available — island not shown")
@@ -810,25 +800,46 @@ final class IslandWindowController: NSObject {
         guard let panel else { return }
         preExpandFrame = nil
         frameSpring.stop()
-        if Self.placement == .notched, let screen = Self.notchScreen {
-            model.setPill(false)
-            model.setIslandHeight(screen.safeAreaInsets.top)
-            panel.setFrame(model.expanded ? Self.expandedFrame(on: screen)
-                : (Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
-                                    slot: model.regionSlotWidth,
-                                    leftOnly: model.leftOnly,
-                                    flankWidth: model.activeFlankWidth)
-                   ?? Self.pillFrame(on: screen, pillWidth: model.activePillWidth)), display: true)
-        } else if let screen = Self.pillScreen {
-            model.setPill(true)
+        guard let surface = collapsedSurface() else { return }
+        model.setPill(surface.pill)
+        if surface.pill {
             model.setResolvedWidth(model.widthTier.fixedTier ?? .medium)
             model.setIslandHeight(Island.pillHeight)
             model.setDodgeRight(0) // pill screens never dodge; stale offset would overflow the capsule
-            panel.setFrame(Self.pillFrame(on: screen, pillWidth: model.activePillWidth), display: true)
+        } else {
+            model.setIslandHeight(surface.screen.safeAreaInsets.top)
         }
+        panel.setFrame(model.expanded ? Self.expandedFrame(on: surface.screen)
+                                      : surface.frame, display: true)
         updateGapRange()
         refreshDodge()
         refreshOverflowMonitoring()
+    }
+
+    /// Collapsed screen, pill flag, and frame for the current placement.
+    /// Shared by `show()` and `screenChanged()` so a display-parameter
+    /// refresh cannot leave the window pill-sized while `model.pill` flips
+    /// to false on a Mac whose `notchScreen` is only the main-display fallback.
+    private func collapsedSurface() -> (screen: NSScreen, pill: Bool, frame: NSRect)? {
+        let islandFrame: NSRect?
+        let islandScreen: NSScreen?
+        if Self.placement == .notched, let screen = Self.notchScreen {
+            islandScreen = screen
+            islandFrame = Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
+                                           slot: model.regionSlotWidth,
+                                           leftOnly: model.leftOnly,
+                                           flankWidth: model.activeFlankWidth)
+        } else {
+            islandScreen = nil
+            islandFrame = nil
+        }
+        let pill = NotchGeometry.usesPill(placementNotched: Self.placement == .notched,
+                                          islandFrameAvailable: islandFrame != nil)
+        if !pill, let screen = islandScreen, let frame = islandFrame {
+            return (screen, false, frame)
+        }
+        guard let screen = Self.pillScreen else { return nil }
+        return (screen, true, Self.pillFrame(on: screen, pillWidth: model.activePillWidth))
     }
 }
 

@@ -367,6 +367,25 @@ enum SelfTest {
                 check("island panel exists", false, "no panel or no notch screen")
             }
 
+            // A display-parameter refresh must keep pill mode aligned with
+            // whether the active screen actually has a notch. On a notchless
+            // Mac the old path flipped `model.pill` to false while the
+            // window stayed pill-sized.
+            let pillBeforeRefresh = model.pill
+            IslandWindowController.shared.applyPlacementChange()
+            check("screen refresh keeps pill mode consistent with the active screen",
+                  model.pill == pillBeforeRefresh,
+                  "pill \(pillBeforeRefresh) -> \(model.pill)")
+            if model.pill, let panel = IslandWindowController.shared.panel,
+               let screen = panel.screen {
+                let expected = IslandWindowController.shared.pillFrameOn(screen)
+                check("screen refresh keeps the pill frame",
+                      abs(panel.frame.minX - expected.minX) < 1
+                      && abs(panel.frame.width - expected.width) < 1
+                      && abs(panel.frame.height - expected.height) < 1,
+                      "frame=\(panel.frame) expected=\(expected)")
+            }
+
             // The format acceptance table.
             check("0 formats as 0.0 KB/s", SpeedFormat.format(0) == ("0.0", "KB/s"))
             check("1 MB/s formats as 1.0 MB/s", SpeedFormat.format(1_000_000) == ("1.0", "MB/s"))
