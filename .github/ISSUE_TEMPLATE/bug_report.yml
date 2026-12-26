@@ -1,0 +1,87 @@
+name: Bug report
+description: Something does not work as expected
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    id: intro
+    attributes:
+      value: Thanks for taking the time to report a bug. Please fill in the details below.
+  - type: input
+    id: version
+    attributes:
+      label: NetIsland version
+      description: In Settings > Updates, under "Version".
+      placeholder: "x.y"
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      description: For example "26.1".
+      placeholder: "26.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: mac-model
+    attributes:
+      label: Mac model
+      options:
+        - MacBook Pro
+        - MacBook Air
+        - iMac
+        - Mac mini
+        - Mac Studio
+        - Mac Pro
+        - Other
+    validations:
+      required: false
+  - type: dropdown
+    id: display-mode
+    attributes:
+      label: Display mode in use
+      description: The mode you had selected in Settings under "Show speeds in".
+      options:
+        - System capsule (Dynamic Island)
+        - Left of notch
+        - Notch flanks (left & right)
+        - Menu bar icons
+        - Not sure
+    validations:
+      required: false
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps, if you can reproduce it.
+    validations:
+      required: false
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: What you expected to happen.
+    validations:
+      required: false
+  - type: markdown
+    id: diagnostics-help
+    attributes:
+      value: |
+        ### Attaching diagnostics
+
+        Menu bar > **Export Diagnostics…** saves a zip with your app version, macOS version and recent crash reports. Local user names and device identifiers are removed before the zip is written. Please still check attached files for anything personal, such as IP addresses, Wi-Fi network names or file paths, before uploading.
+  - type: checkboxes
+    id: privacy-check
+    attributes:
+      label: Privacy check
+      options:
+        - label: I have checked attached files and screenshots for personal information (IP addresses, network names, user names, file paths)
+          required: true

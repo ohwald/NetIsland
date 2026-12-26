@@ -69,6 +69,44 @@ After any UI change, open the light and dark snapshots in
   colors, radii, or durations in views;
   use `Palette`, `Space`, and system styles.
 
+## Propose a change
+
+Bug fixes may come straight as a pull request. For a new feature, open an
+issue first and describe the problem you are trying to solve: every feature
+has to work inside the project's constraints (below), and it is cheaper to
+agree on the shape before code exists. Questions go to GitHub Issues.
+
+## Project constraints
+
+These are the rules every change has to respect:
+
+- The app has no third-party dependencies, SDKs, or vendor endpoints.
+- Every outbound network request is either a feature the user turned on
+  (all optional network features default to off) or the once-a-day update
+  check to the project's own release feed.
+- The app stores no personal data.
+- The package gains a dependency only after a discussion in an issue.
+
+See `README.md` under "Privacy" for the full data-flow list.
+
+## Commit messages
+
+One line, in the imperative mood, that says what a user can now do:
+"Add daily traffic totals", not "Update files".
+
+## Diagnostics and crash reports
+
+Exporting diagnostics is the way to attach logs: menu bar >
+**Export Diagnostics…** saves a zip with the app version, macOS version,
+and recent crash reports. Scrubbing removes local user names and device
+identifiers before the zip is written. Even so, review anything you attach
+to a public issue for IP addresses, Wi-Fi network names, and file paths.
+
+## Releases
+
+Maintainers: release steps live in `docs/RELEASE.md`. Only releases listed
+there are official.
+
 ## Security issues
 
 Do not open a public issue for security reports. See `SECURITY.md` for

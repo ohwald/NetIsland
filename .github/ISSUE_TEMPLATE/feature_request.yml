@@ -1,0 +1,34 @@
+name: Feature request
+description: Suggest an idea or improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What you would like to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other ways you tried or considered.
+    validations:
+      required: false
+  - type: checkboxes
+    id: no-third-party
+    attributes:
+      label: Constraint check
+      description: NetIsland has no third-party dependencies and no vendor integrations; optional network features are off by default and user-configured.
+      options:
+        - label: This feature can work without adding a third-party service, SDK or piece of code to the app
+          required: true
