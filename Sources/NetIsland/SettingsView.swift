@@ -37,9 +37,9 @@ struct SettingsView: View {
             }
             Section("General") {
                 LaunchAtLoginSettings()
-                #if !APP_STORE
-                NetworkDiagnosticsSettings()
-                #endif
+            }
+            Section("Network services") {
+                NetworkServicesSettings()
             }
             Section("Appearance") {
                 AppearanceSettings()

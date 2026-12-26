@@ -132,3 +132,55 @@
 "Prepared locally. Nothing is uploaded automatically." = "Prepared locally. Nothing is uploaded automatically.";
 "Opens a pre-filled GitHub issue in your browser. Nothing is sent until you submit it." = "Opens a pre-filled GitHub issue in your browser. Nothing is sent until you submit it.";
 "Could not export diagnostics" = "Could not export diagnostics";
+
+/* Menu bar & card tooltips */
+"Open Card" = "Open Card";
+"Copy %@" = "Copy %@";
+"Public IP is loading" = "Public IP is loading";
+"Downloading and verifying…" = "Downloading and verifying…";
+"NetIsland %@ is available." = "NetIsland %@ is available.";
+"NetIsland %@ is ready to install" = "NetIsland %@ is ready to install";
+
+/* Live activity expanded lenses & VPN labels */
+"Route" = "Route";
+"Apps" = "Apps";
+"Domains" = "Domains";
+"Protocols" = "Protocols";
+"Offline" = "Offline";
+"5G Hotspot" = "5G Hotspot";
+"Direct" = "Direct";
+"Full VPN · 100%" = "Full VPN · 100%";
+"Split · %d%% VPN" = "Split · %d%% VPN";
+"100%% via %@" = "100%% via %@";
+"%d%% %@ · %d%% direct" = "%d%% %@ · %d%% direct";
+"Sampling app traffic…" = "Sampling app traffic…";
+"Sampling protocols…" = "Sampling protocols…";
+"Enable in Settings" = "Enable in Settings";
+"Off by default" = "Off by default";
+
+/* Network services (opt-in, zero vendor binding) */
+"Network services" = "Network services";
+"Public IP & region" = "Public IP & region";
+"Off by default. Fetches your public IP and region from an HTTPS JSON endpoint you provide. Responses stay in memory only." = "Off by default. Fetches your public IP and region from an HTTPS JSON endpoint you provide. Responses stay in memory only.";
+"HTTPS endpoint" = "HTTPS endpoint";
+"Enter a valid https:// URL." = "Enter a valid https:// URL.";
+"Local traffic breakdown (nettop)" = "Local traffic breakdown (nettop)";
+"Runs local nettop for per-app and protocol shares. Makes no network requests." = "Runs local nettop for per-app and protocol shares. Makes no network requests.";
+"Reverse DNS for domains" = "Reverse DNS for domains";
+"Off by default. Queries your system DNS server (PTR) to label peer IPs in the Domains tab." = "Off by default. Queries your system DNS server (PTR) to label peer IPs in the Domains tab.";
+"Latency probe (RTT)" = "Latency probe (RTT)";
+"Off by default. Measures TCP handshake latency to a host:port you specify." = "Off by default. Measures TCP handshake latency to a host:port you specify.";
+"Target host:port" = "Target host:port";
+"Enter host or host:port (for example, gateway.local:443)." = "Enter host or host:port (for example, gateway.local:443).";
+"Peer IP country" = "Peer IP country";
+"Local .mmdb file (offline)" = "Local .mmdb file (offline)";
+"Custom HTTPS endpoint" = "Custom HTTPS endpoint";
+"Database file" = "Database file";
+"No file selected" = "No file selected";
+"Choose .mmdb File…" = "Choose .mmdb File…";
+"Clear" = "Clear";
+"Loaded offline database: %@" = "Loaded offline database: %@";
+"Could not read this .mmdb file." = "Could not read this .mmdb file.";
+"Endpoint template" = "Endpoint template";
+"Use an https:// URL containing {ip} or ending with /." = "Use an https:// URL containing {ip} or ending with /.";
+"Sends connected peer IPs to this HTTPS URL. Responses stay in memory only." = "Sends connected peer IPs to this HTTPS URL. Responses stay in memory only.";

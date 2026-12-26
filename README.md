@@ -45,17 +45,11 @@ The captures use RFC 5737 / 3849 documentation addresses. No real IP, MAC addres
 ## Install
 
 1. Download `NetIsland.zip` from [Releases](https://github.com/ohwald/NetIsland/releases/latest) and unzip it.
-2. Move `NetIsland.app` into `Applications` (or `~/Applications`) and open it.
-3. Gatekeeper blocks the first launch of an unnotarized build; see below.
+2. Move `NetIsland.app` into `Applications` (or `~/Applications`) and open it. Releases are signed with a Developer ID Application certificate and notarized by Apple, so Gatekeeper opens the app directly with no right-click-Open or `xattr` workaround.
 
-### Signing
+### Building locally
 
-Current releases are signed with a local development certificate and are not notarized yet, so macOS reports that it cannot verify the developer. Two ways past that:
-
-- Right-click `NetIsland.app` in Finder, choose **Open**, then confirm **Open** once.
-- Or run `xattr -cr /Applications/NetIsland.app`.
-
-Notarized Developer ID builds are planned; see `docs/ROADMAP.md`.
+`build.sh` signs with a Developer ID identity when one is available and falls back to ad-hoc otherwise. If you rebuild often, run `tools/make_signing_identity.sh` once to create a stable local signing identity: macOS ties Accessibility (and other TCC) grants to the app's code signature, so a rebuild-stable identity keeps your existing Accessibility grant instead of asking you to re-grant it after every build.
 
 ### Updates
 
@@ -72,15 +66,18 @@ The app checks GitHub Releases for a signed update at most once a day, or from *
 
 ## Privacy
 
-Speeds are computed on this Mac. The app needs no account and sends no analytics, and the package has no third-party dependencies.
+Zero third-party network requests by default. Live speeds, totals, VPN split and the per-app/protocol breakdown are all computed on this Mac; the app needs no account, sends no analytics, and the package has no third-party dependencies.
 
 - **Speeds and totals**: `sysctl NET_RT_IFLIST2` and `getifaddrs` read this Mac's interface counters and addresses.
-- **Region and public IP**: one parameter-free HTTPS GET to `https://ipwho.is/` while online. The result is cached in memory, keyed by network; it is never written to disk, and offline no request is made.
-- **Network diagnostics (optional, direct builds only)**: when enabled (default on in GitHub builds; switchable in **Settings > General > Background network diagnostics**), a background loop every 5 s runs the local `nettop` tool to compute per-app/protocol/domain traffic shares, opens TCP handshakes to `1.1.1.1:443` (fallback `223.5.5.5:443`) to measure latency without sending user data, and queries `https://ipwho.is/<ip>` for country codes of the busiest remote peer IPs (at most 4 new lookups per cycle, cached in memory only). Turning the switch off stops nettop polling, latency probes and peer-IP lookups immediately. None of this code is compiled into App Store builds.
-- **Updates (direct builds only)**: checking for updates sends a parameter-free HTTPS GET to `github.com` (`.../releases/latest/download/latest.json`) with no device identifier and no analytics payload. Downloading an update fetches the zip from the same host. GitHub records standard web access logs (including IP addresses) for these requests; turn off automatic checks to avoid them.
-- **App Store builds**: contain no self-updater and no background network diagnostics sampler (updates come from the App Store and speeds come from local counters only). Diagnostics zip export and GitHub issue links remain manual and user-initiated, and a Privacy Policy link and the MIT license text are available in Settings.
+- **Network diagnostics**: a local `nettop` sample computes the per-app, per-domain and per-protocol traffic shares entirely on this Mac. It is fully decoupled from any external request and does not contact the network on its own.
+- **Public IP & region (optional, off by default)**: fetches your public IPv4/IPv6 and region over HTTPS from an endpoint you configure (not a fixed vendor). The result is kept in memory only, keyed by network; it is never written to disk, and offline no request is made.
+- **Peer IP country breakdown (optional, off by default)**: resolves country codes for remote peer IPs either from your own local `.mmdb` database file (completely offline) or from an HTTPS endpoint you configure. Sessions are ephemeral and results are cached in memory only.
+- **Reverse DNS (optional, off by default)**: shows PTR names for remote IPs via your Mac's local DNS resolver.
+- **Latency probe (optional, off by default)**: measures RTT with a TCP handshake to a `host:port` target you configure; no user data is sent.
+- **Updates (optional, direct builds only)**: checking for updates sends a parameter-free HTTPS GET to `github.com` (`.../releases/latest/download/latest.json`), the project's own release host, with no device identifier and no analytics payload, at most once a day for automatic checks. The manifest is verified against an Ed25519 signature compiled into the app. GitHub records standard web access logs (including IP addresses) for these requests; turn off automatic checks to avoid them.
+- **App Store builds**: contain no self-updater and no network diagnostics sampler (updates come from the App Store and speeds come from local counters only). Diagnostics zip export and GitHub issue links remain manual and user-initiated, and a Privacy Policy link and the MIT license text are available in Settings.
 - **Windows**: `CGWindowListCopyWindowInfo` reads bounds, layer and number. It does not read titles or content.
-- **Accessibility**: requested only when you turn on menu bar icon dodging, and used only to read icon frames.
+- **Accessibility**: requested only when you turn on menu bar icon dodging or overflow hiding, and used only to read icon frames.
 
 ## Build from source
 

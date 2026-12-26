@@ -8,11 +8,18 @@ here=${0:A:h}
 repo=${here:h}
 name="NetIsland"
 
-ver=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$repo/Info.plist.in")
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
-APP_OUT="$stage/$name.app" "$repo/build.sh"
+# build.sh assembles and installs ~/Applications/NetIsland.app (VERSION env
+# passes through if set). Copy that built bundle into the staging folder.
+"$repo/build.sh"
+built="$HOME/Applications/$name.app"
+[[ -d "$built" ]] || { echo "build did not produce $built" >&2; exit 1; }
+cp -R "$built" "$stage/$name.app"
+# Read the version from the built app bundle; Info.plist.in still holds the
+# literal placeholder __VERSION__ until build.sh substitutes it.
+ver=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$stage/$name.app/Contents/Info.plist")
 ln -s /Applications "$stage/Applications"
 
 mkdir -p "$repo/dist"

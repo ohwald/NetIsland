@@ -83,10 +83,12 @@ final class IslandModel {
     @ObservationIgnored private var revealTask: Task<Void, Never>?
     /// Pointer over the collapsed flanks: the island material shows.
     private(set) var hovered = false
+    /// Debounces pointer-exit dither along the notch bottom edge (~80 ms).
+    @ObservationIgnored private var hoverExitTask: Task<Void, Never>?
     /// Pointer parked on the notch: the strip peeks one hint row below the
-    /// notch — session totals plus a click invite — so the notch reads as
-    /// clickable (2026-12-26 user request). The window controller animates
-    /// the frame; the view renders the row.
+    /// notch — live download speed, region, and a click invite — so the notch
+    /// reads as clickable (2026-12-26 user request). The window controller
+    /// animates the frame; the view renders the row.
     private(set) var peeking = false
     var onPeekChange: (() -> Void)?
     /// A fullscreen app covers the notch screen: the island hides.
@@ -113,15 +115,47 @@ final class IslandModel {
     #endif
     /// Latest telemetry snapshot from `telemetrySampler`.
     private(set) var telemetry = NetworkTelemetry()
-    /// True only when this build supports background diagnostics and the
-    /// user has left the switch on. Store builds always report false.
+    /// True when local `nettop` traffic breakdown is enabled (purely local,
+    /// zero outbound network requests). Store builds always report false.
     var networkDiagnosticsAvailable: Bool {
         #if APP_STORE
         return false
         #else
-        return UserDefaults.standard.object(forKey: "networkDiagnosticsEnabled") == nil
-            || UserDefaults.standard.bool(forKey: "networkDiagnosticsEnabled")
+        return currentTelemetryConfig().localNettopEnabled
         #endif
+    }
+
+    /// Opt-in public IP + region fetch (default OFF — zero third-party calls
+    /// until the user explicitly enables it and configures an HTTPS endpoint).
+    var publicIPEnabled: Bool {
+        UserDefaults.standard.bool(forKey: "publicIPEnabled")
+    }
+
+    var publicIPEndpoint: String {
+        UserDefaults.standard.string(forKey: "publicIPEndpoint") ?? ""
+    }
+
+    func currentTelemetryConfig() -> NetworkTelemetryConfig {
+        let d = UserDefaults.standard
+        // Pure-local nettop defaults ON (honoring legacy networkDiagnosticsEnabled
+        // if an upgrading user explicitly turned it off before the split).
+        let localNettop: Bool
+        if d.object(forKey: "localNettopEnabled") != nil {
+            localNettop = d.bool(forKey: "localNettopEnabled")
+        } else if d.object(forKey: "networkDiagnosticsEnabled") != nil {
+            localNettop = d.bool(forKey: "networkDiagnosticsEnabled")
+        } else {
+            localNettop = true
+        }
+        return NetworkTelemetryConfig(
+            localNettopEnabled: localNettop,
+            reverseDNSEnabled: d.bool(forKey: "reverseDNSEnabled"),
+            latencyProbeEnabled: d.bool(forKey: "latencyProbeEnabled"),
+            latencyTarget: d.string(forKey: "latencyTarget") ?? "",
+            peerGeoSource: PeerGeoSource.resolved(d.string(forKey: "peerGeoSource")),
+            peerGeoMMDBPath: d.string(forKey: "peerGeoMMDBPath") ?? "",
+            peerGeoEndpointTemplate: d.string(forKey: "peerGeoEndpointTemplate") ?? ""
+        )
     }
     /// No notch on this screen: the island renders as a floating capsule.
     private(set) var pill = false
@@ -269,6 +303,9 @@ final class IslandModel {
     }
 
     func confirmResetTotals() {
+        // Require the inline confirmation state so an unsolicited
+        // `netisland://reset/confirm` URL cannot silently wipe totals.
+        guard confirmingReset else { return }
         resetTotals()
     }
 
@@ -403,10 +440,34 @@ final class IslandModel {
     }
 
     /// Pointer over the collapsed flanks: the island material shows.
+    /// Entry is immediate; exit waits 80 ms (skipped in automation) so minor
+    /// cursor dither along the notch border does not flicker the peek band.
     func setHovered(_ value: Bool) {
-        guard hovered != value, !expanded, !Snapshot.isActive else { return }
-        hovered = value
-        setPeeking(value)
+        guard !expanded, !Snapshot.isActive else { return }
+        if value {
+            hoverExitTask?.cancel()
+            hoverExitTask = nil
+            guard !hovered else { return }
+            hovered = true
+            setPeeking(true)
+        } else {
+            guard hovered else { return }
+            if SelfTest.requested {
+                hoverExitTask?.cancel()
+                hoverExitTask = nil
+                hovered = false
+                setPeeking(false)
+                return
+            }
+            guard hoverExitTask == nil else { return }
+            hoverExitTask = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(80))
+                guard let self, !Task.isCancelled else { return }
+                self.hoverExitTask = nil
+                self.hovered = false
+                self.setPeeking(false)
+            }
+        }
     }
 
     /// Arms/disarms the peek. Retracting is always allowed — an expanded
@@ -424,6 +485,13 @@ final class IslandModel {
     /// the only force path (mirrors the seed*ForSnapshot family).
     func forceHoverForSnapshot() {
         hovered = true
+    }
+
+    /// Snapshot fixture: pins the hover + peek band so the downward peek row
+    /// is visually verified in snapshots.
+    func forcePeekForSnapshot() {
+        hovered = true
+        peeking = true
     }
 
     /// Pill fallback switches the collapsed material to a capsule; the
@@ -482,8 +550,31 @@ final class IslandModel {
         onRegionChange?()
     }
 
+    /// Applies changes to the opt-in public IP / region settings: clears
+    /// cached region when disabled or when the endpoint changes, and triggers
+    /// a fresh lookup when enabled with a valid HTTPS URL.
+    func reloadPublicIPSettings() {
+        regionCache.removeAll()
+        regionSignature = nil
+        if !publicIPEnabled || EndpointValidation.validateHTTPS(publicIPEndpoint) == nil {
+            setRegion(nil)
+            return
+        }
+        refreshRegionIfNeeded()
+    }
+
     func refreshRegion(signature: String?) {
         guard !regionInFlight else { return }
+        // Opt-in only: never issue third-party requests unless the user
+        // explicitly enabled Public IP & Region and supplied an HTTPS endpoint.
+        guard publicIPEnabled,
+              let endpoint = EndpointValidation.validateHTTPS(publicIPEndpoint) else {
+            if !Snapshot.isActive, (region != nil || regionSignature != nil) {
+                setRegion(nil)
+                regionSignature = nil
+            }
+            return
+        }
         guard networkSatisfied else {
             // Offline: a stale region would read as truth.
             if region != nil || regionSignature != nil {
@@ -511,7 +602,7 @@ final class IslandModel {
         regionInFlight = true
         regionAttempt = Date()
         Task { [weak self] in
-            let location = try? await GeoIP.fetch()
+            let location = try? await GeoIP.fetch(endpoint: endpoint)
             guard let self else { return }
             regionInFlight = false
             guard let location else {
@@ -519,6 +610,7 @@ final class IslandModel {
                 if signature != self.regionSignature { self.setRegion(nil) }
                 return
             }
+            if self.regionCache.count >= 32 { self.regionCache.removeAll() }
             self.regionCache[signature] = location
             self.setRegion(location)
             self.regionSignature = signature
@@ -626,19 +718,21 @@ final class IslandModel {
         sample()
     }
     private func startTelemetrySampler() {
-        guard !Snapshot.isActive, networkDiagnosticsAvailable else {
+        #if !APP_STORE
+        let config = currentTelemetryConfig()
+        guard !Snapshot.isActive, config.anyActive else {
             stopTelemetrySampler()
             return
         }
-        #if !APP_STORE
         let sampler = telemetrySampler
         Task { [weak self] in
-            await sampler.start { @Sendable [weak self] next in
+            await sampler.start(config: config) { @Sendable [weak self] next in
                 Task { @MainActor in self?.applyTelemetry(next) }
             }
         }
         #endif
     }
+
     private func stopTelemetrySampler() {
         #if !APP_STORE
         let sampler = telemetrySampler
@@ -646,19 +740,27 @@ final class IslandModel {
         #endif
     }
 
-    /// Settings toggle for background diagnostics. Turning it off stops the
-    /// nettop loop, RTT probes and peer-IP lookups, drops cached telemetry,
-    /// and pins the Live Activity lens to Route/Geo.
-    func setNetworkDiagnosticsEnabled(_ enabled: Bool) {
-        UserDefaults.standard.set(enabled, forKey: "networkDiagnosticsEnabled")
-        if networkDiagnosticsAvailable {
-            startTelemetrySampler()
+    /// Re-applies all network service toggles (local nettop, reverse DNS,
+    /// latency probe, peer-IP geo source) immediately.
+    func reloadTelemetrySettings() {
+        #if !APP_STORE
+        let config = currentTelemetryConfig()
+        if !config.localNettopEnabled {
+            liveActivityLens = .routeGeo
+        }
+        if config.anyActive && !Snapshot.isActive {
+            let sampler = telemetrySampler
+            Task { [weak self] in
+                await sampler.start(config: config) { @Sendable [weak self] next in
+                    Task { @MainActor in self?.applyTelemetry(next) }
+                }
+            }
         } else {
             stopTelemetrySampler()
             telemetry = NetworkTelemetry()
-            liveActivityLens = .routeGeo
             publishSystemIsland(force: true)
         }
+        #endif
     }
 
     private func applyTelemetry(_ next: NetworkTelemetry) {

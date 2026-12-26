@@ -15,7 +15,7 @@ struct CardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.md) {
-            ScrollView(.vertical, showsIndicators: false) {
+            ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: Space.lg) {
                     headline
                     speedSection
@@ -265,21 +265,24 @@ struct CardView: View {
         }
     }
 
-    /// Public IPv4: fetched when the card opens, "…" while loading, "—" when
-    /// the endpoint is unreachable.
+    /// Public IPv4: opt-in only. Hidden unless enabled (or seeded for snapshots)
+    /// so default runs never imply an active third-party lookup.
+    @ViewBuilder
     private var publicRow: some View {
-        HStack(spacing: Space.sm) {
-            Text("Public")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Surface.islandSecondary)
-                .padding(.horizontal, Space.xs)
-                .background(Capsule().fill(Surface.islandHairline))
-            Text("IPv4")
-                .font(.system(size: 10))
-                .foregroundStyle(Surface.islandSecondary)
-            Spacer(minLength: Space.sm)
-            copyButton(model.publicIPText ?? (model.publicIPLoading ? "…" : "—"),
-                       loading: model.publicIPLoading)
+        if model.publicIPEnabled || model.region != nil {
+            HStack(spacing: Space.sm) {
+                Text("Public")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Surface.islandSecondary)
+                    .padding(.horizontal, Space.xs)
+                    .background(Capsule().fill(Surface.islandHairline))
+                Text("IPv4")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Surface.islandSecondary)
+                Spacer(minLength: Space.sm)
+                copyButton(model.publicIPText ?? (model.publicIPLoading ? "…" : "—"),
+                           loading: model.publicIPLoading)
+            }
         }
     }
 
@@ -351,8 +354,12 @@ struct CardView: View {
         }
         .buttonStyle(.plain)
         .disabled(value == "—")
-        .help(loading ? "Public IP is loading" : "Copy \(value)")
-        .accessibilityLabel(copied ? "Copied" : "Copy \(value)")
+        .help(loading
+            ? String(localized: "Public IP is loading")
+            : String(format: String(localized: "Copy %@"), value))
+        .accessibilityLabel(copied
+            ? String(localized: "Copied")
+            : String(format: String(localized: "Copy %@"), value))
     }
 
     /// Direction glyphs take the speed theme's hue; the values keep the row's

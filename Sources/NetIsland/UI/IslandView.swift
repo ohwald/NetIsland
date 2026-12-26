@@ -182,14 +182,15 @@ struct IslandView: View {
             }
             .onAppear {
                 // A view mounted under a stationary pointer (launch, card
-                // collapse) never receives mouseEntered — sync the hover
-                // state once from the cursor position.
-                guard !Snapshot.isActive else { return }
-                let strip = geo.frame(in: .global)
-                let pointer = NSEvent.mouseLocation
-                let zoneMaxX = strip.minX + interactiveWidth
-                model.setHovered(pointer.x >= strip.minX && pointer.x <= zoneMaxX
-                                 && pointer.y >= strip.minY && pointer.y <= strip.maxY)
+                // collapse) never receives mouseEntered — sync hover once
+                // using AppKit screen → window conversion so both sides share
+                // the same top-left window coordinate space.
+                guard !Snapshot.isActive,
+                      let panel = IslandWindowController.shared.panel else { return }
+                let winPt = panel.convertPoint(fromScreen: NSEvent.mouseLocation)
+                let topY = panel.frame.height - winPt.y
+                model.setHovered(winPt.x >= 0 && winPt.x <= interactiveWidth
+                                 && topY >= 0 && topY <= model.islandHeight)
             }
         }
         .frame(height: model.islandHeight)
@@ -399,7 +400,8 @@ private struct PeekHintRow: View {
         }
         .padding(.horizontal, Space.sm)
         .padding(.vertical, Space.xs)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity)
+        .frame(height: IslandWindowController.peekRowHeight)
         .background(Surface.island)
     }
 }

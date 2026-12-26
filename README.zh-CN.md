@@ -42,20 +42,14 @@ MacBook 刘海区的常驻网速监控。收起态一眼看到上传/下载速�
 - 带刘海的 MacBook（无刘海屏会自动回退为浮动胶囊）
 - 从源码构建需要 Xcode 26+ / Swift 6.2（`xcrun actool` 用于生成应用图标）
 
-## 安装（dmg）
+## 安装
 
-1. 从 [Releases](https://github.com/ohwald/NetIsland/releases/latest) 下载 `NetIsland-0.1.dmg`。
-2. 打开 dmg，把 `NetIsland.app` 拖进 `Applications`。
-3. 首次打开若被 Gatekeeper 拦截，按下方说明处理一次。
+1. 从 [Releases](https://github.com/ohwald/NetIsland/releases/latest) 下载 `NetIsland.zip` 并解压。
+2. 把 `NetIsland.app` 拖进 `Applications`（或 `~/Applications`）直接打开即可。Release 均使用 Developer ID 证书签名并经 Apple 公证，Gatekeeper 不会拦截首次启动，无需「右键打开」或 `xattr` 等绕过操作。
 
-### 关于签名
+### 本地构建
 
-本项目的 dmg 使用本机自签名证书打包，没有 Developer ID 签名，也未做公证，macOS 会提示「无法打开，因为无法验证开发者」。两种处理方式：
-
-- 在 Finder 中**右键点击** `NetIsland.app` → **打开** → 在弹窗里再点「打开」（只需一次）；
-- 或在终端执行 `xattr -cr /Applications/NetIsland.app`。
-
-之后即可正常双击启动。这是免费分发的 macOS 应用的常见限制；若需要双击即装，需要 Apple Developer 账号做签名与公证。
+`build.sh` 优先使用 Developer ID 证书签名，找不到时回退 ad-hoc 签名。如果你经常重新构建，先运行一次 `tools/make_signing_identity.sh` 生成本地稳定签名身份：macOS 把辅助功能等 TCC 授权与应用的代码签名绑定，签名稳定后无需每次构建后重新授权。
 
 ## 功能
 
@@ -68,15 +62,18 @@ MacBook 刘海区的常驻网速监控。收起态一眼看到上传/下载速�
 
 ## 权限与隐私
 
-网速在本机计算。应用不需要账号、也不做统计上报，软件包没有第三方依赖。
+默认零第三方网络请求。实时速度、累计流量、VPN 分流与按应用/协议的流量拆解全部在本机计算；应用不需要账号、不做统计上报，软件包没有第三方依赖。
 
 - **网速与累计流量**：`sysctl NET_RT_IFLIST2` 与 `getifaddrs` 读取本机网络接口计数与地址。
-- **地区与公网 IP**：联网时向 `https://ipwho.is/` 发起一次无参数的 HTTPS GET；结果按当前网络缓存在内存中，不写盘，失败或离线时不发起请求。
-- **后台网络诊断（可选，仅直发版）**：开启时（GitHub 版默认开启，可在「设置 → 通用 → 后台网络诊断」关闭）每 5 秒在本机调用 `nettop` 计算按应用/协议/域名的流量占比；向 `1.1.1.1:443`（不可用时回退 `223.5.5.5:443`）发起 TCP 握手测量延迟（不发送用户数据）；并向 `https://ipwho.is/<对端IP>` 查询最活跃远端 IP 的国家归属（每轮最多查询 4 个新 IP，仅缓存在内存中）。关闭该开关会立即停止 nettop 轮询、延迟测试和对端 IP 查询。App Store 版不编译这部分代码。
-- **检查更新（仅直发版）**：向 `github.com`（`.../releases/latest/download/latest.json`）发起不带参数、不带设备标识的 HTTPS GET（自动检查每天最多一次，也可手动 ⌘U 触发），下载更新时从同一站点拉取 zip。应用不上报任何更新统计；GitHub 会按其隐私政策记录标准 Web 访问日志（含 IP 地址）。关闭自动检查即可避免此类请求。
-- **App Store 版**：不包含自更新器和后台网络诊断采集器（更新由 App Store 提供，网速仅来自本地接口计数）。诊断压缩包导出与 GitHub 反馈链接均由你手动触发；设置内提供隐私政策链接与 MIT 许可证全文查看。
+- **网络诊断**：本机调用 `nettop` 采样，按应用/域名/协议的流量占比完全在本机计算，与任何外部请求完全解耦，自身不访问网络。
+- **公网 IP 与归属地（可选，默认关闭）**：开启后通过你自行配置的 HTTPS 接口（非固定服务商）查询公网 IPv4/IPv6 与归属地；结果按当前网络仅缓存在内存中，不写盘，离线时不发起请求。
+- **对端 IP 国家拆解（可选，默认关闭）**：为远端对端 IP 解析国家归属，可使用你自带的本地 `.mmdb` 数据库文件（完全离线），或你自行配置的 HTTPS 接口。会话临时建立，结果仅缓存在内存中。
+- **反向 DNS（可选，默认关闭）**：通过本机 DNS 解析器查询远端 IP 的 PTR 记录。
+- **延迟探测（可选，默认关闭）**：向你自行配置的 `host:port` 目标发起 TCP 握手测量 RTT，不发送任何用户数据。
+- **检查更新（可选，仅直发版）**：向项目自身的发布主机 `github.com`（`.../releases/latest/download/latest.json`）发起不带参数、不带设备标识的 HTTPS GET（自动检查每天最多一次，也可手动 ⌘U 触发），清单经编译进应用的 Ed25519 签名校验，下载更新时从同一站点拉取 zip。应用不上报任何更新统计；GitHub 会按其隐私政策记录标准 Web 访问日志（含 IP 地址）。关闭自动检查即可避免此类请求。
+- **App Store 版**：不包含自更新器和网络诊断采集器（更新由 App Store 提供，网速仅来自本地接口计数）。诊断压缩包导出与 GitHub 反馈链接均由你手动触发；设置内提供隐私政策链接与 MIT 许可证全文查看。
 - **窗口位置**：`CGWindowListCopyWindowInfo` 只读取窗口 bounds / layer / number，不读取标题或内容。
-- **辅助功能**：仅在开启「菜单栏图标避让」时才请求，用于读取菜单栏图标的位置（frame）。
+- **辅助功能**：仅在开启「菜单栏图标避让」或「溢出隐藏」时才请求，用于读取菜单栏图标的位置（frame）。
 
 ## 从源码构建
 

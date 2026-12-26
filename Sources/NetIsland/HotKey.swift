@@ -40,7 +40,9 @@ enum HotKey {
     }
 
     static func toggle() {
-        IslandWindowController.shared.model.toggleExpanded()
+        let model = IslandWindowController.shared.model
+        guard model.displayMode.showsNSPanelFlanks || model.expanded else { return }
+        model.toggleExpanded()
     }
 }
 

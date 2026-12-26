@@ -84,27 +84,33 @@ final class MenuBarReadout: NSObject {
 
     private func buildMenu() -> NSMenu {
         let menu = NSMenu()
-        let card = NSMenuItem(title: "Open Card", action: #selector(openCard), keyEquivalent: "n")
+        let card = NSMenuItem(title: String(localized: "Open Card"),
+                              action: #selector(openCard), keyEquivalent: "n")
         card.keyEquivalentModifierMask = [.command, .option]
         card.target = self
         menu.addItem(card)
-        let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+        let settings = NSMenuItem(title: String(localized: "Settings…"),
+                                  action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
         #if !APP_STORE
-        let updates = NSMenuItem(title: "Check for Updates", action: #selector(checkForUpdates), keyEquivalent: "u")
+        let updates = NSMenuItem(title: String(localized: "Check for Updates"),
+                                 action: #selector(checkForUpdates), keyEquivalent: "u")
         updates.target = self
         menu.addItem(updates)
         #endif
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Quit NetIsland", action: #selector(quit), keyEquivalent: "q")
+        let quit = NSMenuItem(title: String(localized: "Quit NetIsland"),
+                              action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
         return menu
     }
 
     @objc private func openCard() {
-        IslandWindowController.shared.model.setExpanded(true)
+        let model = IslandWindowController.shared.model
+        guard model.displayMode.showsNSPanelFlanks else { return }
+        model.setExpanded(true)
     }
 
     @objc private func openSettings() {

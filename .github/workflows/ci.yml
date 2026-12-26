@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Test & checks (macOS)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Swift unit tests
+        run: swift test --disable-sandbox
+
+      - name: Grid lint
+        run: tools/grid-lint.sh
+
+      - name: Site i18n check
+        run: node tools/check-i18n.js

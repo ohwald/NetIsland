@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NetIsland — Network Speed in the macOS Dynamic Island</title>
+  <title>NetIsland: Network Speed in the macOS Dynamic Island</title>
   <meta name="description" content="Live download and upload speeds in the macOS Dynamic Island or menu bar. One click opens a 60-second speed chart, VPN routing status, latency, and top apps or domains. Free and open source.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="font.css">
@@ -173,12 +173,12 @@
           <img src="assets/live-13pt-pill.png" alt="Live macOS 27.3 menu bar screenshot showing NetIsland's black Dynamic Island capsule reading ↓ 21 K ↑ 42 K beside system controls" width="560" height="64" class="real-shot">
         </div>
         <div class="hairline-rows is-dark">
-          <div class="h-row"><span class="h-k" data-i18n="c_r1k">Steady layout</span><span class="h-v" data-i18n="c_r1v">Fixed width that never pushes icons</span></div>
-          <div class="h-row"><span class="h-k" data-i18n="c_r2k">Quiet updates</span><span class="h-v" data-i18n="c_r2v">Updates every 3 s without rolling digits</span></div>
+          <div class="h-row"><span class="h-k" data-i18n="c_r1k">Fixed layout</span><span class="h-v" data-i18n="c_r1v">Fixed width that never pushes icons</span></div>
+          <div class="h-row"><span class="h-k" data-i18n="c_r2k">3-second cadence</span><span class="h-v" data-i18n="c_r2v">Updates every 3 s without rolling digits</span></div>
           <div class="h-row"><span class="h-k" data-i18n="c_r3k">Clean menu bar</span><span class="h-v" data-i18n="c_r3v">One active display style, never two</span></div>
         </div>
         <p class="sec-caption is-dark" data-i18n="p2_context">
-          <strong>NetIsland on macOS 27.3 (live screenshot):</strong> readable at a glance, quiet when steady, and responsive the moment your connection changes.
+          <strong>NetIsland on macOS 27.3 (live screenshot):</strong> readable at a glance, still when traffic holds flat, and responsive the moment your connection changes.
         </p>
       </div>
     </section>
@@ -299,7 +299,7 @@
           </div>
           <div class="spot-item">
             <strong data-i18n="sp3_t">Top apps, domains &amp; protocols</strong>
-            <p data-i18n="sp3_d">Spot a runaway cloud sync, browser tab, or background update in seconds—no Activity Monitor or terminal commands needed.</p>
+            <p data-i18n="sp3_d">Spot a runaway cloud sync, browser tab, or background update in seconds, with no Activity Monitor or terminal commands needed.</p>
           </div>
         </div>
       </div>
@@ -327,19 +327,19 @@
         </div>
         <div class="spec-row">
           <dt data-i18n="s_lens_t">Traffic breakdown tabs</dt>
-          <dd data-i18n="s_lens_d">Switch with one click between <strong>Route / Geo</strong>, <strong>Apps</strong>, <strong>Domains</strong>, and <strong>Protocols</strong> (HTTP/3, TLS, DNS) directly inside the popover.</dd>
+          <dd data-i18n="s_lens_d">Switch with one click between <strong>Route / Geo</strong>, <strong>Apps</strong>, <strong>Domains</strong>, and <strong>Protocols</strong> (HTTP/3, TLS, DNS). The breakdown is sampled locally on your Mac.</dd>
         </div>
         <div class="spec-row">
           <dt data-i18n="s_totals_t">Session totals &amp; safe reset</dt>
           <dd data-i18n="s_totals_d">Tracks cumulative download and upload since boot, with an inline confirmation step so a stray click never wipes your totals.</dd>
         </div>
         <div class="spec-row">
-          <dt data-i18n="s_ip_t">Public IP &amp; one-click copy</dt>
-          <dd data-i18n="s_ip_d">Shows your public IPv4/IPv6 and region when online. Kept in memory only, never saved to disk, with click-to-copy.</dd>
+          <dt data-i18n="s_ip_t">Public IP &amp; region (optional)</dt>
+          <dd data-i18n="s_ip_d">Off by default. Turn it on to fetch your public IPv4/IPv6 and region over HTTPS from an endpoint you configure. Results stay in memory only, never written to disk, with click-to-copy.</dd>
         </div>
         <div class="spec-row is-excluded">
           <dt data-i18n="s_out_t">Private by default</dt>
-          <dd data-i18n="s_out_d">Runs 100% locally on your Mac. No account, no analytics, no third-party SDKs, and fully open source under MIT.</dd>
+          <dd data-i18n="s_out_d">Zero third-party network requests by default: live speeds, totals, VPN split, and per-app breakdown stay on your Mac. Optional lookups stay off until enabled: bring your own <code>.mmdb</code> file or HTTPS endpoint.</dd>
         </div>
       </dl>
     </section>
@@ -467,18 +467,18 @@
       <div class="install-body">
         <h2 class="sec-heading ts-title" id="install-heading" data-i18n="p8_heading">Download free, or build from source</h2>
         <p data-i18n="p8_p1">
-          Direct GitHub releases are self-signed and not yet notarized by Apple. If macOS Gatekeeper blocks the first launch, run this once in Terminal:
+          Releases ship a Developer ID signed, Apple notarized <code>NetIsland.zip</code>. Unzip it, drag <strong>NetIsland.app</strong> into <strong>Applications</strong>, and open it directly with no Gatekeeper workaround.
         </p>
         <div class="cmd-row">
-          <pre class="cmd-box"><code id="xattr-cmd">xattr -cr /Applications/NetIsland.app</code></pre>
+          <pre class="cmd-box"><code id="xattr-cmd">./build.sh --open</code></pre>
           <button type="button" class="cmd-copy" id="copy-cmd-btn" data-i18n="copy_cmd">Copy</button>
         </div>
         <p class="install-note" data-i18n="p8_p2">
-          Prefer building locally? Clone the repo and run <code>./build.sh --open</code>. Accessibility permission is optional—only needed if you enable menu-bar icon dodging.
+          Prefer building locally? Clone the repo and run <code>./build.sh --open</code>. Accessibility permission is optional, only needed if you enable menu-bar icon dodging or overflow hiding.
         </p>
 
         <div class="install-actions">
-          <a class="ts-button" href="https://github.com/ohwald/NetIsland/releases/latest" rel="noopener" data-i18n="p8_download">Download latest DMG</a>
+          <a class="ts-button" href="https://github.com/ohwald/NetIsland/releases/latest" rel="noopener" data-i18n="p8_download">Download latest .zip</a>
           <a class="text-link" href="https://github.com/ohwald/NetIsland" rel="noopener" data-i18n="p8_github">Source on GitHub</a>
         </div>
       </div>

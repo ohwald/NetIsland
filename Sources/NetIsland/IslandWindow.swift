@@ -39,26 +39,35 @@ private final class SpringFrameAnimator {
     private weak var panel: NSPanel?
     private var link: CADisplayLink?
     private var response: Double = Motion.springResponse
+    private var damping: Double = Motion.springDamping
     private var position: [Double] = [0, 0, 0, 0]   // x, y, width, height
     private var velocity: [Double] = [0, 0, 0, 0]
     private var target: [Double] = [0, 0, 0, 0]
     private var lastTimestamp: CFTimeInterval = 0
     private var onFinish: (() -> Void)?
 
-    /// Springs the panel toward `target`. A call while in flight restarts
-    /// from the CURRENT frame (velocity resets — a rare rapid toggle loses
-    /// a little energy, nothing more).
+    /// True while a display-link flight is actively integrating.
+    var isRunning: Bool { link != nil }
+
+    /// Springs the panel toward `target`. Retargeting mid-flight preserves
+    /// the current velocity so rapid reversals blend smoothly instead of
+    /// hitting a velocity wall (Apple Fluid Interfaces §3).
     func spring(panel: NSPanel, from: NSRect, to: NSRect,
                 response: Double = Motion.springResponse,
+                damping: Double = Motion.springDamping,
                 onFinish: @escaping () -> Void) {
+        let retargeting = (link != nil) && (self.panel === panel)
         self.panel = panel
         self.response = response
+        self.damping = damping
         position = [Double(from.minX), Double(from.minY),
                     Double(from.width), Double(from.height)]
         target = [Double(to.minX), Double(to.minY),
                   Double(to.width), Double(to.height)]
-        velocity = [0, 0, 0, 0]
-        lastTimestamp = 0
+        if !retargeting {
+            velocity = [0, 0, 0, 0]
+            lastTimestamp = 0
+        }
         self.onFinish = onFinish
         if link == nil {
             // macOS constructs CADisplayLink through NSScreen (the plain
@@ -74,6 +83,8 @@ private final class SpringFrameAnimator {
     func stop() {
         link?.invalidate()
         link = nil
+        velocity = [0, 0, 0, 0]
+        lastTimestamp = 0
         onFinish = nil
     }
 
@@ -86,7 +97,7 @@ private final class SpringFrameAnimator {
         // Euler; stable at the clamped dt for these params).
         let omega0 = 2 * Double.pi / response
         let k = omega0 * omega0
-        let c = 2 * Motion.springDamping * omega0
+        let c = 2 * damping * omega0
         for i in 0..<4 {
             velocity[i] += (-k * (position[i] - target[i]) - c * velocity[i]) * dt
             position[i] += velocity[i] * dt
@@ -386,18 +397,24 @@ final class IslandWindowController: NSObject {
                 frameSpring.spring(panel: panel, from: panel.frame, to: target) { }
             }
         } else if let notch = Self.geometry(on: screen).notchFrame() {
-            frameSpring.stop()
+            let wasInFlight = frameSpring.isRunning
             if expanded {
-                preExpandFrame = panel.frame
+                if !wasInFlight { preExpandFrame = panel.frame }
+                let dest = Self.expandedFrame(on: screen)
                 if springLikeOld {
-                    panel.setFrame(Self.expandedFrame(on: screen), display: true)
+                    frameSpring.stop()
+                    panel.setFrame(dest, display: true)
+                } else if wasInFlight {
+                    // Mid-collapse reversal: retarget from the live on-screen
+                    // frame without snapping back to the notch band.
+                    frameSpring.spring(panel: panel, from: panel.frame, to: dest) { }
                 } else {
                     panel.setFrame(notch, display: true)
-                    frameSpring.spring(panel: panel, from: notch,
-                                       to: Self.expandedFrame(on: screen)) { }
+                    frameSpring.spring(panel: panel, from: notch, to: dest) { }
                 }
             } else {
                 if springLikeOld {
+                    frameSpring.stop()
                     panel.setFrame(collapsedFrame(on: screen) ?? notch, display: true)
                 } else {
                     frameSpring.spring(panel: panel, from: panel.frame, to: notch,
@@ -440,27 +457,27 @@ final class IslandWindowController: NSObject {
 
     // MARK: Notch peek (2026-12-26 user request)
 
-    /// The peek's one-line band under the notch strip.
-    static let peekRowHeight: CGFloat = 18
+    /// The peek's one-line band under the notch strip (4 pt grid).
+    static let peekRowHeight: CGFloat = 20
 
-    /// Hovering the notch slides the strip down one hint row — session
-    /// totals plus a click invite — so the notch reads as clickable. The
-    /// peek never arms in snapshots; Reduce Motion and snapshot runs set
-    /// the frame directly (same rule as resize).
-    private func applyPeek() {
+    /// Hovering the notch slides the strip downward one hint row — live
+    /// download speed, region, and a click invite — keeping the top edge
+    /// anchored at `screen.maxY`. Reduce Motion and snapshot runs set the
+    /// frame directly (same rule as resize).
+    func applyPeek() {
         guard let panel, let screen = (panel.screen ?? Self.notchScreen),
               !model.expanded, !model.pill else { return }
-        guard var target = collapsedFrame(on: screen) else { return }
-        if model.peeking { target.size.height += Self.peekRowHeight }
-        frameSpring.stop()
+        guard let target = collapsedFrame(on: screen) else { return }
         let instant = Snapshot.isActive
             || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             || !panel.isVisible
         if instant {
+            frameSpring.stop()
             panel.setFrame(target, display: true)
         } else {
             frameSpring.spring(panel: panel, from: panel.frame, to: target,
-                               response: Motion.retractResponse) { }
+                               response: Motion.retractResponse,
+                               damping: Motion.hoverDamping) { }
         }
         updateGapRange()
     }
@@ -476,6 +493,7 @@ final class IslandWindowController: NSObject {
     /// grace on the user's call): staring at the card must not close it.
     /// Debug with APP_DEBUG_DISMISSAL=1.
     private var dismissalMonitor: Any?
+    private var keyDismissalMonitor: Any?
 
     private func debugDismissal(_ line: String) {
         guard ProcessInfo.processInfo.environment["APP_DEBUG_DISMISSAL"] == "1" else { return }
@@ -496,13 +514,27 @@ final class IslandWindowController: NSObject {
                 self.model.setExpanded(false)
             }
         }
-        debugDismissal("armed, outside click only")
+        // Local Esc key dismissal when NetIsland owns key focus (zero extra
+        // TCC permissions — no global key monitor).
+        keyDismissalMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            if event.keyCode == 53, let self, self.model.expanded {
+                self.debugDismissal("escape key → collapse")
+                self.model.setExpanded(false)
+                return nil
+            }
+            return event
+        }
+        debugDismissal("armed, outside click + local Esc")
     }
 
     private func disarmCardDismissal() {
         if let monitor = dismissalMonitor {
             NSEvent.removeMonitor(monitor)
             dismissalMonitor = nil
+        }
+        if let monitor = keyDismissalMonitor {
+            NSEvent.removeMonitor(monitor)
+            keyDismissalMonitor = nil
         }
     }
 
@@ -582,10 +614,18 @@ final class IslandWindowController: NSObject {
     /// Collapsed frame for the current state (island or pill), including the
     /// current dodge offset, the reserved region slot, and the layout mode.
     private func collapsedFrame(on screen: NSScreen) -> NSRect? {
-        model.pill ? Self.pillFrame(on: screen)
-                   : Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
-                                      slot: model.regionSlotWidth,
-                                      leftOnly: model.leftOnly)
+        if model.pill { return Self.pillFrame(on: screen) }
+        guard var frame = Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
+                                           slot: model.regionSlotWidth,
+                                           leftOnly: model.leftOnly) else { return nil }
+        // AppKit origin is bottom-left: growing downward keeps `frame.maxY`
+        // flush with `screen.maxY` and extends the bottom edge by one band.
+        // Including peek here ensures layout/dodge ticks never clobber it.
+        if model.peeking {
+            frame.origin.y -= Self.peekRowHeight
+            frame.size.height += Self.peekRowHeight
+        }
+        return frame
     }
 
     /// Region mutations change the reserved slot width: re-sync the panel

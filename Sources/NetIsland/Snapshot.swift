@@ -54,6 +54,13 @@ enum Snapshot {
                 try? await Task.sleep(for: .seconds(0.15))
                 controller.refreshDodge()
             }
+            if ProcessInfo.processInfo.environment["APP_SNAPSHOT_PEEK"] == "1" {
+                let controller = IslandWindowController.shared
+                controller.model.setDisplayMode(.notchLeft, persist: false)
+                controller.model.forcePeekForSnapshot()
+                controller.applyPeek()
+                try? await Task.sleep(for: .seconds(0.15))
+            }
             // Agent fixture (S-034): the flanks yielding to a colliding menu
             // run — the surface renders nothing, leaving the menu bar fully
             // legible.

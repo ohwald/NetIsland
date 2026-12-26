@@ -1,4 +1,5 @@
 import AppKit
+import NetIslandKit
 import SwiftUI
 
 // NetIsland — the island panel is an NSPanel (IslandWindow.swift), not a
@@ -49,9 +50,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             NSApp.setActivationPolicy(.accessory)
         }
-        UserDefaults.standard.register(defaults: ["dodgeIcons": true,
-                                                  "checkForUpdatesAutomatically": true,
-                                                  "networkDiagnosticsEnabled": true])
+        UserDefaults.standard.register(defaults: [
+            "dodgeIcons": true,
+            "checkForUpdatesAutomatically": true,
+            "localNettopEnabled": true,
+            "reverseDNSEnabled": false,
+            "latencyProbeEnabled": false,
+            "publicIPEnabled": false,
+            "peerGeoSource": PeerGeoSource.off.rawValue,
+        ])
         // ActivityKit overlay (Xcode 27.3+): installs the seam closures; the
         // single DisplayMode decides whether to activate it (strictly mutually
         // exclusive with NSPanel flanks and the menu bar icon readout).

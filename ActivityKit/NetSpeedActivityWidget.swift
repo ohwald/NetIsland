@@ -169,8 +169,8 @@ struct NetSpeedLiveActivity: Widget {
                 // children vertically inside the pill).
                 if context.state.offline {
                     HStack(spacing: 0) {
-                        Text("⚠")
-                            .font(IslandTokens.compactValueFont)
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(IslandTokens.warning)
                     }
                 } else {
@@ -220,8 +220,8 @@ struct NetSpeedLiveActivity: Widget {
                 }
             } minimal: {
                 if context.state.offline {
-                    Text("⚠")
-                        .font(.system(size: 11, weight: .semibold))
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(IslandTokens.warning)
                 } else {
                     HStack(spacing: 1) {
@@ -287,15 +287,18 @@ private struct ExpandedDirectionCluster: View {
 private enum WidgetVpnLabel {
     static func badge(net: LiveNetSpeedAttributes.NetworkIntel?) -> String? {
         guard let net, net.vpnActive, net.vpnPercent > 0 else { return nil }
-        if net.vpnPercent >= 95 { return "Full VPN · 100%" }
-        return "Split · \(net.vpnPercent)% VPN"
+        if net.vpnPercent >= 95 { return String(localized: "Full VPN · 100%") }
+        return String(format: String(localized: "Split · %d%% VPN"), net.vpnPercent)
     }
 
     static func detail(net: LiveNetSpeedAttributes.NetworkIntel?) -> String {
-        guard let net, net.vpnActive, net.vpnPercent > 0 else { return "Direct" }
+        guard let net, net.vpnActive, net.vpnPercent > 0 else { return String(localized: "Direct") }
         let iface = net.vpnInterface.isEmpty ? "utun" : net.vpnInterface
-        if net.vpnPercent >= 95 { return "100% via \(iface)" }
-        return "\(net.vpnPercent)% \(iface) · \(100 - net.vpnPercent)% direct"
+        if net.vpnPercent >= 95 {
+            return String(format: String(localized: "100%% via %@"), iface)
+        }
+        return String(format: String(localized: "%d%% %@ · %d%% direct"),
+                      net.vpnPercent, iface, 100 - net.vpnPercent)
     }
 }
 
@@ -305,7 +308,8 @@ private struct BearerBadgeRow: View {
 
     var body: some View {
         let net = state.network
-        let bearer = state.offline ? "Offline" : (net?.bearer ?? "Wi-Fi")
+        let rawBearer = state.offline ? "Offline" : (net?.bearer ?? "Wi-Fi")
+        let bearer = String(localized: String.LocalizationValue(rawBearer))
         let metered = net?.bearerMetered ?? false
         let vpnBadge = state.offline ? nil : WidgetVpnLabel.badge(net: net)
 
@@ -481,7 +485,7 @@ private struct NetworkExpandedInset: View {
             ForEach(Array(Self.lensTitles.enumerated()), id: \.offset) { idx, title in
                 let isOn = idx == active
                 Link(destination: IslandTokens.lensURL(idx)) {
-                    Text(title)
+                    Text(String(localized: String.LocalizationValue(title)))
                         .font(.system(size: 10, weight: isOn ? .semibold : .medium))
                         .foregroundStyle(isOn ? IslandTokens.ink : IslandTokens.secondary)
                         .frame(maxWidth: .infinity)
@@ -533,17 +537,17 @@ private struct NetworkExpandedInset: View {
         case 1:
             SegmentedShareRow(
                 items: net?.appShares ?? [],
-                emptyText: "Sampling app traffic…"
+                emptyText: String(localized: "Sampling app traffic…")
             )
         case 2:
             SegmentedShareRow(
                 items: net?.domainShares ?? [],
-                emptyText: "Sampling domain traffic…"
+                emptyText: String(localized: "Enable in Settings")
             )
         case 3:
             SegmentedShareRow(
                 items: net?.protocolShares ?? [],
-                emptyText: "Sampling protocols…"
+                emptyText: String(localized: "Sampling protocols…")
             )
         default:
             HStack(spacing: 12) {
@@ -563,7 +567,7 @@ private struct NetworkExpandedInset: View {
 
                 SegmentedShareRow(
                     items: net?.geoShares ?? [],
-                    emptyText: "Region pending"
+                    emptyText: String(localized: "Off by default")
                 )
             }
         }

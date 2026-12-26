@@ -18,8 +18,9 @@ notarization run on the maintainer's Mac first, and CI stays keyless.
 
 ## P1 — Developer ID signing + notarization (done 2026-12-25)
 
-- [x] Certificate: Developer ID Application "Chao Yang" (53QUM8BL24),
-      web-route CSR generated on this Mac (key in `~/.netisland`).
+- [x] Certificate: a Developer ID Application certificate (personal team;
+      identity details kept private), web-route CSR generated on this Mac
+      (key in `~/.netisland` — the private key never leaves this Mac).
 - [x] `build.sh`: Developer ID preferred in the identity probe; both the
       app and `NetIslandActivity.appex` sign with `--options runtime
       --timestamp`.
@@ -112,7 +113,8 @@ stays free, open source and self-updating.
     release and nobody is auto-updated onto a beta build. Never mark a beta
     as Latest.
 - Later paid switch (once feature-complete and stable): move the App price
-  from Free to $2.99 upfront (no StoreKit IAP). Already-downloaded free users
+  from Free to a one-time paid price (pricing TBD; no StoreKit IAP).
+  Already-downloaded free users
   keep the app free forever (updates and re-downloads never re-charge). An
   exact switch date can be automated via Pricing and Availability -> Price
   Schedule (requires Paid Apps Agreement accepted and app submitted).

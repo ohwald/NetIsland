@@ -3,6 +3,7 @@ import Foundation
 import Network
 import os
 import NetIslandKit
+
 /// Snapshot of background network telemetry delivered from
 /// `NetworkTelemetrySampler` to `@MainActor` `IslandModel`.
 struct NetworkTelemetry: Sendable, Equatable {
@@ -16,28 +17,84 @@ struct NetworkTelemetry: Sendable, Equatable {
     var regionShares: [NetworkShareItem] = []
 }
 
+/// Configuration for `NetworkTelemetrySampler`.
+/// Pure local `nettop` traffic breakdown is decoupled from every external
+/// lookup; all outbound/network-querying features default to OFF and never
+/// bind to a fixed third-party service.
+struct NetworkTelemetryConfig: Sendable, Equatable {
+    /// Local `/usr/bin/nettop` per-app & protocol breakdown (zero network traffic).
+    var localNettopEnabled: Bool = true
+    /// Opt-in PTR reverse-DNS lookup via the system resolver (default OFF).
+    var reverseDNSEnabled: Bool = false
+    /// Opt-in TCP handshake RTT probe to a user-configured `host:port` (default OFF).
+    var latencyProbeEnabled: Bool = false
+    var latencyTarget: String = ""
+    /// Opt-in peer IP → country resolution (default `.off`):
+    /// `.localMMDB` reads a user-chosen `.mmdb` file purely offline;
+    /// `.customEndpoint` queries a user-supplied HTTPS URL template with `{ip}`.
+    var peerGeoSource: PeerGeoSource = .off
+    var peerGeoMMDBPath: String = ""
+    var peerGeoEndpointTemplate: String = ""
+
+    var anyActive: Bool {
+        localNettopEnabled || latencyProbeEnabled
+    }
+}
+
 #if !APP_STORE
 /// Developer ID direct-distribution background collector:
 /// - Runs `/usr/bin/nettop -L 1 -n -x -J bytes_in,bytes_out` off the main
-///   thread (~50 ms every 5 s) for active connections, per-app traffic,
-///   protocol share (QUIC/TLS/DNS), and remote peer IPs.
-/// - Measures live TCP handshake RTT (1.1.1.1:443, fallback 223.5.5.5:443)
-///   for latency & jitter.
-/// - Lazily caches reverse-DNS domains (`getnameinfo`) and remote IP country
-///   codes (`ipwho.is/<ip>`) for the busiest public peer IPs (at most 4 new
-///   IPs per cycle so network overhead stays negligible).
+///   thread (~50 ms every 5 s) when `localNettopEnabled` is on.
+/// - Runs TCP handshake RTT probes ONLY when `latencyProbeEnabled` is on AND
+///   the user has configured a valid `host:port` target.
+/// - Runs reverse-DNS PTR lookups ONLY when `reverseDNSEnabled` is on.
+/// - Resolves peer IP country codes ONLY when `peerGeoSource` is `.localMMDB`
+///   (pure offline via `MMDBReader`) or `.customEndpoint` (ephemeral HTTPS
+///   session, zero disk cache).
 actor NetworkTelemetrySampler {
     private var loopTask: Task<Void, Never>?
+    private var config = NetworkTelemetryConfig()
     private var session = NettopSessionTracker()
     private var latency = LatencyTracker()
     private var ipToDomain: [String: String] = [:]
     private var ipToCountry: [String: String] = [:]
-    private var failedLookups: Set<String> = []
+    private var failedGeoLookups: Set<String> = []
+    private var failedDomainLookups: Set<String> = []
+    private var mmdbPathLoaded: String = ""
+    private var mmdbReader: MMDBReader?
     private var onUpdate: (@Sendable (NetworkTelemetry) -> Void)?
 
+    /// Applies updated settings, invalidating stale caches when a capability
+    /// is disabled or its source changes.
+    func updateConfig(_ next: NetworkTelemetryConfig) {
+        let old = config
+        config = next
+
+        if !next.localNettopEnabled {
+            session.reset()
+        }
+        if !next.latencyProbeEnabled || old.latencyTarget != next.latencyTarget {
+            latency.reset()
+        }
+        if !next.reverseDNSEnabled {
+            ipToDomain.removeAll()
+            failedDomainLookups.removeAll()
+        }
+        if old.peerGeoSource != next.peerGeoSource
+            || old.peerGeoMMDBPath != next.peerGeoMMDBPath
+            || old.peerGeoEndpointTemplate != next.peerGeoEndpointTemplate {
+            ipToCountry.removeAll()
+            failedGeoLookups.removeAll()
+        }
+        reloadMMDBIfNeeded()
+        emit()
+    }
+
     /// Starts the 5-second background polling loop. Idempotent.
-    func start(onUpdate: @escaping @Sendable (NetworkTelemetry) -> Void) {
+    func start(config: NetworkTelemetryConfig,
+               onUpdate: @escaping @Sendable (NetworkTelemetry) -> Void) {
         self.onUpdate = onUpdate
+        updateConfig(config)
         guard loopTask == nil else { return }
         loopTask = Task.detached(priority: .utility) { [weak self] in
             // Seed baseline immediately so the first 5 s tick yields deltas.
@@ -63,62 +120,111 @@ actor NetworkTelemetrySampler {
         emit()
     }
 
+    private func reloadMMDBIfNeeded() {
+        guard config.peerGeoSource == .localMMDB else {
+            mmdbReader = nil
+            mmdbPathLoaded = ""
+            return
+        }
+        let path = config.peerGeoMMDBPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !path.isEmpty else {
+            mmdbReader = nil
+            mmdbPathLoaded = ""
+            return
+        }
+        guard path != mmdbPathLoaded else { return }
+        mmdbPathLoaded = path
+        mmdbReader = try? MMDBReader(fileURL: URL(fileURLWithPath: path))
+    }
+
     private func tick() async {
-        // 1. Socket & per-app counters from nettop (~50 ms).
-        if let raw = Self.runNettop() {
+        // 1. Local socket & per-app counters from nettop (~50 ms, zero network).
+        if config.localNettopEnabled, let raw = Self.runNettop() {
             let snap = NettopParser.parse(raw)
             session.ingest(snap)
         }
 
-        // 2. Live RTT probe (non-blocking TCP connect, 2 s timeout).
-        if let rtt = await Self.probeLatencyMs() {
+        // 2. Opt-in TCP handshake RTT probe to user-configured host:port.
+        if config.latencyProbeEnabled,
+           let target = LatencyTarget.parse(config.latencyTarget),
+           let rtt = await Self.tcpConnectMs(host: target.host, port: target.port, timeoutSeconds: 1.8) {
             latency.record(rtt)
         }
 
-        // 3. Lazy reverse-DNS + GeoIP for top public remote IPs (capped).
-        await resolveTopRemoteIPs(limit: 4)
+        // 3. Opt-in reverse-DNS and/or peer-IP country resolution.
+        if config.localNettopEnabled {
+            await resolveTopRemoteIPs()
+        }
 
         emit()
     }
 
     private func emit() {
         let telemetry = NetworkTelemetry(
-            activeConnections: session.activeConnections,
-            latencyMs: latency.currentMs,
-            latencyRange: latency.rangeSummary,
-            latencySpike: latency.isSpike,
-            appShares: session.appShares,
-            protocolShares: session.protocolShares,
-            domainShares: session.domainShares(ipToDomain: ipToDomain),
-            regionShares: session.regionShares(ipToCountry: ipToCountry)
+            activeConnections: config.localNettopEnabled ? session.activeConnections : 0,
+            latencyMs: config.latencyProbeEnabled ? latency.currentMs : nil,
+            latencyRange: config.latencyProbeEnabled ? latency.rangeSummary : "",
+            latencySpike: config.latencyProbeEnabled ? latency.isSpike : false,
+            appShares: config.localNettopEnabled ? session.appShares : [],
+            protocolShares: config.localNettopEnabled ? session.protocolShares : [],
+            domainShares: (config.localNettopEnabled && config.reverseDNSEnabled)
+                ? session.domainShares(ipToDomain: ipToDomain) : [],
+            regionShares: (config.localNettopEnabled && config.peerGeoSource != .off)
+                ? session.regionShares(ipToCountry: ipToCountry) : []
         )
         onUpdate?(telemetry)
     }
 
-    private func resolveTopRemoteIPs(limit: Int) async {
+    private func resolveTopRemoteIPs() async {
+        let doDNS = config.reverseDNSEnabled
+        let geoSource = config.peerGeoSource
+        guard doDNS || geoSource != .off else { return }
+
         let candidates = session.sessionRemoteIPBytes
             .filter { $0.value > 0 && !NettopParser.isPrivateOrFakeIP($0.key) }
             .sorted { $0.value > $1.value }
             .map(\.key)
 
-        var resolved = 0
-        for ip in candidates where resolved < limit {
-            let needDomain = ipToDomain[ip] == nil
-            let needGeo = ipToCountry[ip] == nil
-            guard (needDomain || needGeo), !failedLookups.contains(ip) else { continue }
-            resolved += 1
+        // Local MMDB lookups are pure in-memory microseconds — resolve up to 32.
+        if geoSource == .localMMDB, let reader = mmdbReader {
+            var count = 0
+            for ip in candidates where count < 32 {
+                if ipToCountry[ip] != nil || failedGeoLookups.contains(ip) { continue }
+                count += 1
+                if let cc = reader.countryCode(for: ip) {
+                    ipToCountry[ip] = cc
+                } else {
+                    failedGeoLookups.insert(ip)
+                }
+            }
+        }
+
+        // Network-touching lookups (PTR DNS / custom HTTPS endpoint) stay capped at 4/tick.
+        let doCustomGeo = (geoSource == .customEndpoint)
+        guard doDNS || doCustomGeo else { return }
+        let template = config.peerGeoEndpointTemplate
+
+        var networkCount = 0
+        for ip in candidates where networkCount < 4 {
+            let needDomain = doDNS && ipToDomain[ip] == nil && !failedDomainLookups.contains(ip)
+            let needGeo = doCustomGeo && ipToCountry[ip] == nil && !failedGeoLookups.contains(ip)
+            guard needDomain || needGeo else { continue }
+            networkCount += 1
 
             if needDomain {
                 if let host = Self.reverseDNS(ip),
                    let domain = NettopParser.registrableDomain(from: host) {
                     ipToDomain[ip] = domain
+                } else {
+                    failedDomainLookups.insert(ip)
                 }
             }
             if needGeo {
-                if let cc = await Self.fetchCountryCode(for: ip) {
+                if let url = EndpointValidation.peerGeoURL(template: template, ip: ip),
+                   let cc = await GeoIP.fetchCountryCode(endpoint: url) {
                     ipToCountry[ip] = cc
                 } else {
-                    failedLookups.insert(ip)
+                    failedGeoLookups.insert(ip)
                 }
             }
         }
@@ -142,14 +248,6 @@ actor NetworkTelemetrySampler {
         process.waitUntilExit()
         guard process.terminationStatus == 0 else { return nil }
         return String(data: data, encoding: .utf8)
-    }
-
-    /// Lightweight TCP handshake RTT to 1.1.1.1:443 (falls back to 223.5.5.5:443).
-    private static func probeLatencyMs() async -> Int? {
-        if let ms = await tcpConnectMs(host: "1.1.1.1", port: 443, timeoutSeconds: 1.8) {
-            return ms
-        }
-        return await tcpConnectMs(host: "223.5.5.5", port: 443, timeoutSeconds: 1.8)
     }
 
     private static func tcpConnectMs(host: String, port: UInt16, timeoutSeconds: Double) async -> Int? {
@@ -228,26 +326,6 @@ actor NetworkTelemetrySampler {
             } : nil
         }
         return nil
-    }
-
-    private static func fetchCountryCode(for ip: String) async -> String? {
-        guard let url = URL(string: "https://ipwho.is/\(ip)") else { return nil }
-        var req = URLRequest(url: url)
-        req.timeoutInterval = 3
-        req.cachePolicy = .returnCacheDataElseLoad
-        guard let (data, _) = try? await URLSession.shared.data(for: req) else { return nil }
-        struct MiniGeo: Decodable {
-            let success: Bool
-            let countryCode: String?
-            enum CodingKeys: String, CodingKey {
-                case success
-                case countryCode = "country_code"
-            }
-        }
-        guard let parsed = try? JSONDecoder().decode(MiniGeo.self, from: data),
-              parsed.success,
-              let code = parsed.countryCode, !code.isEmpty else { return nil }
-        return code.uppercased()
     }
 }
 #endif

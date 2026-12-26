@@ -33,15 +33,21 @@ nonisolated enum Motion {
     /// the shrinking shape (parallel), never before it (AUDIT.md §2 — exits
     /// ease-out). Under Reduce Motion the hide is instant; opacity feedback
     /// survives.
+    /// Critically damped spring for frequent hover/peek transitions (Apple
+    /// Fluid Interfaces §4: zero overshoot when there is no flick momentum).
+    static let hoverDamping: Double = 1.0
+
     static func dismissFade(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .easeOut(duration: 0.15)
+        // Under Reduce Motion keep a gentle opacity transition while motion
+        // (position/scale springs) is dropped (Apple HIG §14 / AUDIT §6).
+        .easeOut(duration: 0.15)
     }
 
-    /// Hover growth: the wing extends from the notch with a spring — the
-    /// island morphs like a Live Activity pill, it never slides or jumps.
+    /// Hover growth: the wing extends from the notch with a critically damped
+    /// spring — smooth settle, zero bounce on a frequent hover surface.
     /// Under Reduce Motion the state flips with no animation.
     static func hoverGrow(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .spring(response: 0.3, dampingFraction: springDamping)
+        reduceMotion ? nil : .spring(response: 0.3, dampingFraction: hoverDamping)
     }
 
     /// Presses and small flips. Under Reduce Motion the state flips with

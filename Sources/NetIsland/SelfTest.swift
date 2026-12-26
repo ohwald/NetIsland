@@ -141,13 +141,22 @@ enum SelfTest {
             check("background tunnel does not hijack a busier physical NIC",
                   model.interfaceName == "en0")
 
-            // S-011: the region cache is keyed by network signature; a hit
-            // publishes with no network, a miss keeps the previous region.
-            // Earlier live samples may have started a real fetch — drain it.
+            // S-011 / S-012: public IP & region lookup is opt-in (default OFF).
+            // Verify OFF blocks resolution, then enable with a non-routable
+            // RFC 2606 endpoint to exercise the cache/offline state machine.
+            let savedPublicIPEnabled = UserDefaults.standard.object(forKey: "publicIPEnabled")
+            let savedPublicIPEndpoint = UserDefaults.standard.object(forKey: "publicIPEndpoint")
             for _ in 0..<40 where model.regionInFlight {
                 try? await Task.sleep(for: .milliseconds(200))
             }
             let region = GeoLocation(ip: "203.0.113.9", city: "Hong Kong", countryCode: "HK")
+            UserDefaults.standard.set(false, forKey: "publicIPEnabled")
+            model.regionCache["en0/1.2.3.4"] = region
+            model.refreshRegion(signature: "en0/1.2.3.4")
+            check("public IP disabled stays silent without resolving", model.region == nil)
+
+            UserDefaults.standard.set(true, forKey: "publicIPEnabled")
+            UserDefaults.standard.set("https://geo.example.invalid/json", forKey: "publicIPEndpoint")
             model.regionCache["en0/1.2.3.4"] = region
             model.refreshRegion(signature: "en0/1.2.3.4")
             check("region resolves from cache without network", model.region == region)
@@ -172,6 +181,18 @@ enum SelfTest {
             model.networkSatisfied = true
             model.refreshRegion(signature: "en0/1.2.3.4")
             check("recovery republishes the cached region", model.region == region)
+
+            if let savedPublicIPEnabled {
+                UserDefaults.standard.set(savedPublicIPEnabled, forKey: "publicIPEnabled")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "publicIPEnabled")
+            }
+            if let savedPublicIPEndpoint {
+                UserDefaults.standard.set(savedPublicIPEndpoint, forKey: "publicIPEndpoint")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "publicIPEndpoint")
+            }
+            model.reloadPublicIPSettings()
 
             // S-008: rows are STABLE — name order, idle members keep their
             // row at 0, never re-sorted by speed.
@@ -254,13 +275,16 @@ enum SelfTest {
                    abs(panel.frame.minX - expected.minX) < 1 { break }
                 try? await Task.sleep(for: .seconds(0.1))
             }
-            // S-010: the public IP fetch is best-effort — recorded, not
-            // failed, when the endpoint is unreachable (offline runs).
-            if let fetched = try? await GeoIP.fetch() {
-                check("public IP fetch returns an address", !fetched.ip.isEmpty, fetched.ip)
-            } else {
-                emit("SKIP public IP fetch (endpoint unreachable)")
-            }
+            // Privacy invariant: external lookups (public IP, reverse DNS,
+            // latency probe, peer-IP geo) default OFF — zero third-party
+            // network traffic unless the user opts in.
+            let defaultTelemetry = NetworkTelemetryConfig()
+            check("external network services default OFF",
+                  !defaultTelemetry.reverseDNSEnabled
+                      && !defaultTelemetry.latencyProbeEnabled
+                      && defaultTelemetry.peerGeoSource == .off)
+            check("GeoIP session is ephemeral (zero disk cache)",
+                  GeoIP.ephemeralSession.configuration.urlCache == nil)
 
             // S-015: the global hotkey registered with the system.
             check("global hotkey ⌥⌘N registered", HotKey.registered)
@@ -317,10 +341,10 @@ enum SelfTest {
                       NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil
                   })
 
-            // S-015: the shortcut's action really toggles the card, not just
-            // registers. Carbon hot keys are unreachable via NSApp.sendEvent,
-            // so drive the same action the C callback calls. Run last:
-            // expanding resizes the panel and would race the frame checks.
+            // S-015: the shortcut toggles the card in NSPanel modes and stays
+            // quiet in system-capsule mode (matching the `netisland://card` guard).
+            let savedModeForHotKey = model.displayMode
+            model.setDisplayMode(.notchLeft, persist: false)
             let wasExpanded = model.expanded
             HotKey.toggle()
             check("hotkey action expands the card", model.expanded != wasExpanded)
@@ -330,6 +354,12 @@ enum SelfTest {
             for _ in 0..<20 { guard model.expanded != wasExpanded else { break }
                 try? await Task.sleep(for: .seconds(0.05)) }
             check("hotkey action collapses the card", model.expanded == wasExpanded)
+            if #available(macOS 27.3, *) {
+                model.setDisplayMode(.systemPill, persist: false)
+                HotKey.toggle()
+                check("hotkey stays quiet in system-capsule mode", !model.expanded)
+            }
+            model.setDisplayMode(savedModeForHotKey, persist: false)
 
             // 005: a re-open during the collapse flight reverses it — the input is
             // never dropped and the landing never fires.
@@ -554,6 +584,12 @@ enum SelfTest {
             model.cancelResetConfirmation()
             check("reset cancel exits inline confirmation without wiping",
                   !model.confirmingReset && lastSnapshot?.confirmingReset == false)
+            // Unsolicited confirm (e.g. external `netisland://reset/confirm`)
+            // must be ignored when not in confirmingReset state.
+            let beforeUnsolicited = model.totalsIn
+            model.confirmResetTotals()
+            check("unsolicited confirmResetTotals is ignored without prompt",
+                  model.totalsIn == beforeUnsolicited)
 
             SystemIslandHook.update = savedUpdate
             model.setSystemIslandActive(true)
@@ -663,25 +699,37 @@ enum SelfTest {
             if !model.pill, model.displayMode.showsNSPanelFlanks,
                let panel = IslandWindowController.shared.panel {
                 try? await Task.sleep(for: .seconds(0.4))
-                let restHeight = panel.frame.height
+                let restFrame = panel.frame
                 model.setHovered(true)
                 var peeked = false
                 for _ in 0..<20 {
-                    if model.peeking, panel.frame.height > restHeight + 4 { peeked = true; break }
+                    // Downward growth: height increases, origin.y drops, top edge maxY stays anchored.
+                    if model.peeking,
+                       panel.frame.height > restFrame.height + 4,
+                       panel.frame.minY < restFrame.minY - 4,
+                       abs(panel.frame.maxY - restFrame.maxY) < 1.5 {
+                        peeked = true
+                        break
+                    }
                     try? await Task.sleep(for: .seconds(0.05))
                 }
                 check("hovering the notch peeks the strip one row down (S-043)",
                       peeked && model.peeking,
-                      "peeking=\(model.peeking) rest=\(restHeight) now=\(panel.frame.height)")
+                      "peeking=\(model.peeking) rest=\(restFrame) now=\(panel.frame)")
                 model.setHovered(false)
                 var restored = false
                 for _ in 0..<20 {
-                    if !model.peeking, abs(panel.frame.height - restHeight) < 1.5 { restored = true; break }
+                    if !model.peeking,
+                       abs(panel.frame.height - restFrame.height) < 1.5,
+                       abs(panel.frame.minY - restFrame.minY) < 1.5 {
+                        restored = true
+                        break
+                    }
                     try? await Task.sleep(for: .seconds(0.05))
                 }
                 check("unhovering the notch retracts the peek (S-043)",
                       restored && !model.peeking,
-                      "peeking=\(model.peeking) rest=\(restHeight) now=\(panel.frame.height)")
+                      "peeking=\(model.peeking) rest=\(restFrame) now=\(panel.frame)")
             } else {
                 emit("SKIP notch peek checks (no notch panel)")
             }

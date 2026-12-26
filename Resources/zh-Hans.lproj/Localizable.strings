@@ -132,3 +132,55 @@
 "Prepared locally. Nothing is uploaded automatically." = "均在本机生成，不会自动上传。";
 "Opens a pre-filled GitHub issue in your browser. Nothing is sent until you submit it." = "在浏览器中打开预填好的 GitHub 反馈页面，你提交前不会发送任何内容。";
 "Could not export diagnostics" = "无法导出诊断报告";
+
+/* 菜单栏与卡片提示 */
+"Open Card" = "展开详情卡片";
+"Copy %@" = "拷贝 %@";
+"Public IP is loading" = "正在获取公网 IP";
+"Downloading and verifying…" = "正在下载并校验…";
+"NetIsland %@ is available." = "NetIsland %@ 可用。";
+"NetIsland %@ is ready to install" = "NetIsland %@ 已准备好安装";
+
+/* 实时活动胶囊面板与 VPN 标签 */
+"Route" = "路由";
+"Apps" = "应用";
+"Domains" = "域名";
+"Protocols" = "协议";
+"Offline" = "离线";
+"5G Hotspot" = "5G 热点";
+"Direct" = "直连";
+"Full VPN · 100%" = "全局 VPN · 100%";
+"Split · %d%% VPN" = "分流 · %d%% VPN";
+"100%% via %@" = "100%% 经 %@";
+"%d%% %@ · %d%% direct" = "%d%% %@ · %d%% 直连";
+"Sampling app traffic…" = "正在统计应用流量…";
+"Sampling protocols…" = "正在统计协议分布…";
+"Enable in Settings" = "在设置中启用";
+"Off by default" = "默认关闭";
+
+/* 网络服务（默认关闭，不绑定第三方） */
+"Network services" = "网络服务";
+"Public IP & region" = "公网 IP 与地区";
+"Off by default. Fetches your public IP and region from an HTTPS JSON endpoint you provide. Responses stay in memory only." = "默认关闭。从你指定的 HTTPS JSON 端点获取公网 IP 与地区，响应仅保存在内存中。";
+"HTTPS endpoint" = "HTTPS 端点";
+"Enter a valid https:// URL." = "请输入有效的 https:// 地址。";
+"Local traffic breakdown (nettop)" = "本地流量细分（nettop）";
+"Runs local nettop for per-app and protocol shares. Makes no network requests." = "仅在本机运行 nettop 统计应用与协议占比，不产生任何网络请求。";
+"Reverse DNS for domains" = "反向 DNS 解析域名";
+"Off by default. Queries your system DNS server (PTR) to label peer IPs in the Domains tab." = "默认关闭。向当前系统 DNS 发起 PTR 反向查询以显示域名占比。";
+"Latency probe (RTT)" = "延迟探测（RTT）";
+"Off by default. Measures TCP handshake latency to a host:port you specify." = "默认关闭。向你指定的 host:port 测量 TCP 握手延迟。";
+"Target host:port" = "目标 host:port";
+"Enter host or host:port (for example, gateway.local:443)." = "请输入主机名或 host:port（例如 gateway.local:443）。";
+"Peer IP country" = "对端 IP 国家归属";
+"Local .mmdb file (offline)" = "本地 .mmdb 库（纯离线）";
+"Custom HTTPS endpoint" = "自定义 HTTPS 端点";
+"Database file" = "数据库文件";
+"No file selected" = "未选择文件";
+"Choose .mmdb File…" = "选择 .mmdb 文件…";
+"Clear" = "清除";
+"Loaded offline database: %@" = "已加载离线库：%@";
+"Could not read this .mmdb file." = "无法读取该 .mmdb 文件。";
+"Endpoint template" = "端点模板";
+"Use an https:// URL containing {ip} or ending with /." = "请输入包含 {ip} 或以 / 结尾的 https:// 地址。";
+"Sends connected peer IPs to this HTTPS URL. Responses stay in memory only." = "会将当前连接的目标 IP 发往该 HTTPS 地址，响应仅存内存。";

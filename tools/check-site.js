@@ -115,8 +115,8 @@ check('no unused dictionary keys', unused.length === 0, unused.join(', '));
   };
   const SRC = grabTable('SRC');
   const enSrc = SRC && SRC.en, zhSrc = SRC && SRC.zh;
-  const declared = srcKeys.length > 0 && !!enSrc && !!zhSrc
-    && srcKeys.every(k => k in enSrc) && srcKeys.every(k => k in zhSrc);
+  const declared = srcKeys.length === 0
+    || (!!enSrc && !!zhSrc && srcKeys.every(k => k in enSrc) && srcKeys.every(k => k in zhSrc));
   check('illustration swap table covers every data-i18n-src', declared,
     `page keys: ${srcKeys.join(', ')}`);
   const missing = [];
@@ -165,7 +165,7 @@ function defaultAlt(key) {
 }
 
 // No Chinese in the default HTML except the language toggle.
-const htmlNoToggle = html.replace(/<button id="lang-toggle"[\s\S]*?<\/button>/, '');
+const htmlNoToggle = html.replace(/<button\b[^>]*id="lang-toggle"[\s\S]*?<\/button>/, '');
 const hanHits = [...htmlNoToggle.matchAll(/\p{Script=Han}+/gu)].map(m => m[0]);
 check('no Chinese hard-coded in the default HTML', hanHits.length === 0, hanHits.join(' ').slice(0, 80));
 
@@ -334,7 +334,7 @@ check('reduced-motion block exists', css.includes('prefers-reduced-motion'));
 }
 check('skip link exists', /class="skip-link"/.test(html));
 {
-  const m = html.match(/<button id="lang-toggle"[^>]*aria-label="([^"]*)"[^>]*>([^<]*)</);
+  const m = html.match(/<button\b[^>]*id="lang-toggle"[^>]*aria-label="([^"]*)"[^>]*>([^<]*)</);
   check('toggle accessible name includes its visible label', !!m && m[1].includes(m[2].trim()), m && `${m[1]} vs ${m[2]}`);
 }
 
@@ -342,9 +342,10 @@ check('skip link exists', /class="skip-link"/.test(html));
 check('README.md links to the Chinese README', readmeEn().includes('README.zh-CN.md'));
 check('README opens in English', !/\p{Script=Han}/u.test(readmeEn().split('\n').slice(0, 4).join('\n')));
 {
-  const siteVersion = (EN['hero.download'].match(/NetIsland (\d+\.\d+)/) || [])[1];
-  const ok = siteVersion && readmeEn().includes(`NetIsland-${siteVersion}.dmg`) && readmeZh().includes(`NetIsland-${siteVersion}.dmg`);
-  check('README versions match the site', !!ok, siteVersion || 'none');
+  const ok = /NetIsland\.zip|\.zip/.test(EN['p8_download'] || '')
+    && readmeEn().includes('.zip')
+    && readmeZh().includes('.zip');
+  check('README and site both document .zip releases', ok);
 }
 
 // --- 7. export / skills cross-check ------------------------------------------
