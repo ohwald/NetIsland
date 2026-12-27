@@ -93,6 +93,19 @@ public struct NotchGeometry {
                height: metrics.pillHeight)
     }
 
+    /// Height of a card that shows content `content` tall in full: the
+    /// content plus the chrome around it (the notch band `island`, the card
+    /// padding above and below, the footer block and the spacing above it),
+    /// rounded UP to the 4 pt grid so the scroll area is never a fraction
+    /// short of its content, and never past `max` (the room the screen
+    /// has) — beyond that the card stops growing and the content scrolls.
+    public static func fittedCardHeight(content: CGFloat, footer: CGFloat,
+                                        island: CGFloat, padding: CGFloat,
+                                        spacing: CGFloat, max: CGFloat) -> CGFloat {
+        let ideal = content + footer + spacing + 2 * padding + island
+        return min((ideal / 4).rounded(.up) * 4, max)
+    }
+
     /// Expanded card frame: same top-center anchor as the island.
     public func expandedFrame() -> CGRect {
         CGRect(x: screenFrame.midX - metrics.cardWidth / 2,

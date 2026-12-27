@@ -305,6 +305,51 @@ enum SelfTest {
             model.setExpanded(true)
             try? await Task.sleep(for: .seconds(0.3))
             check("card stays open without an outside click", model.expanded)
+
+            // The card fits its content (user report 2026-12-27: a scrollbar
+            // beside eight interface rows). The row-cap check above left
+            // eight rows (en0, utun100…105, utun5): the panel settles at
+            // exactly the measured card height, and the height follows the
+            // rows — a fixed height is what put the scrollbar there.
+            await settleCard(controller)
+            let eightRows = model.cardHeight
+            check("card fits its content: panel settles at the measured card height",
+                  model.cardScrollHeight > 0
+                      && (eightRows.truncatingRemainder(dividingBy: 4) == 0
+                          || eightRows == model.cardMaxHeight)
+                      && abs((controller.panel?.frame.height ?? 0) - eightRows) < 1,
+                  "scroll=\(model.cardScrollHeight) footer=\(model.cardFooterHeight) "
+                      + "card=\(eightRows) panel=\(controller.panel?.frame.height ?? 0)")
+            check("card stays inside the screen's room",
+                  model.cardMaxHeight < .greatestFiniteMagnitude && eightRows <= model.cardMaxHeight,
+                  "card=\(eightRows) room=\(model.cardMaxHeight)")
+            let eightNames = model.everActive
+            model.everActive = ["en0", "utun5"]
+            model.apply(previous: idleNow, now: tunnel, elapsed: 1)
+            // The six rows fade out first — a removal transition keeps their
+            // space until it ends — so wait for the measurement to move
+            // before waiting for the panel to follow it.
+            for _ in 0..<40 {
+                if model.cardHeight != eightRows { break }
+                try? await Task.sleep(for: .seconds(0.05))
+            }
+            await settleCard(controller)
+            check("card shrinks with fewer rows",
+                  model.interfaces.count == 2 && model.cardHeight < eightRows
+                      && abs((controller.panel?.frame.height ?? 0) - model.cardHeight) < 1,
+                  "rows=\(model.interfaces.count) scroll=\(model.cardScrollHeight) "
+                      + "card=\(model.cardHeight) panel=\(controller.panel?.frame.height ?? 0) was=\(eightRows)")
+            model.everActive = eightNames
+            model.apply(previous: idleNow, now: tunnel, elapsed: 1)
+            for _ in 0..<40 {
+                if model.cardHeight == eightRows { break }
+                try? await Task.sleep(for: .seconds(0.05))
+            }
+            await settleCard(controller)
+            check("card grows back with the rows",
+                  model.interfaces.count == 8 && model.cardHeight == eightRows
+                      && abs((controller.panel?.frame.height ?? 0) - eightRows) < 1,
+                  "rows=\(model.interfaces.count) card=\(model.cardHeight) was=\(eightRows)")
             model.setExpanded(false)
             for _ in 0..<20 { guard model.expanded else { break }
                 try? await Task.sleep(for: .seconds(0.05)) }
@@ -1168,6 +1213,16 @@ enum SelfTest {
         try? process.run()
         process.waitUntilExit()
         return String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+    }
+
+    /// Polls until the panel reaches the fitted card height — the follow
+    /// spring settles in ~0.3 s — or two seconds pass.
+    private static func settleCard(_ controller: IslandWindowController) async {
+        let model = controller.model
+        for _ in 0..<40 {
+            if let panel = controller.panel, abs(panel.frame.height - model.cardHeight) < 1 { break }
+            try? await Task.sleep(for: .seconds(0.05))
+        }
     }
 
     /// Quits through NSApp.terminate, never exit(), and closes sheets first:

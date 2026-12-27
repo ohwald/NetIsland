@@ -1,5 +1,6 @@
 import AppKit
 import IOKit.pwr_mgt
+import NetIslandKit
 import SwiftUI
 
 /// Screenshot mode for agents.
@@ -122,15 +123,34 @@ enum Snapshot {
                         model.seedRegionForSnapshot()
                     }
                     model.setDisplayMode(.notchFlanks, persist: false)
+                    // Agent fixture (APP_SNAPSHOT_ROWS=8): a card full of
+                    // rows — eight moving interfaces, the row cap, as on a
+                    // Mac with several VPN tunnels — to review the card
+                    // fitting its content. The sampler stops so no live
+                    // sample overwrites the rows.
+                    if ProcessInfo.processInfo.environment["APP_SNAPSHOT_ROWS"] == "8" {
+                        model.stop()
+                        model.everActive = Set(["en0", "utun5"] + (100..<106).map { "utun\($0)" })
+                        let names = model.everActive.sorted()
+                        let idle = names.map { InterfaceCounters(name: $0, bytesIn: 1_000_000, bytesOut: 0) }
+                        let moving = names.enumerated().map { index, name in
+                            InterfaceCounters(name: name,
+                                              bytesIn: UInt64(1_000_000 + (index + 1) * 2_000_000),
+                                              bytesOut: 0)
+                        }
+                        model.apply(previous: idle, now: moving, elapsed: 1)
+                    }
                     model.setExpanded(true)
                     try? await Task.sleep(for: .seconds(0.9))
                     // The window alone: the README's and the site's "detail card".
                     if name == "light" { capture(to: "\(dir)/card-window.png", window: island) }
                     if let screen = island?.screen ?? NSScreen.main {
                         let primaryHeight = NSScreen.screens[0].frame.maxY
+                        // The region follows the fitted card: a card full of
+                        // rows is taller than the layout's fallback height.
                         let region = NSRect(x: screen.frame.midX - 200,
                                             y: primaryHeight - screen.frame.maxY,
-                                            width: 400, height: Island.cardHeight + 40)
+                                            width: 400, height: model.cardHeight + 40)
                         capture(to: "\(dir)/card-\(name).png", window: island, region: region)
                     }
                     IslandWindowController.shared.model.setExpanded(false)

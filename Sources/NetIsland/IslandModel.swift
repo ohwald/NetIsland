@@ -85,6 +85,24 @@ final class IslandModel {
     /// Collapsed island strip size for the current screen (set by the window
     /// controller; the view and hit-testing read it).
     private(set) var islandHeight: CGFloat = 0
+    /// The card is as tall as its content (user report 2026-12-27: a
+    /// scrollbar beside eight interface rows — the card used to be a fixed
+    /// height). CardView measures its scroll content and footer block while
+    /// it is on screen; `cardHeight` is the panel height that shows all of
+    /// it, capped by `cardMaxHeight`, the room the controller says the
+    /// screen has. Past the cap the card stops and the content scrolls.
+    private(set) var cardScrollHeight: CGFloat = 0
+    private(set) var cardFooterHeight: CGFloat = 0
+    private(set) var cardMaxHeight: CGFloat = .greatestFiniteMagnitude
+    /// Expanded card height for the content on screen. Until the card has
+    /// been measured once this is the layout constant.
+    var cardHeight: CGFloat {
+        guard cardScrollHeight > 0 else { return min(Island.cardHeight, cardMaxHeight) }
+        return NotchGeometry.fittedCardHeight(
+            content: cardScrollHeight, footer: cardFooterHeight,
+            island: islandHeight, padding: Island.cardPadding,
+            spacing: Space.md, max: cardMaxHeight)
+    }
     /// Recent one-second samples, oldest first. Longer than the visible
     /// minute: the capsule panel's graph slides samples in from the right
     /// and out on the left (see `graphRingCapacity`). The card reads
@@ -541,6 +559,10 @@ final class IslandModel {
     var onDisplayModeChange: ((DisplayMode) -> Void)?
     /// Called by the view on toggle; the window controller resizes the panel.
     var onExpandedChange: ((Bool) -> Void)?
+    /// Called when the fitted card height changes — CardView measured more
+    /// or less content. While the card is open the controller springs the
+    /// panel to the new height.
+    var onCardHeightChange: (() -> Void)?
     /// Fired exactly when the staged collapse lands (the flanks swap in):
     /// the controller snaps the panel from the notch band to the strip in
     /// the same run-loop turn, so no frame ever shows the black shape at
@@ -735,6 +757,35 @@ final class IslandModel {
 
     func setIslandHeight(_ height: CGFloat) {
         islandHeight = height
+    }
+
+    /// CardView's measured heights, reported from its layout. Only a change
+    /// of a point or more is written: the layout reports every pass, and an
+    /// equal write would notify on every tick.
+    func setCardScrollHeight(_ height: CGFloat) {
+        guard abs(height - cardScrollHeight) >= 1 else { return }
+        let before = cardHeight
+        cardScrollHeight = height
+        cardHeightChanged(from: before)
+    }
+
+    func setCardFooterHeight(_ height: CGFloat) {
+        guard abs(height - cardFooterHeight) >= 1 else { return }
+        let before = cardHeight
+        cardFooterHeight = height
+        cardHeightChanged(from: before)
+    }
+
+    /// The controller states the room the screen has for the card. It sets
+    /// the panel frame itself right after, so this does not call back.
+    func setCardMaxHeight(_ height: CGFloat) {
+        guard height != cardMaxHeight else { return }
+        cardMaxHeight = height
+    }
+
+    private func cardHeightChanged(from before: CGFloat) {
+        guard cardHeight != before else { return }
+        onCardHeightChange?()
     }
 
     /// Public IPv4 for the card row: the geo fetch's own IP.
