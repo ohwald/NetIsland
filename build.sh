@@ -219,6 +219,10 @@ fi
 if [[ -f "$here/PrivacyInfo.xcprivacy" ]]; then
   cp "$here/PrivacyInfo.xcprivacy" "$app/Contents/Resources/"
 fi
+# Readable by every account: the App Store rejects a package whose files
+# only one user can read (altool error 90255), and a 077 umask produces
+# exactly that.
+chmod -R go+rX,go-w "$app"
 xattr -cr "$app"
 # Hardened runtime + secure timestamp: notarization requires both on every
 # piece of code, app and extension alike.
