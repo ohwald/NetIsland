@@ -219,14 +219,14 @@ fi
 if [[ -f "$here/PrivacyInfo.xcprivacy" ]]; then
   cp "$here/PrivacyInfo.xcprivacy" "$app/Contents/Resources/"
 fi
-# Readable by every account: the App Store rejects a package whose files
-# only one user can read (altool error 90255), and a 077 umask produces
-# exactly that.
-chmod -R go+rX,go-w "$app"
 xattr -cr "$app"
 # Hardened runtime + secure timestamp: notarization requires both on every
 # piece of code, app and extension alike.
 codesign --force --options runtime --timestamp --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
+# Readable by every account, and done after signing: the App Store rejects
+# a package whose files only one user can read (altool error 90255), a 077
+# umask produces exactly that, and signing itself writes CodeResources.
+chmod -R go+rX,go-w "$app"
 echo "installed $app (signed: ${identity})"
 
 if [[ " $* " == *" --open "* ]]; then

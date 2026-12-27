@@ -45,6 +45,9 @@ echo "==> build (APP_STORE=1)"
 echo "==> sign the app with the store entitlements"
 codesign --force --options runtime --timestamp \
   --entitlements "$repo/NetIsland-entitlements.plist" --sign "$identity" "$app"
+# Signing rewrites CodeResources; keep every file readable (build.sh does
+# the same after its own signature, for the same App Store rule).
+chmod -R go+rX,go-w "$app"
 
 echo "==> verify what the store would receive"
 codesign --verify --deep --strict "$app"
