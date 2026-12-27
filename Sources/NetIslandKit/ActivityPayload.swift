@@ -405,11 +405,20 @@ public struct LiveActivityState: Codable, Hashable, Sendable {
         return next
     }
 
-    /// What goes, in the order a person misses it least.
+    /// What goes, in the order a person misses it least. Written as
+    /// closures: this file is also compiled into the capsule's extension
+    /// by bare `swiftc`, in Swift 5 mode, where a bare function reference is
+    /// not `Sendable`.
     private static let drops: [@Sendable (inout LiveActivityState) -> Void] = [
-        dropRowsBeyondTheCap, dropWiFiDetail, dropWiFiName, dropRowAddresses,
-        dropAppDomainAndProtocolShares, dropGeoShares, dropRowsFromTheBottom,
-        dropAddressesAndUsage, dropChips,
+        { dropRowsBeyondTheCap(&$0) },
+        { dropWiFiDetail(&$0) },
+        { dropWiFiName(&$0) },
+        { dropRowAddresses(&$0) },
+        { dropAppDomainAndProtocolShares(&$0) },
+        { dropGeoShares(&$0) },
+        { dropRowsFromTheBottom(&$0) },
+        { dropAddressesAndUsage(&$0) },
+        { dropChips(&$0) },
     ]
 
     private static func dropRowsBeyondTheCap(_ state: inout LiveActivityState) {

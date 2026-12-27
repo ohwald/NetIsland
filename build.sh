@@ -10,6 +10,9 @@
 #        BUILD=1.2.1           build number of a store build (default: the version)
 #        UPDATE_FEED_URL=<https url>   enable online updates (docs/RELEASE.md)
 #        NI_APP_DIR=<dir>     build the bundle into <dir> instead of ~/Applications
+#        NI_SCRATCH=<dir>     keep build products in <dir> instead of the shared
+#                             ~/Library/Developer/NetIsland/build — for a second
+#                             checkout (a worktree) building at the same time
 set -euo pipefail
 here=${0:A:h}
 name="NetIsland"
@@ -17,7 +20,7 @@ name="NetIsland"
 # Swift compilation conditions, so they must not share incremental products.
 variant=""
 [[ "${APP_STORE:-0}" == "1" ]] && variant="-appstore"
-scratch="$HOME/Library/Developer/$name/build$variant"
+scratch="${NI_SCRATCH:-$HOME/Library/Developer/$name/build$variant}"
 config=release
 [[ " $* " == *" --debug "* ]] && config=debug
 

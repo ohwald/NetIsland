@@ -85,14 +85,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // single DisplayMode decides whether to activate it (strictly mutually
         // exclusive with NSPanel flanks and the menu bar icon readout).
         NetIslandActivityOverlay.install()
+        SettingsOpener.installHost()
         IslandWindowController.shared.show()
-        let model = IslandWindowController.shared.model
+        let model = IslandModel.shared
         if ProcessInfo.processInfo.environment["APP_MENUBAR_ITEM"] == "1" {
             model.setDisplayMode(.menuBarIcons, persist: false)
         } else {
             model.applyDisplayMode()
         }
         HotKey.register()
+        // The capsule does not need the panel, so the sampler does not wait
+        // for it: it starts whether or not a screen took the island.
+        model.start()
+        model.onQuitRequested = { NSApp.terminate(nil) }
         Snapshot.runIfRequested()
         SelfTest.runIfRequested()
         // Auto-check for updates, at most once a day; snapshot/selftest runs
@@ -110,42 +115,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     /// Handles deep links from the system Live Activity (`netisland://card`,
-    /// `netisland://lens/next`, `netisland://reset/prompt|confirm|cancel`).
+    /// `netisland://lens/next`, `netisland://settings`, `netisland://quit`).
+    /// The model decides what a URL may do: quit and copy need the token it
+    /// put in the capsule.
     func application(_ application: NSApplication, open urls: [URL]) {
-        let model = IslandWindowController.shared.model
+        let model = IslandModel.shared
         for url in urls where url.scheme == "netisland" {
-            switch (url.host, url.path) {
-            case ("card", _):
+            if url.host == "card" {
                 // Only expand the NSPanel card when an NSPanel surface owns
                 // the display mode; clicking inside the system capsule popover
                 // must never spawn a clipped legacy notch card.
                 if model.displayMode.showsNSPanelFlanks {
                     model.setExpanded(true)
                 }
-            case ("lens", "/next"), ("lens", ""):
-                model.cycleIslandLens()
-            case ("lens", let path):
-                let trimmed = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-                if let idx = Int(trimmed) {
-                    model.setIslandLens(idx)
-                } else {
-                    model.cycleIslandLens()
-                }
-            case ("reset", "/prompt"), ("reset", ""):
-                model.requestResetConfirmation()
-            case ("reset", "/confirm"):
-                model.confirmResetTotals()
-            case ("reset", "/cancel"):
-                model.cancelResetConfirmation()
-            default:
-                break
+                continue
             }
+            model.handle(url)
         }
     }
 
     /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {
-        IslandWindowController.shared.model.flushUsageLedger()
+        IslandModel.shared.flushUsageLedger()
         if !SelfTest.requested && !Snapshot.isActive { DiagnosticsSupport.markCleanExit() }
         SystemIslandHook.deactivate?()
         if SelfTest.requested { exit(SelfTest.exitCode) }

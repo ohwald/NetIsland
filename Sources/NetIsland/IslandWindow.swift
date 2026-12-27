@@ -3,31 +3,6 @@ import NetIslandKit
 import os
 import SwiftUI
 
-/// Bridge so non-SwiftUI code (Snapshot) can open the Settings scene with
-/// the supported API: a zero-size view in the island panel captures the
-/// `openSettings` environment action at launch.
-@MainActor
-final class SettingsOpener: ObservableObject {
-    static let shared = SettingsOpener()
-    var open: (() -> Void)?
-
-    func openIfPossible() -> Bool {
-        guard let open else { return false }
-        open()
-        return true
-    }
-}
-
-private struct SettingsCapture: View {
-    @Environment(\.openSettings) private var openSettings
-
-    var body: some View {
-        Color.clear
-            .frame(width: 0, height: 0)
-            .onAppear { SettingsOpener.shared.open = { openSettings() } }
-    }
-}
-
 
 /// The borderless panel that pins the island over the notch.
 ///
@@ -88,7 +63,8 @@ final class IslandWindowController: NSObject {
 
     /// Exposed for the self-test and snapshot mode.
     private(set) var panel: NSPanel?
-    let model = IslandModel()
+    /// The app's model; this controller only shows it.
+    let model = IslandModel.shared
 
     /// The screen the island sits on: the BUILT-IN display when it has a
     /// notch (external monitors with camera housings also report top
@@ -214,7 +190,8 @@ final class IslandWindowController: NSObject {
             }
         }
         refreshDodge()
-        model.start()
+        // The app delegate starts the model: the capsule must not depend
+        // on this panel finding a screen.
         refreshOverflowMonitoring()
     }
 
@@ -235,7 +212,6 @@ final class IslandWindowController: NSObject {
         let hosting = NSHostingView(rootView:
             IslandView(model: model)
                 .themed()
-                .overlay { SettingsCapture() }
         )
         hosting.sizingOptions = []
         let container = GapPassThroughContainer(frame: frame)

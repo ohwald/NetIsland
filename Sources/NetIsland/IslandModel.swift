@@ -17,6 +17,11 @@ struct SpeedSample: Sendable, Equatable {
 @MainActor
 @Observable
 final class IslandModel {
+    /// The app's one sampling engine. It used to belong to the island's
+    /// window controller, which started it from `show()` — a capsule that
+    /// needs no window must not depend on one being on screen.
+    static let shared = IslandModel()
+
     private(set) var isReady = false
     /// Bytes per second, download (received) and upload (sent).
     private(set) var download = 0.0
@@ -80,8 +85,10 @@ final class IslandModel {
     /// Public IP and region from a geo-IP fetch; refreshed when the network
     /// changes and when the card opens. `publicIPLoading` tracks the fetch.
     private(set) var region: GeoLocation?
-    /// The last copied value, shown as "Copied" feedback for a moment.
+    /// The last copied value, shown as "Copied" feedback for a moment, and
+    /// the capsule row (see `addressValue(forRow:)`) to show it on.
     private(set) var copied: String?
+    private(set) var copiedRow: String?
     /// Collapsed island strip size for the current screen (set by the window
     /// controller; the view and hit-testing read it).
     private(set) var islandHeight: CGFloat = 0
@@ -791,16 +798,77 @@ final class IslandModel {
     /// Public IPv4 for the card row: the geo fetch's own IP.
     var publicIPText: String? { region?.ip }
 
+    /// Proof that a URL came from the capsule this app filled in itself
+    /// (see `CapsuleAction`). Fresh at every launch.
+    private(set) var actionToken = CapsuleAction.makeToken()
+
+    /// What the capsule's Quit button does. The app delegate terminates;
+    /// the self-test only looks.
+    var onQuitRequested: (() -> Void)?
+
+    /// Runs what a capsule URL asks for. The capsule has no menu of its own,
+    /// so its panel's buttons reach the app only this way. Returns false
+    /// when the URL is not one of the capsule's, or asks for something that
+    /// needs the token without carrying the current one.
+    @discardableResult
+    func handle(_ url: URL) -> Bool {
+        guard let action = CapsuleAction.parse(url, token: actionToken) else { return false }
+        switch action {
+        case .openSettings:
+            SettingsOpener.shared.openIfPossible()
+        case .showLens(let index):
+            setIslandLens(index)
+        case .nextLens:
+            cycleIslandLens()
+        case .promptReset:
+            requestResetConfirmation()
+        case .confirmReset:
+            confirmResetTotals()
+        case .cancelReset:
+            cancelResetConfirmation()
+        case .quit:
+            onQuitRequested?()
+        case .copyAddress(let row):
+            copyAddress(named: row)
+        }
+        return true
+    }
+
+    /// The address a capsule row name stands for. "ipv4" is the headline
+    /// interface's address; any other name is looked up as an interface of
+    /// that name, so a row can copy its own address. Nil for anything the
+    /// app has no address for — a URL never carries text of its own.
+    func addressValue(forRow row: String) -> String? {
+        switch row {
+        case "ipv4": ipText(for: interfaceName)
+        case "ipv6": publicIPv6
+        case "public": publicIPText
+        case "mac": macAddress
+        default: ipText(for: row)
+        }
+    }
+
     /// Copies to the pasteboard and flashes "Copied" on the row.
-    func copy(_ value: String) {
+    func copy(_ value: String, row: String? = nil) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(value, forType: .string)
         copied = value
+        copiedRow = row
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(Motion.copiedHold))
-            if self?.copied == value { self?.copied = nil }
+            if self?.copied == value {
+                self?.copied = nil
+                self?.copiedRow = nil
+            }
         }
+    }
+
+    /// Puts one of the panel's addresses on the clipboard, by the row name
+    /// the capsule sends. A row the app has no address for does nothing.
+    func copyAddress(named row: String) {
+        guard let value = addressValue(forRow: row) else { return }
+        copy(value, row: row)
     }
 
     /// Fetches region + public IP when the card opens, at most once per

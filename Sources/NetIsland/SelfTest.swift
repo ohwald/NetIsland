@@ -616,10 +616,44 @@ enum SelfTest {
                 check("live chain is a sorted, non-overlapping run",
                       zip(chain, chain.dropFirst()).allSatisfy { $1.minX >= $0.maxX })
             }
-            // The Card is the only surface, so Settings must be
-            // reachable without a main window's menu bar.
-            check("Settings opener is wired for the Card footer",
+            // The capsule is the only surface without a menu of its own, so
+            // Settings must be reachable through a URL.
+            check("Settings opener is wired for the capsule's Settings button",
                   SettingsOpener.shared.open != nil)
+
+            // The capsule's buttons are URLs, which any app or web page can
+            // open. Quit and copy therefore need the token the app put in
+            // the payload; a request without it must change nothing.
+            var quitRequests = 0
+            let savedQuitHandler = model.onQuitRequested
+            model.onQuitRequested = { quitRequests += 1 }
+            let token = model.actionToken
+            check("capsule URL without the token cannot quit",
+                  !model.handle(URL(string: "netisland://quit?k=guess")!)
+                      && !model.handle(URL(string: "netisland://quit")!)
+                      && quitRequests == 0)
+            check("capsule URL with the token asks the app to quit",
+                  model.handle(CapsuleAction.quit.url(token: token)) && quitRequests == 1)
+            check("URLs that are not the capsule's are refused",
+                  !model.handle(URL(string: "netisland://quit/all?k=\(token)")!)
+                      && !model.handle(URL(string: "netisland://lens/next/extra")!)
+                      && quitRequests == 1)
+            let en0Address = (model.addresses["en0"] ?? []).first
+            let copiedRow = model.handle(
+                CapsuleAction.copyAddress("en0").url(token: token))
+            check("capsule copy URL puts that row's own address on the pasteboard",
+                  copiedRow && en0Address != nil
+                      && NSPasteboard.general.string(forType: .string) == en0Address
+                      && model.copied == en0Address && model.copiedRow == "en0",
+                  "en0=\(en0Address ?? "nil") copied=\(model.copied ?? "nil")")
+            let beforeUnknown = model.copied
+            check("capsule copy URL without the token copies nothing",
+                  !model.handle(URL(string: "netisland://copy/en0")!)
+                      && model.copied == beforeUnknown)
+            check("capsule copy URL for a row without an address copies nothing",
+                  !model.handle(URL(string: "netisland://copy/no-such-row?k=\(token)")!)
+                      && model.copied == beforeUnknown)
+            model.onQuitRequested = savedQuitHandler
 
             // The system-island toggle reaches the model and the
             // panel's pass-through at once; the seam dedupes unchanged
