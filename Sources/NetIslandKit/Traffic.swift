@@ -186,6 +186,17 @@ public enum Traffic {
         return String(decoding: name.prefix(while: { $0 != 0 }).map { UInt8(max(0, $0)) }, as: UTF8.self)
     }
 
+    /// True when two samples are too far apart, or unordered, to form a
+    /// rate. Sleep, a fullscreen pause, and a stalled timer all land here:
+    /// dividing the counter delta by the whole gap would publish a skewed
+    /// speed. The ceiling is two cadences plus one second, so a 1 s timer
+    /// with ordinary jitter still counts as a live sample.
+    public static func isSampleGap(_ elapsed: TimeInterval,
+                                   interval: TimeInterval) -> Bool {
+        let cadence = max(interval, 1)
+        return elapsed <= 0 || elapsed > cadence * 2 + 1
+    }
+
     /// Per-second speeds from two snapshots. Interfaces missing from either
     /// side (new, gone, or counter reset) produce no sample; a counter that
     /// moved backwards clamps to zero instead of reporting negative speed.

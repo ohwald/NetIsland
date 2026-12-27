@@ -12,6 +12,10 @@ All notable changes to NetIsland are documented here. The format follows
 - `--selftest` no longer crashes on macOS before 27.3 when the app is not
   yet trusted for Accessibility. The scoped per-app trust check runs only
   on macOS 27.3 or later; earlier releases use the process-level verdict.
+- On a Mac without a notch, a display-parameter change no longer drops the
+  collapsed capsule and paints the speeds as notch flanks.
+- The first speed reading after sleep or after leaving a fullscreen space
+  no longer divides traffic by the pause duration.
 
 ### Changed
 - NetIsland is presented as a Dynamic Island app for macOS 27.3 or later:

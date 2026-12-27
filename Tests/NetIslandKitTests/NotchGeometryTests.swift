@@ -197,4 +197,19 @@ import NetIslandKit
         let clamped = NotchGeometry.gapRange(width: 100, dodge: 200, flank: 84)
         #expect(clamped.lowerBound == 0 && clamped.upperBound == 200)
     }
+
+    @Test func pillModeFollowsWhetherTheScreenHasAnIslandFrame() {
+        // Notched placement on a screen that yields an island frame: island.
+        #expect(!NotchGeometry.usesPill(placementNotched: true, islandFrameAvailable: true))
+        // Notched placement on a notchless fallback screen: stay on the pill.
+        // `notchScreen` falls back to the main display, so a screen-parameter
+        // refresh used to flip `model.pill` to false while the window stayed
+        // pill-sized.
+        #expect(NotchGeometry.usesPill(placementNotched: true, islandFrameAvailable: false))
+        // Main-display placement is always the pill, notch or not.
+        #expect(NotchGeometry.usesPill(placementNotched: false, islandFrameAvailable: true))
+        #expect(NotchGeometry.usesPill(placementNotched: false, islandFrameAvailable: false))
+        #expect(primaryNotchless().islandFrame(slot: 0, dodge: 0, leftOnly: true) == nil)
+        #expect(secondaryNotched().islandFrame(slot: 0, dodge: 0, leftOnly: true) != nil)
+    }
 }
