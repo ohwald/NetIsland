@@ -61,7 +61,8 @@ final class IslandWindowController: NSObject {
     /// cover it. Shipped Island dimensions are passed in as values.
     private static func geometry(on screen: NSScreen,
                                  flankWidth: CGFloat = Island.flankWidth,
-                                 pillWidth: CGFloat = Island.pillWidth) -> NotchGeometry {
+                                 pillWidth: CGFloat = Island.pillWidth,
+                                 cardHeight: CGFloat = Island.cardHeight) -> NotchGeometry {
         let metrics = NotchGeometry.Metrics(
             flank: flankWidth,
             clearance: Island.cloneClearance,
@@ -69,7 +70,7 @@ final class IslandWindowController: NSObject {
             pillHeight: Island.pillHeight,
             pillTopMargin: Island.pillTopMargin,
             cardWidth: Island.cardWidth,
-            cardHeight: Island.cardHeight)
+            cardHeight: cardHeight)
         return NotchGeometry(screenFrame: screen.frame,
                             leftArea: screen.auxiliaryTopLeftArea,
                             rightArea: screen.auxiliaryTopRightArea,
@@ -151,6 +152,9 @@ final class IslandWindowController: NSObject {
         }
         model.onExpandedChange = { [weak self] expanded in
             MainActor.assumeIsolated { self?.resize(expanded: expanded) }
+        }
+        model.onCardHeightChange = { [weak self] in
+            MainActor.assumeIsolated { self?.cardHeightChanged() }
         }
         model.onPeekChange = { [weak self] in
             MainActor.assumeIsolated { self?.applyPeek() }
@@ -257,16 +261,26 @@ final class IslandWindowController: NSObject {
         Self.geometry(on: screen, pillWidth: pillWidth).pillFrame()
     }
 
-    /// Expanded card frame for a screen: same top-center anchor as the island.
-    static func expandedFrame(on screen: NSScreen) -> NSRect {
-        Self.geometry(on: screen).expandedFrame()
+    /// Expanded card frame for a screen: same top-center anchor as the
+    /// island. The height is the fitted card (`model.cardHeight`), never a
+    /// layout constant — the card is as tall as its content.
+    static func expandedFrame(on screen: NSScreen, cardHeight: CGFloat) -> NSRect {
+        Self.geometry(on: screen, cardHeight: cardHeight).expandedFrame()
+    }
+
+    /// The fitted card never runs into the Dock: it stops
+    /// `Island.cardBottomMargin` above the usable area's floor. Past that
+    /// the content scrolls.
+    static func cardMaxHeight(on screen: NSScreen) -> CGFloat {
+        (screen.frame.maxY - screen.visibleFrame.minY - Island.cardBottomMargin)
+            .rounded(.down)
     }
 
     /// Instance wrappers so SelfTest can assert against the same geometry
     /// the controller uses (statics are not visible to @MainActor SelfTest
     /// closures through `Self`).
     func expandedFrameOn(_ screen: NSScreen) -> NSRect {
-        Self.expandedFrame(on: screen)
+        Self.expandedFrame(on: screen, cardHeight: model.cardHeight)
     }
 
     func pillFrameOn(_ screen: NSScreen) -> NSRect {
@@ -289,6 +303,9 @@ final class IslandWindowController: NSObject {
         // pill is on the notchless main display, so the card must open there
         // instead of jumping back to the built-in screen.
         guard let panel, let screen = (panel.screen ?? Self.notchScreen) else { return }
+        // The room this screen has caps the fitted card. The frame is set
+        // below, so the model does not call back for it.
+        model.setCardMaxHeight(Self.cardMaxHeight(on: screen))
         if expanded && !panel.isVisible {
             panel.orderFrontRegardless()
         }
@@ -298,7 +315,7 @@ final class IslandWindowController: NSObject {
         if model.pill {
             // Notchless: no notch to anchor at — plain spring between frames.
             let target = expanded
-                ? Self.expandedFrame(on: screen)
+                ? Self.expandedFrame(on: screen, cardHeight: model.cardHeight)
                 : (preExpandFrame ?? Self.pillFrame(on: screen))
             if expanded { preExpandFrame = panel.frame } else { preExpandFrame = nil }
             frameSpring.stop()
@@ -311,7 +328,7 @@ final class IslandWindowController: NSObject {
             let wasInFlight = frameSpring.isRunning
             if expanded {
                 if !wasInFlight { preExpandFrame = panel.frame }
-                let dest = Self.expandedFrame(on: screen)
+                let dest = Self.expandedFrame(on: screen, cardHeight: model.cardHeight)
                 if springLikeOld {
                     frameSpring.stop()
                     panel.setFrame(dest, display: true)
@@ -336,7 +353,7 @@ final class IslandWindowController: NSObject {
             // No usable notch geometry (shouldn't happen where the island
             // lives): behave like the pre-notch-anchor spring.
             let target = expanded
-                ? Self.expandedFrame(on: screen)
+                ? Self.expandedFrame(on: screen, cardHeight: model.cardHeight)
                 : (preExpandFrame ?? (Self.islandFrame(on: screen, dodgeRight: model.dodgeRight,
                                                        slot: model.regionSlotWidth,
                                                        leftOnly: model.leftOnly) ?? panel.frame))
@@ -364,6 +381,32 @@ final class IslandWindowController: NSObject {
             disarmCardDismissal()
         }
         syncSystemIslandPassThrough()
+    }
+
+    /// CardView measured more or less content while the card is open — a
+    /// VPN tunnel's row came or went, an address resolved: the panel
+    /// follows the fitted height. Mid-expand the running spring retargets
+    /// from the live frame: a first open's measurement lands a frame or
+    /// two into the flight, while the content is still tucked against the
+    /// notch. Zero overshoot (the hover spring) — a card that fits its
+    /// content must not bounce past it. Reduce Motion and snapshot runs
+    /// snap, same rule as resize.
+    private func cardHeightChanged() {
+        guard model.expanded, !model.collapsing, let panel,
+              let screen = (panel.screen ?? Self.notchScreen) else { return }
+        let dest = Self.expandedFrame(on: screen, cardHeight: model.cardHeight)
+        guard abs(panel.frame.height - dest.height) >= 1 else { return }
+        let instant = Snapshot.isActive
+            || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            || !panel.isVisible
+        if instant {
+            frameSpring.stop()
+            panel.setFrame(dest, display: true)
+        } else {
+            frameSpring.spring(panel: panel, from: panel.frame, to: dest,
+                               response: Motion.retractResponse,
+                               damping: Motion.hoverDamping) { }
+        }
     }
 
     // MARK: Notch peek (2026-12-26 user request)
@@ -808,8 +851,11 @@ final class IslandWindowController: NSObject {
             model.setDodgeRight(0) // pill screens never dodge; stale offset would overflow the capsule
         } else {
             model.setIslandHeight(surface.screen.safeAreaInsets.top)
+            // The room this screen has caps the fitted card. The frame is set
+            // below, so the model does not call back for it.
+            model.setCardMaxHeight(Self.cardMaxHeight(on: surface.screen))
         }
-        panel.setFrame(model.expanded ? Self.expandedFrame(on: surface.screen)
+        panel.setFrame(model.expanded ? Self.expandedFrame(on: surface.screen, cardHeight: model.cardHeight)
                                       : surface.frame, display: true)
         updateGapRange()
         refreshDodge()

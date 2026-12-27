@@ -7,17 +7,19 @@ import CoreGraphics
 enum Island {
     /// Expanded card width.
     static let cardWidth: CGFloat = 340
-    /// Expanded card height. Fixed in v1: the content blocks are known.
-    /// A headline, three section headers, a Peak label, split Totals
-    /// rows and a Connection row, MAC Address and IPv6 rows, and the
-    /// Settings/Quit footer — the old 340 clipped them all. The craft
-    /// pass raised the row rhythm (sections 20, rows
-    /// 8), so the height grew with it. The usage section added a header
-    /// and three rows; 680 fits every block through the addresses on every
-    /// notched MacBook (the shortest, the 13-inch Air, is 956 pt tall).
+    /// Expanded card height BEFORE the card has been measured. The card is
+    /// not a fixed height: CardView reports how tall its content is and
+    /// `IslandModel.cardHeight` fits the panel to it (within the room the
+    /// screen has). The blocks are variable — up to eight interface rows,
+    /// optional Wi-Fi rows, the Usage and address blocks — and the fixed
+    /// 680 put a scrollbar beside eight rows (user report 2026-12-27).
+    /// This is the first frame of a very first open, while the measurement
+    /// lands, and the fallback if it never does.
     static let cardHeight: CGFloat = 680
-    /// Card content never grows past this height; it scrolls beyond it.
-    static let cardMaxHeight: CGFloat = 684
+    /// The fitted card stops this far above the usable area's floor (the
+    /// Dock). Past it the card stops growing and the content scrolls —
+    /// the one case a scroller is honest.
+    static let cardBottomMargin: CGFloat = 24
 
     /// Pill fallback (displays without a notch): 22 pt capsule at top 1 pt
     /// sits flush inside the standard 24 pt non-notch menu bar (0 pt overhang;

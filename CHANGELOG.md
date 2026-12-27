@@ -22,6 +22,12 @@ All notable changes to NetIsland are documented here. The format follows
   the README, the site, and the repository description say so. The build is
   unchanged and still starts on macOS 26 with the notch and menu bar styles.
 
+### Fixed
+- The expanded card is as tall as its content. It was a fixed height, so a
+  card with many interfaces (VPN tunnels) overflowed and showed a
+  scrollbar; the panel now follows the measured content and stops above
+  the Dock, scrolling only past that.
+
 ## [0.6] - 2026-12-26
 
 ### Added

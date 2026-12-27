@@ -24,10 +24,23 @@ struct CardView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollBounceBehavior(.basedOnSize)
+            // The card is as tall as its content: the measured scroll height
+            // reaches the model, which fits the panel to it (rows come and
+            // go with VPN tunnels — a fixed height put a scrollbar here).
+            // Only the content's own height is read: the visible size changes
+            // as the panel resizes, which would start a resize loop.
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentSize.height.rounded(.up)
+            } action: { _, new in
+                model.setCardScrollHeight(new)
+            }
 
             VStack(alignment: .leading, spacing: Space.md) {
                 Divider().overlay(Surface.islandHairline)
                 footer
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { _, new in
+                model.setCardFooterHeight(new)
             }
         }
         .padding(Island.cardPadding)

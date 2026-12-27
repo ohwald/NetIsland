@@ -382,14 +382,16 @@ struct IslandView: View {
         UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: Radius.islandBottom,
                                bottomTrailingRadius: Radius.islandBottom, topTrailingRadius: 0)
             .fill(Surface.island)
-            .frame(height: Island.cardHeight)
+            // The card is only as tall as its content (`model.cardHeight`,
+            // fitted from CardView's measurement); the panel follows it.
+            .frame(height: model.cardHeight)
             .frame(maxWidth: .infinity)
             .contentShape(.rect)
             .onTapGesture { model.setExpanded(false) }
             .accessibilityHidden(true) // decorative material; the card speaks
         CardView(model: model)
             .frame(width: Island.cardWidth,
-                   height: Island.cardHeight - model.islandHeight,
+                   height: model.cardHeight - model.islandHeight,
                    alignment: .top)
             .padding(.top, model.islandHeight)
             // The bloom (2026-11-24): the content does NOT ride the window

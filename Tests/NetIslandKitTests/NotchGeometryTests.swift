@@ -109,6 +109,52 @@ import NetIslandKit
         #expect(card.height == 468)
     }
 
+    @Test func fittedCardHeightIsContentPlusChromeRoundedUp() {
+        // User report 2026-12-27: eight interface rows overflowed the fixed
+        // card and a scrollbar showed. The fitted card is the measured
+        // scroll content + the footer block + their spacing + the padding
+        // above and below + the notch band.
+        let fitted = NotchGeometry.fittedCardHeight(
+            content: 560.4, footer: 23.2, island: 32, padding: 20,
+            spacing: 12, max: .greatestFiniteMagnitude)
+        // 560.4 + 23.2 + 12 + 40 + 32 = 667.6 → the next 4 pt line.
+        #expect(fitted == 668)
+        // Already on the grid: no extra band.
+        let exact = NotchGeometry.fittedCardHeight(
+            content: 548.8, footer: 23.2, island: 32, padding: 20,
+            spacing: 12, max: .greatestFiniteMagnitude)
+        #expect(exact == 656)
+    }
+
+    @Test func fittedCardHeightNeverStopsShortOfItsContent() {
+        // Text heights are fractional; every fraction must round the
+        // scroll area to at least the content, never under it (an
+        // under-fit is exactly the scrollbar this function exists to end).
+        for fraction in stride(from: 0.0, through: 0.99, by: 0.01) {
+            let content = 500 + fraction
+            let fitted = NotchGeometry.fittedCardHeight(
+                content: content, footer: 23.2, island: 32, padding: 20,
+                spacing: 12, max: .greatestFiniteMagnitude)
+            let scrollArea = fitted - 23.2 - 12 - 40 - 32
+            #expect(scrollArea >= content - 0.000001)
+            #expect(fitted.truncatingRemainder(dividingBy: 4) == 0)
+        }
+    }
+
+    @Test func fittedCardHeightStopsAtTheScreensRoom() {
+        // More content than the screen has room for: the card caps and the
+        // content scrolls — the one case a scroller is honest.
+        let capped = NotchGeometry.fittedCardHeight(
+            content: 900, footer: 23.2, island: 32, padding: 20,
+            spacing: 12, max: 852)
+        #expect(capped == 852)
+        // Under the cap the content decides.
+        let roomy = NotchGeometry.fittedCardHeight(
+            content: 560.4, footer: 23.2, island: 32, padding: 20,
+            spacing: 12, max: 852)
+        #expect(roomy == 668)
+    }
+
     @Test func layoutDecisionFallsBackToLeftOnlyWhenIconsDoNotFit() {
         let g = secondaryNotched()
         let cutoutRight: CGFloat = -668
