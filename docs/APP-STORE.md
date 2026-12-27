@@ -87,29 +87,51 @@ The test entitlements are `NetIsland-entitlements.plist` plus
 only, never the exception. The self-test skips the `ipconfig` cross-check in
 the sandbox and asserts the AX reads stay empty instead of answering.
 
-## Signing material still needed in this keychain
+### Uploading
 
-| Purpose | Identity name | Where it comes from |
+```sh
+xcrun iTMSTransporter -m upload -asset .release/store/NetIsland-<version>.pkg \
+  -apiKey "$(cat ~/.netisland/asc-key-id)" -apiIssuer "$(cat ~/.netisland/asc-issuer-id)"
+```
+
+The build appears in App Store Connect under TestFlight once Apple has
+processed it, usually within minutes. `xcrun altool --upload-app` is the
+older equivalent.
+
+## Signing material
+
+Created on 2026-12-27 through the App Store Connect API (`tools/asc.mjs`).
+The private keys are `~/.netisland/apple-distribution.key` and
+`~/.netisland/mac-installer.key`, mode 0600, and never leave this Mac.
+
+| Purpose | Identity name | Notes |
 | --- | --- | --- |
-| Sign the app for the store | `Apple Distribution: Chao Yang (53QUM8BL24)` | developer.apple.com → Certificates → Apple Distribution (or Xcode automatic signing) |
-| Sign the installer package | `3rd Party Mac Developer Installer: Chao Yang (53QUM8BL24)` | Same page, Mac Installer Distribution |
-| Local sandbox testing | `Developer ID Application: …` | Already present |
+| Sign the app for the store | `Apple Distribution: Chao Yang (53QUM8BL24)` | Expires 2027-12-27 |
+| Sign the installer package | `3rd Party Mac Developer Installer: Chao Yang (53QUM8BL24)` | App Store Connect calls it "Mac Installer Distribution". It signs packages, not code, so `security find-identity` lists it only with `-p basic`, never with `-p codesigning`. Expires 2027-12-27 |
+| Local sandbox testing | `Developer ID Application: Chao Yang (53QUM8BL24)` | Already present |
 
 A Mac App Store provisioning profile is not needed for these entitlements:
 the sandbox, App Group, and hardened-runtime entitlements are unrestricted
 (Apple, "Creating distribution-signed code for the Mac").
 
+What the Admin API key can and cannot do: it created the bundle ID
+(`com.nux.netisland`) and both certificates. `POST /v1/apps` is refused for
+it ("The resource 'apps' does not allow 'CREATE'"), so the app record and
+the trader declaration are for the Account Holder in the web interface.
+
 ## Still to do in App Store Connect (the account holder)
 
-1. **Trader status under the EU Digital Services Act.** Required even if the
-   app is not offered in the EU. A trader discloses an address, phone number,
-   and email on the product page; declaring non-trader means no EU App Store
-   distribution. This is a decision, not a formality.
-2. **The app record**: name NetIsland, bundle ID `com.nux.netisland`, SKU,
-   primary locale (English, with a Simplified Chinese localization),
-   category Utilities, privacy policy URL
-   `https://ohwald.github.io/NetIsland/privacy.html`, support URL (the
-   repository).
+Both are web-only for the Account Holder; the API key used here cannot do
+either.
+
+1. **Trader status under the EU Digital Services Act.** Required for every
+   app, free or not. Decided on 2026-12-27: trader, with EU distribution.
+   Enter the address, phone number, and email that will appear on the product
+   page, then complete Apple's identity verification (Business section; allow
+   a few days).
+2. **The app record**: platform macOS, name NetIsland, primary language
+   English (U.S.), bundle ID `com.nux.netisland` (already registered), SKU
+   `netisland-mac`, category Utilities. Access: public.
 3. **Metadata**: description, subtitle (≤ 30), keywords (≤ 100 bytes),
    promotional text (≤ 170), at least one 16:10 screenshot (1280×800,
    1440×900, 2560×1600, or 2880×1800, no alpha), in English and Chinese.

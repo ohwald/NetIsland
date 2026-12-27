@@ -67,7 +67,9 @@ echo "    docs/APP-STORE.md, 'Testing the sandboxed build')"
 if [[ " $* " == *" --pkg "* ]]; then
   installer="${MAS_INSTALLER_IDENTITY:-}"
   if [[ -z "$installer" ]]; then
-    installer=$(security find-identity -v -p codesigning 2>/dev/null \
+    # The installer certificate signs packages, not code, so it is listed
+    # under the basic policy and never under `-p codesigning`.
+    installer=$(security find-identity -v -p basic 2>/dev/null \
       | grep -m1 -o '"3rd Party Mac Developer Installer: [^"]*"' | tr -d '"' || true)
   fi
   [[ -n "$installer" ]] || {
