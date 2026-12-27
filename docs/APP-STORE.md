@@ -176,6 +176,18 @@ either.
    need no Beta review; the first external build goes through Beta App
    Review. Builds expire after 90 days.
 
+The live TestFlight state (created 2026-12-27 with `tools/asc.mjs`, the API
+key in `~/.netisland`): app id `6852593112`; build `0.6` uploaded with
+`altool --upload-app` (id `e5977cf1-fe79-4a36-971b-4220eca7e8f1`,
+processing `VALID`); internal beta group "Internal"
+(`21d50e69-bc15-4d23-bba4-aa6b595e22cb`); the account holder added as an
+internal tester (`POST /v1/betaTesters` with only a `betaGroups`
+relationship — `betaTesterType` and `app` are rejected); "what to test"
+set via `betaBuildLocalizations` (en-US). Internal testing needs no Beta
+review, so the build is installable right away. The EU trader declaration
+and the store version record are the two steps left before a public
+release.
+
 ## Sources
 
 Apple, verified on 2026-12-26/27: App Sandbox and entitlements
