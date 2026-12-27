@@ -52,9 +52,33 @@ profile="$HOME/.netisland/netisland-appstore.provisionprofile"
   exit 1
 }
 cp "$profile" "$app/Contents/embedded.provisionprofile"
+# TestFlight expects the signature to carry the application identifier that
+# the profile names (altool 90886). Xcode injects it; a manual signature adds
+# it to a copy of the entitlements, so the file in the repository stays valid
+# for the Developer ID signed sandbox tests, which have no profile.
+# plutil -extract fails to find this key path on this macOS, plistlib reads
+# it fine. The profile is a CMS blob, so security cms decodes it first.
+app_identifier=$(security cms -D -i "$profile" 2>/dev/null | python3 -c '
+import sys, plistlib
+print(plistlib.loads(sys.stdin.buffer.read())["Entitlements"].get("com.apple.application-identifier", ""))')
+[[ "$app_identifier" == *.* ]] || { echo "the profile names no application identifier"; exit 1; }
+team="${app_identifier%%.*}"
+store_entitlements=$(mktemp "${TMPDIR:-/tmp}/netisland-entitlements.XXXXXX")
+trap 'rm -f "$store_entitlements"' EXIT
+python3 - "$repo/NetIsland-entitlements.plist" "$store_entitlements" "$app_identifier" "$team" <<'PY'
+import plistlib, sys
+src, dest, identifier, team = sys.argv[1:5]
+with open(src, 'rb') as f:
+    entitlements = plistlib.load(f)
+entitlements['com.apple.application-identifier'] = identifier
+entitlements['com.apple.developer.team-identifier'] = team
+with open(dest, 'wb') as f:
+    plistlib.dump(entitlements, f)
+PY
+
 echo "==> sign the app with the store entitlements"
 codesign --force --options runtime --timestamp \
-  --entitlements "$repo/NetIsland-entitlements.plist" --sign "$identity" "$app"
+  --entitlements "$store_entitlements" --sign "$identity" "$app"
 # Signing rewrites CodeResources; keep every file readable (build.sh does
 # the same after its own signature, for the same App Store rule).
 chmod -R go+rX,go-w "$app"
