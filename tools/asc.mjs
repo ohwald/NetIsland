@@ -20,8 +20,8 @@ const issuerID = process.env.ASC_ISSUER_ID || read('asc-issuer-id');
 const keyPath = process.env.ASC_KEY_PATH || path.join(dir, `AuthKey_${keyID}.p8`);
 
 const [method = 'GET', route, body] = process.argv.slice(2);
-if (!route || !route.startsWith('/v1/')) {
-  console.error('usage: tools/asc.mjs <METHOD> <path starting with /v1/> [json-body]');
+if (!route || !/^\/v[12]\//.test(route)) {
+  console.error('usage: tools/asc.mjs <METHOD> <path starting with /v1/ or /v2/> [json-body]');
   process.exit(2);
 }
 

@@ -184,9 +184,51 @@ processing `VALID`); internal beta group "Internal"
 internal tester (`POST /v1/betaTesters` with only a `betaGroups`
 relationship — `betaTesterType` and `app` are rejected); "what to test"
 set via `betaBuildLocalizations` (en-US). Internal testing needs no Beta
-review, so the build is installable right away. The EU trader declaration
-and the store version record are the two steps left before a public
-release.
+review, so the build is installable right away.
+
+## Submitted for review (2026-12-27)
+
+The user chose to skip the EU storefronts, so no trader declaration was
+needed: availability was created with
+`POST /v2/appAvailabilities` (note **v2**; v1 404s), enumerating **all 175
+territories** as `included` entries with `${CODE}` local ids —
+`available: true` for 23 (Americas, developed Asia-Pacific, ARE, SAU),
+`false` for every European storefront and China (no ICP filing), and
+`availableInNewTerritories: false`.
+
+Everything else went through the API (`tools/asc.mjs`, paths may now be
+`/v2/...`):
+
+- The web-created app record ships with an auto 1.0 version in
+  `PREPARE_FOR_SUBMISSION`; **rename it** (`PATCH appStoreVersions`) —
+  creating a second version 409s with "cannot create a new version".
+- `appStoreVersionLocalizations` and `appScreenshotSets` must be created
+  from their **top-level** endpoints with the parent relationship; the
+  nested `/appStoreVersionLocalizations/{id}/...` paths return 405. An
+  en-US localization already exists on the version — PATCH it, don't POST.
+- Screenshots: reserve (`POST /v1/appScreenshots`) → upload chunks to the
+  returned `uploadOperations` URLs → commit (`PATCH` with
+  `uploaded: true` + MD5-base64 `sourceFileChecksum`).
+- Age rating lives on `ageRatingDeclarations/{appInfo id}`; in this API
+  version **`socialMedia` is a BOOLEAN**, not a "NONE" string.
+- `contentRightsDeclaration` values are `DOES_NOT_USE_THIRD_PARTY_CONTENT`
+  / `USES_THIRD_PARTY_CONTENT` (no OTHER variant).
+- Free pricing = `POST /v1/appPriceSchedules` with baseTerritory USA and
+  the `$0` `appPricePoints` id (`GET /v1/apps/{id}/appPricePoints`).
+- Submission: `POST /v1/reviewSubmissions` (app only) → add the version
+  via `POST /v1/reviewSubmissionItems` → `PATCH reviewSubmissions` with
+  `submitted: true`. `appStoreVersionForReview` itself cannot be created,
+  updated, or deleted — the item is what counts.
+- **App Privacy ("data usages") has no API at all** (confirmed: the
+  resource type does not exist in v1); it is the one web-only step.
+- ASC error responses come in two shapes — a JSON object with `errors`, or
+  a bare JSON **array** of errors after a plain-text status line. Any
+  parser that only looks for an `errors` key will silently treat array
+  errors as success (this produced three false "OK"s during the run).
+
+Store listing: name "NetIsland: Dynamic Island", subtitle
+"Live network speed & usage" (en-US); zh-Hans subtitle 灵动岛网速与流量统计.
+Version 0.6 entered `WAITING_FOR_REVIEW` on 2026-12-27.
 
 ## Sources
 
