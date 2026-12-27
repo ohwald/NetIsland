@@ -7,6 +7,7 @@
 #        ./build.sh --debug    debug build, install
 #        ./build.sh --open     install, then quit the running copy and open the new one
 #        VERSION=1.2.0         marketing version baked into Info.plist (default 0.1)
+#        BUILD=1.2.1           build number of a store build (default: the version)
 #        UPDATE_FEED_URL=<https url>   enable online updates (docs/RELEASE.md)
 #        NI_APP_DIR=<dir>     build the bundle into <dir> instead of ~/Applications
 set -euo pipefail
@@ -116,7 +117,14 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/$name"
 version="${VERSION:-0.1}"
-sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" -e "s/__VERSION__/$version/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
+# A direct build stamps the minute, which the update manifest orders as an
+# integer. A store build uses the version itself, so the extension can carry
+# the same number without churning; BUILD=0.6.1 makes a re-upload.
+build="${BUILD:-}"
+if [[ -z "$build" ]]; then
+  if [[ "${APP_STORE:-0}" == "1" ]]; then build="$version"; else build=$(date +%Y%m%d%H%M); fi
+fi
+sed -e "s/__BUILD__/$build/" -e "s/__VERSION__/$version/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
 # The update feed (docs/RELEASE.md): only builds made with UPDATE_FEED_URL
 # can check for updates. No key = the updater stays off.
 feed="${UPDATE_FEED_URL:-}"
@@ -189,6 +197,12 @@ if [[ -d "$activity_src" ]]; then
     # rebuild (seen live 27.3: stale record answered plist checks).
     sed -e "s/__BUILD__/2/" "$activity_dir/NetIslandActivity-Info.plist" \
       > "$appex/Contents/Info.plist"
+    # The store requires the extension to carry the app's version and build
+    # numbers (altool 90473).
+    if [[ "${APP_STORE:-0}" == "1" ]]; then
+      /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" \
+        -c "Set :CFBundleVersion $build" "$appex/Contents/Info.plist"
+    fi
     # The privacy manifest must be inside the appex before it is signed:
     # anything added afterwards invalidates the nested signature.
     if [[ -f "$here/PrivacyInfo.xcprivacy" ]]; then

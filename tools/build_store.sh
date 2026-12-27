@@ -42,6 +42,16 @@ fi
 echo "==> build (APP_STORE=1)"
 ( cd "$repo" && NI_APP_DIR="$dest" APP_STORE=1 SIGN_IDENTITY="$identity" ./build.sh )
 
+# TestFlight and the store expect a provisioning profile in the main bundle
+# (altool 90889). It is created once through the App Store Connect API and
+# kept out of the repository (docs/APP-STORE.md, "Provisioning profile").
+profile="$HOME/.netisland/netisland-appstore.provisionprofile"
+[[ -f "$profile" ]] || {
+  echo "No App Store provisioning profile at $profile."
+  echo "Create one with tools/asc.mjs: docs/APP-STORE.md, 'Provisioning profile'."
+  exit 1
+}
+cp "$profile" "$app/Contents/embedded.provisionprofile"
 echo "==> sign the app with the store entitlements"
 codesign --force --options runtime --timestamp \
   --entitlements "$repo/NetIsland-entitlements.plist" --sign "$identity" "$app"

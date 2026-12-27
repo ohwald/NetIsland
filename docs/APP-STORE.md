@@ -59,6 +59,9 @@ tools/build_store.sh --pkg
 ```
 
 - `VERSION=0.7` sets the marketing version.
+- `BUILD=0.7.1` sets the build number of a store build. The default is the
+  version itself, and the extension carries the same version and build
+  numbers as the app; App Store Connect warns otherwise (altool 90473).
 - `NI_APP_DIR=…` puts the bundle somewhere else than `.build/store`.
 - `MAS_SIGN_IDENTITY=…` overrides the app signing identity.
 - `MAS_INSTALLER_IDENTITY=…` overrides the package signing identity.
@@ -110,9 +113,35 @@ The private keys are `~/.netisland/apple-distribution.key` and
 | Sign the installer package | `3rd Party Mac Developer Installer: Chao Yang (53QUM8BL24)` | App Store Connect calls it "Mac Installer Distribution". It signs packages, not code, so `security find-identity` lists it only with `-p basic`, never with `-p codesigning`. Expires 2027-12-27 |
 | Local sandbox testing | `Developer ID Application: Chao Yang (53QUM8BL24)` | Already present |
 
-A Mac App Store provisioning profile is not needed for these entitlements:
-the sandbox, App Group, and hardened-runtime entitlements are unrestricted
-(Apple, "Creating distribution-signed code for the Mac").
+The sandbox, App Group, and hardened-runtime entitlements are unrestricted
+(Apple, "Creating distribution-signed code for the Mac"), so the app can be
+signed without a profile for the store. TestFlight is stricter: it wants a
+profile in the main bundle (altool 90889, "Cannot be used with TestFlight
+because the bundle is missing a provisioning profile"), so the build embeds
+one.
+
+### Provisioning profile
+
+Created on 2026-12-27 through the API and saved as
+`~/.netisland/netisland-appstore.provisionprofile` (mode 0600, never in the
+repository): a Mac App Store profile named "NetIsland App Store" for
+`com.nux.netisland`, bound to the Apple Distribution certificate. It holds
+only the application identifier, the team identifier, and the keychain
+group; the sandbox entitlements are not profile entitlements. It expires on
+2027-12-27 and has to be created again before then:
+
+```sh
+cert=$(tools/asc.mjs GET "/v1/certificates?filter[certificateType]=DISTRIBUTION" | jq -r '.data[0].id')
+tools/asc.mjs POST /v1/profiles "{\"data\":{\"type\":\"profiles\",\"attributes\":{\"name\":\"NetIsland App Store\",\"profileType\":\"MAC_APP_STORE\"},\"relationships\":{\"bundleId\":{\"data\":{\"type\":\"bundleIds\",\"id\":\"$(cat ~/.netisland/asc-bundle-id)\"}},\"certificates\":{\"data\":[{\"type\":\"certificates\",\"id\":\"$cert\"}]}}}}" \
+  | jq -r '.data.attributes.profileContent' | base64 --decode > ~/.netisland/netisland-appstore.provisionprofile
+security cms -D -i ~/.netisland/netisland-appstore.provisionprofile | plutil -p -   # what it grants
+```
+
+Two more App Store rules found by validation: every file in the bundle has
+to be readable by other accounts (altool 90255; a 077 umask breaks this, and
+signing writes `CodeResources`, so the fix runs after the last signature),
+and Xcode's `iTMSTransporter` is only a pointer to the Transporter app, so
+`xcrun altool` does the validation and upload here.
 
 What the Admin API key can and cannot do: it created the bundle ID
 (`com.nux.netisland`) and both certificates. `POST /v1/apps` is refused for
