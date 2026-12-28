@@ -85,6 +85,12 @@ make)
   for pair in "CFBundleIdentifier $id.activity" "CFBundleName $name" "CFBundleDisplayName NetIsland Capsule Test"; do
     "$P" -c "Set :${pair%% *} ${pair#* }" "$ext_plist"
   done
+  # chronod caches what it rendered by the extension's version: a copy of
+  # a rebuilt extension with the same version kept showing the previous
+  # build's views (2026-12-29). Every copy gets a version of its own.
+  stamp=$(( $(date +%s) / 60 ))
+  "$P" -c "Set :CFBundleShortVersionString $stamp" "$ext_plist"
+  "$P" -c "Set :CFBundleVersion $stamp" "$ext_plist"
   # Editing an Info.plist breaks the signature that covers it.
   identity=${SIGN_IDENTITY:-}
   if [[ -z $identity ]]; then
