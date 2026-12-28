@@ -96,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             SystemIslandHook.update = { _, _ in }
             SystemIslandHook.refresh = {}
             SystemIslandHook.showAgain = {}
+            SystemIslandHook.retryNow = {}
         } else {
             SystemIslandHook.activate?()
         }

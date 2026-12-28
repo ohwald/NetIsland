@@ -24,7 +24,7 @@ produces; the self-test rows are from `NI_SANDBOX=1 tools/selftest.sh`.
 | Wi-Fi SSID | `nil` unless Location is granted; same outside the sandbox | Probe: `ssid: nil`. With the Location entitlement and a grant, not yet measured on a real install. |
 | `/tmp` read and write | Denied; the app's home is its container | Probe: `list /tmp: DENIED`, `write /tmp: DENIED` |
 | Live Activities | `ActivityAuthorizationInfo().areActivitiesEnabled == true` | Self-test emit in the sandboxed run |
-| Settings, usage ledger, the capsule's payload and notices, notifications, launch at login | Self-test passes | 98 of 98 checks in the sandboxed self-test (2026-12-28). The direct build has 102: two are the updater's, one cycles the breakdown tabs that the store build pins to Route, and one is the `ipconfig` cross-check the sandbox skips. |
+| Settings, usage ledger, the capsule's payload and notices, notifications, launch at login | Self-test passes | 101 of 101 checks in the sandboxed self-test (2026-12-28). The direct build has 105: two are the updater's, one cycles the breakdown tabs that the store build pins to Route, and one is the `ipconfig` cross-check the sandbox skips. |
 
 No sandbox denial is recorded in the unified log in this environment; the
 rows above come from return values, not from log messages.
@@ -98,7 +98,10 @@ sandboxed, look for that `SKIP` line in the result file.
 
 Reading the Wi-Fi network name with Location granted has not been measured
 inside the sandbox: it needs a real install of the store build and a person
-answering the prompt.
+answering the prompt. Nor has the capsule being asked for again when the
+screen is unlocked: the self-test calls `notePersonReturned()` itself, and
+whether the sandbox delivers the two workspace notifications that trigger
+it is only seen by a real install.
 
 ### Uploading
 

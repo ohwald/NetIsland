@@ -68,6 +68,13 @@ controller acts on it.
   (`ActivityAuthorizationInfo().areActivitiesEnabled`), nothing is asked
   for; the `activityEnablementUpdates` watch asks again when they come
   back on.
+- macOS also refuses a request made while the screen is locked or off
+  (`Target is not foreground`, measured 2026-12-28). The backoff keeps
+  asking meanwhile, and the moment the session becomes active or a
+  display turns on (`IslandModel.notePersonReturned`, then
+  `SystemIslandHook.retryNow`) the capsule still owed is asked for at
+  once: after a night's sleep the eight hours are over and every request
+  in between was refused.
 - `APP_ACTIVITY_LIFETIME=<seconds>` scales the schedule around another
   lifetime, to watch a replacement happen in a minute.
 
@@ -136,11 +143,54 @@ its result file; it needs no such permission.
 - `Activity.request` failures print the system's own failureReason and
   recoverySuggestion (the `unsupportedTarget` text names the real gate).
 
+## Measured on a real capsule (2026-12-28)
+
+From one attempt to open the panel on the system's own capsule. It
+stopped before the new extension was ever run (second bullet). macOS
+27.3, a MacBook with a notch, the installed 0.6 build and a debug build
+of this tree side by side.
+
+- **A request in the first seconds after launch is refused** with
+  `visibility`. The first backoff step, 30 s, is enough. Seen on both
+  builds.
+- **The system runs the extension that is registered, not the one inside
+  the app that is running.** With version 3 of this tree registered from
+  `/tmp` and its app running, chronod kept launching the extension
+  registered from `~/Applications/NetIsland.app` (88 launches in 270 s).
+  To see a new extension on the bar, it has to be the registered one:
+  install it where NetIsland lives, or for a test unregister the other
+  copies (`pluginkit -r <path>`) and register them again afterwards
+  (`pluginkit -a <path>`).
+- **chronod launches the extension process once per push** for a
+  third-party extension. Nothing may live in the extension's memory
+  between pushes.
+- **A request is refused while the Mac is asleep or locked**
+  (`Target is not foreground`). The installed 0.6 build asked four times
+  during dark wakes (20:51 to 21:19) and was granted the fifth, at 21:27,
+  with the screen unlocked. Hence `retryNow` above.
+- **A full menu bar keeps the capsule offscreen.** For the installed
+  build's capsule MenuBarAgent logged "Menu bar full: evicting
+  liveActivity(...) for better-ranked liveActivity(...)" 37 times between
+  21:27 and 23:23, and "keeping liveActivity(...) offscreen" four times,
+  for example with Chrome's menus and the Now Playing activity on the
+  bar. A capsule-only NetIsland is invisible on a crowded bar, and the
+  app is not told.
+- **While a NetIsland capsule is on the bar, a screen capture of the
+  menu bar comes out black** (`screencapture -R`, and by window id), with
+  the installed 0.6 build as with the new one, while the Accessibility
+  tree still lists the items. Whether the bar looks black on the physical
+  display was not confirmed. Captures cannot check the bar while a
+  capsule is on it.
+- chronod offers the dropdown's scene 260 to 408 pt wide and 60 to 960 pt
+  high, at scale 0.8 (its variant key on this display). The panel was not
+  opened.
+
 ## Not yet measured on a real capsule (2026-12-28)
 
 The panel was built to the approved design and reviewed from off-screen
 captures, never from the system's own dropdown. Before a release, with a
-test build in place of the running NetIsland:
+test build in place of the running NetIsland and its extension the only
+one registered (see above):
 
 1. **Does the first closure also render as a menu-bar row?** An earlier
    experiment (2026-11) found the first closure rendered both as a row in

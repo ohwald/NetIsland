@@ -399,6 +399,14 @@ final class IslandModel {
     func noteCapsuleHidden(_ hidden: Bool) { capsuleHidden = hidden }
     func noteLiveActivitiesAllowed(_ allowed: Bool) { liveActivitiesAllowed = allowed }
 
+    /// The screen was unlocked or turned on. macOS refuses a capsule asked
+    /// for while it was not, so one that is still owed is asked for again
+    /// now — unless the person hid it, or macOS has Live Activities off.
+    func notePersonReturned() {
+        guard !capsuleHidden, liveActivitiesAllowed else { return }
+        SystemIslandHook.retryNow?()
+    }
+
     /// Runs what a capsule URL asks for. The capsule has no menu of its own,
     /// so its panel's buttons reach the app only this way. Returns false
     /// when the URL is not one of the capsule's, or asks for something that
@@ -626,6 +634,8 @@ final class IslandModel {
     @ObservationIgnored private var fullscreenWatchdog: Timer?
     @ObservationIgnored private var wakeObserver: NSObjectProtocol?
     @ObservationIgnored private var sleepObserver: NSObjectProtocol?
+    /// The screen unlocked, the display turned on (see `notePersonReturned`).
+    @ObservationIgnored private var returnObservers: [NSObjectProtocol] = []
 
     func start() {
         guard timer == nil else { return }
@@ -927,10 +937,22 @@ final class IslandModel {
                 }
             }
         }
+        // The person coming back is the moment a capsule the system refused
+        // can be asked for again.
+        for name in [NSWorkspace.sessionDidBecomeActiveNotification,
+                     NSWorkspace.screensDidWakeNotification] {
+            returnObservers.append(
+                nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.notePersonReturned() }
+                }
+            )
+        }
     }
 
     private func stopObservingSystemWake() {
         let nc = NSWorkspace.shared.notificationCenter
+        for observer in returnObservers { nc.removeObserver(observer) }
+        returnObservers.removeAll()
         if let sleepObserver {
             nc.removeObserver(sleepObserver)
             self.sleepObserver = nil

@@ -27,6 +27,8 @@ opens under the capsule. macOS 27.3 or later is required.
   Wi-Fi name notice needs Location permission, which its switch asks for.
 - The capsule is replaced a quarter of an hour before the system's
   eight-hour limit would end it, and comes back when the system loses it.
+  macOS refuses a capsule asked for while the screen is locked or off, so
+  it is asked for again the moment the screen is unlocked or turned on.
   Removed twice in a row, it stays away until Settings > Display says
   "Show Again".
 - While macOS has Live Activities off for NetIsland, nothing is asked for,

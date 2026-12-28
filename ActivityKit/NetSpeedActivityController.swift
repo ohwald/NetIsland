@@ -61,6 +61,7 @@ enum SystemIslandActivity {
         SystemIslandHook.update = { state, tick in update(state, tick: tick) }
         SystemIslandHook.deactivate = { deactivate() }
         SystemIslandHook.showAgain = { showAgain() }
+        SystemIslandHook.retryNow = { retryNow() }
         watchEnablement()
     }
 
@@ -165,6 +166,14 @@ enum SystemIslandActivity {
             log.notice("the capsule went away twice before its time; it stays hidden")
             SystemIslandHook.hiddenChanged?(true)
         }
+    }
+
+    /// The screen was unlocked or turned on. macOS refuses a capsule asked
+    /// for while it was not ("Target is not foreground"), so one still owed
+    /// is asked for now instead of when the backoff gets there.
+    private static func retryNow() {
+        guard desiredActive, !hiddenByPerson, activitiesEnabled, activity == nil else { return }
+        scheduleActivationRetry(after: 0)
     }
 
     /// Asks for a capsule again until the system grants one: after `delay`

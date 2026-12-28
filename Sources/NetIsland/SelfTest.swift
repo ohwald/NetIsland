@@ -610,6 +610,25 @@ enum SelfTest {
             model.noteCapsuleHidden(false)
             model.noteLiveActivitiesAllowed(true)
             check("and told everything is back to normal", !model.capsuleHidden && model.liveActivitiesAllowed)
+            // The screen unlocked or the display came on: macOS refuses a
+            // capsule asked for while it was not, so one still owed is asked
+            // for again at once — unless the person hid it, or macOS has
+            // Live Activities off for the app.
+            var askedAgain = 0
+            let savedRetryNow = SystemIslandHook.retryNow
+            SystemIslandHook.retryNow = { askedAgain += 1 }
+            model.notePersonReturned()
+            check("unlocking the screen asks at once for a capsule the system still owes", askedAgain == 1)
+            model.noteCapsuleHidden(true)
+            model.notePersonReturned()
+            model.noteCapsuleHidden(false)
+            model.noteLiveActivitiesAllowed(false)
+            model.notePersonReturned()
+            check("not for a capsule the person hid, nor with Live Activities off", askedAgain == 1)
+            model.noteLiveActivitiesAllowed(true)
+            model.notePersonReturned()
+            check("and again once Live Activities are back on", askedAgain == 2 && !model.capsuleHidden)
+            SystemIslandHook.retryNow = savedRetryNow
 
             SystemIslandHook.update = savedUpdate
 
