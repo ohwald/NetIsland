@@ -59,7 +59,7 @@ Releases are cut with `tools/release.sh`. It stops unless Apple has notarized th
 ## What it does
 
 - **The capsule**: live upload and download speeds in the menu bar, a system Live Activity, in automatic units with tabular figures. While the network is down it says **Offline**. For three seconds after the network changes it says that instead: *Recovered*, the new network's kind, an orange **Hotspot** on a metered one, a lost VPN, or a Wi-Fi network's new name (the last two are off by default).
-- **The panel** (click the capsule): download and upload with the minute's peak; the network and its region; the 60-second chart; the traffic breakdowns by route, app, domain and protocol; a row per interface with its address and what it carries; this session's traffic and a reset for it; today's, this week's and this month's usage; your IPv4, IPv6, public and MAC addresses (click one to copy it), and the Wi-Fi signal when it is on. At the bottom, **Settings** and **Quit** — the capsule has no menu of its own.
+- **The panel** (click the capsule): download and upload with the minute's peak; the network and its region; the 60-second chart; the traffic breakdowns by route, app, domain and protocol; a row per interface with its address and what it carries; this session's traffic and a reset for it; today's, this week's and this month's usage; your IPv4, IPv6, public and MAC addresses (click one to copy it), and the Wi-Fi signal when it is on. At the bottom, **Settings** and **Quit**, because the capsule has no menu of its own.
 - It stays: the capsule is replaced a quarter of an hour before the system's eight-hour limit ends it, and comes back when the system loses it. If you remove it twice in a row it stays away; Settings > Display brings it back.
 - `⌘,` opens Settings. Opening NetIsland again in Finder or Spotlight opens Settings too.
 - Settings: speed unit, refresh interval, which changes the capsule announces, accent and appearance, launch at login, local notifications, and the optional network services below.
@@ -80,7 +80,7 @@ Zero third-party network requests by default. Live speeds, totals, VPN split and
 - **Windows**: `CGWindowListCopyWindowInfo` reads bounds, layer and number, to know when a fullscreen app covers the capsule. It does not read titles or content.
 - **Usage history**: one local file with one row per day (the date and the bytes sent and received); no addresses, network names, or app names.
 - **Notifications (optional)**: asked for only when you turn on an alert in Settings; alerts are scheduled locally and no push server is involved.
-- **Location Services (optional)**: asked for only if you turn on the Wi-Fi network name — in the signal details, or in the capsule's "Wi-Fi network name changed" notice. macOS hands out no Wi-Fi name without it. The app requests the authorization but never reads your location.
+- **Location Services (optional)**: asked for only if you turn on the Wi-Fi network name, in the signal details or in the capsule's "Wi-Fi network name changed" notice. macOS hands out no Wi-Fi name without it. The app requests the authorization but never reads your location.
 - **Accessibility**: never requested. The app reads no other app's interface.
 
 ## Build from source
