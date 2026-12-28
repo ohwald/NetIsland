@@ -20,5 +20,8 @@ jobs:
       - name: Grid lint
         run: tools/grid-lint.sh
 
+      - name: String catalogs carry the same keys
+        run: tools/check-strings.sh
+
       - name: Site i18n check
         run: node tools/check-i18n.js
