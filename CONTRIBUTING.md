@@ -61,6 +61,14 @@ swiftc -parse-as-library -typecheck Sources/NetIslandKit/ActivityPayload.swift \
   ActivityKit/NetSpeedActivityWidget.swift -module-name NetIslandActivity \
   -framework SwiftUI -framework WidgetKit -framework ActivityKit
 
+# The capsule on the real menu bar: a copy with an identity of its own
+# beside the installed NetIsland, which stays as it is. Read it with the
+# next line, or click it yourself. Remove the copy when done: netisland://
+# is the copy's while it exists (ActivityKit/README.md).
+tools/capsule-test-copy.sh make
+swift tools/capsule-tree.swift
+tools/capsule-test-copy.sh remove
+
 # Grid
 tools/grid-lint.sh
 

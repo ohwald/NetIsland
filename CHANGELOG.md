@@ -41,6 +41,10 @@ opens under the capsule. macOS 27.3 or later is required.
   inside the sandbox. `APP_SNAPSHOT_PAGES=panel tools/snap.sh` draws the
   panel's states off screen. `tools/check-strings.sh` checks that both
   catalogs carry the same keys.
+- `tools/capsule-test-copy.sh` puts a build beside the installed NetIsland
+  with an identity of its own, to try its capsule on the real menu bar;
+  `tools/capsule-tree.swift` reads the capsule and its panel from the
+  Accessibility tree.
 - The store build carries the Location entitlement, so a sandboxed install
   can be asked for the Wi-Fi network name.
 

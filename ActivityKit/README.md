@@ -68,13 +68,21 @@ controller acts on it.
   (`ActivityAuthorizationInfo().areActivitiesEnabled`), nothing is asked
   for; the `activityEnablementUpdates` watch asks again when they come
   back on.
-- macOS also refuses a request made while the screen is locked or off
-  (`Target is not foreground`, measured 2026-12-28). The backoff keeps
-  asking meanwhile, and the moment the session becomes active or a
-  display turns on (`IslandModel.notePersonReturned`, then
+- macOS refuses a request from an app that is not foreground, with
+  `visibility` (the system's sentence: "Target is not foreground"): in the
+  first seconds after launch, and for as long as the Mac is asleep. A
+  screen that is merely locked does not refuse (measured 2026-12-28/29).
+  The backoff keeps asking meanwhile, and the moment the session becomes
+  active or a display turns on (`IslandModel.notePersonReturned`, then
   `SystemIslandHook.retryNow`) the capsule still owed is asked for at
   once: after a night's sleep the eight hours are over and every request
-  in between was refused.
+  in between was refused. A refused request logs the case and the
+  system's sentence (`logRefusal`): the case alone hides the gate.
+- The minute check is a run-loop timer, as the sampler's is. A sleeping
+  task's minute became four and five with the person away (2026-12-29),
+  while run-loop timers kept their second. The retry backoff still sleeps
+  in a task: away from the keyboard its 30 s took 155 s, which only
+  delays a capsule nobody is looking at.
 - `APP_ACTIVITY_LIFETIME=<seconds>` scales the schedule around another
   lifetime, to watch a replacement happen in a minute.
 
@@ -143,76 +151,104 @@ its result file; it needs no such permission.
 - `Activity.request` failures print the system's own failureReason and
   recoverySuggestion (the `unsupportedTarget` text names the real gate).
 
-## Measured on a real capsule (2026-12-28)
+## Trying a new capsule for real
 
-From one attempt to open the panel on the system's own capsule. It
-stopped before the new extension was ever run (second bullet). macOS
-27.3, a MacBook with a notch, the installed 0.6 build and a debug build
-of this tree side by side.
+`tools/capsule-test-copy.sh` puts a copy of a built app beside the
+installed NetIsland and starts it next to it: `make` (from a bundle, or
+from this tree into the state folder), `launch [NAME=value ...]`, `stop`,
+`remove`. The installed app is never touched. Three things it encodes,
+all measured on 2026-12-28:
 
-- **A request in the first seconds after launch is refused** with
-  `visibility`. The first backoff step, 30 s, is enough. Seen on both
-  builds.
-- **The system runs the extension that is registered, not the one inside
-  the app that is running.** With version 3 of this tree registered from
-  `/tmp` and its app running, chronod kept launching the extension
-  registered from `~/Applications/NetIsland.app` (88 launches in 270 s).
-  To see a new extension on the bar, it has to be the registered one:
-  install it where NetIsland lives, or for a test unregister the other
-  copies (`pluginkit -r <path>`) and register them again afterwards
-  (`pluginkit -a <path>`).
+- **macOS runs the extension that is registered for the app's identity.**
+  A build started from any other folder has the installed app's identity,
+  so the system ran the installed app's extension for it (88 launches in
+  270 s) and never the new one. The copy has an identity of its own, for
+  the app and for its extension.
+- **The copy has to be in an Applications folder.** From `/tmp` its
+  request was refused with `unsupportedTarget`, because "App does not
+  exist".
+- **While the copy exists, Launch Services opens `netisland://` with it**,
+  as the latest app registered for the scheme. The panel's buttons reach
+  the copy; the installed app's own links do not reach the installed app
+  again until `remove`.
+
+The copy's files are its own (`APP_USAGE_STORE`, `APP_SETTINGS_JOURNAL`,
+its own Settings identifier). Its first request is refused and granted
+30 s later, like any launch. `launch APP_ACTIVITY_LIFETIME=60` watches a
+replacement happen every minute.
+
+Read the result with `tools/capsule-tree.swift` or with your eyes. The
+script lists the capsules on the bar and, for one of them, the panel's
+rows with their frames; it presses nothing. A `screencapture` of the menu
+bar run from an agent's terminal host came out black while a capsule was
+on it (by region and by window, with the installed 0.6 build as with a
+new one), while the person's own screenshot showed the bar normally: from
+a script, the Accessibility tree is the way to read the bar. To press a
+button, click: the Accessibility action on a `Link` answers success and
+opens nothing.
+
+## Measured on a real capsule (2026-12-28 and 29)
+
+macOS 27.3, a MacBook with a notch (1728 by 1117 pt), the installed 0.6
+build and a copy of this tree on the bar at once.
+
+- **The bar.** The new capsule's item is 108 by 24 pt with two 49 pt
+  groups, as the 0.6 build's is. The panel does not render as a row in
+  the bar.
+- **The dropdown.** Opened by a click. The menu bar agent owns a 409 by
+  960 pt window under the capsule; in it an `AXHostedViewSceneWindow`
+  holds the panel at scale 0.8: 288 pt wide, 571 pt tall with three
+  interfaces, 712 pt with six rows of interfaces and three addresses.
+  Nothing was clipped; the hosted window is the panel's own size.
+  chronod's variant key for this display names 260 to 408 pt wide, 60 to
+  960 pt high, corner radius 24, scale 0.8.
+- **The content.** Every section in its order with its text: the speeds
+  with the peak, the chips, the graph, the four tabs, the interfaces with
+  their addresses and speeds or "Idle", the session with Reset at the
+  row's right end, the usage, the addresses with their copy buttons, and
+  Settings and Quit. The person at the Mac sent a screenshot that shows
+  the same.
+- **An Accessibility quirk.** Text reports its frame scaled; buttons (the
+  links, the reset pill) and the selected tab report theirs as if the
+  panel were not scaled.
+- **A button.** A real click on Settings opened the copy's Settings window.
+- **Requests.** Refused while the app is not foreground: in the first
+  seconds after launch (granted on the retry 30 s later, four times), and
+  during a Mac's dark wakes (the installed 0.6 build asked four times
+  between 20:51 and 21:19 and was granted at 21:27). Granted three times
+  with the screen locked and the display on.
+- **The renewal.** With `APP_ACTIVITY_LIFETIME=60` the copy asked for the
+  new capsule first and ended the old one after it, every 60 s (00:42,
+  00:43). With the check in a sleeping task it had come after 240 s and
+  322 s, with the person away.
 - **chronod launches the extension process once per push** for a
   third-party extension. Nothing may live in the extension's memory
   between pushes.
-- **A request is refused while the Mac is asleep or locked**
-  (`Target is not foreground`). The installed 0.6 build asked four times
-  during dark wakes (20:51 to 21:19) and was granted the fifth, at 21:27,
-  with the screen unlocked. Hence `retryNow` above.
 - **A full menu bar keeps the capsule offscreen.** For the installed
   build's capsule MenuBarAgent logged "Menu bar full: evicting
   liveActivity(...) for better-ranked liveActivity(...)" 37 times between
   21:27 and 23:23, and "keeping liveActivity(...) offscreen" four times,
   for example with Chrome's menus and the Now Playing activity on the
-  bar. A capsule-only NetIsland is invisible on a crowded bar, and the
-  app is not told.
-- **While a NetIsland capsule is on the bar, a screen capture of the
-  menu bar comes out black** (`screencapture -R`, and by window id), with
-  the installed 0.6 build as with the new one, while the Accessibility
-  tree still lists the items. Whether the bar looks black on the physical
-  display was not confirmed. Captures cannot check the bar while a
-  capsule is on it.
-- chronod offers the dropdown's scene 260 to 408 pt wide and 60 to 960 pt
-  high, at scale 0.8 (its variant key on this display). The panel was not
-  opened.
+  bar. The app is not told.
 
-## Not yet measured on a real capsule (2026-12-28)
+## Not yet measured on a real capsule (2026-12-29)
 
-The panel was built to the approved design and reviewed from off-screen
-captures, never from the system's own dropdown. Before a release, with a
-test build in place of the running NetIsland and its extension the only
-one registered (see above):
+What is left, with the copy from above:
 
-1. **Does the first closure also render as a menu-bar row?** An earlier
-   experiment (2026-11) found the first closure rendered both as a row in
-   the bar and in the dropdown, which is why it held a one-line readout
-   until now. If that is still so, a 690 pt panel in it would break the
-   bar, and the panel needs another way in.
-2. **How tall may the dropdown get?** The panel is 690 pt on a typical Mac
-   and 990 pt with everything at once. Does the container scroll, clip, or
-   refuse?
-3. **Do the panel's `Link` rows work?** A tap must reach the app as a
-   `netisland://` URL and keep the dropdown open; otherwise the buttons
-   become `Button(intent:)` (if that works in a hand-built extension) or
-   reopen the panel.
-4. **What does the system report when a person hides the capsule?** The
+1. **Whether the dropdown stays open after a tap**, and the tabs, the
+   reset prompt and the copy rows by real clicks.
+2. **What the system reports when a person hides the capsule.** The
    "twice in a row" rule is the conservative reading of an early removal.
-   A state or flag that says "hidden" outright would replace it.
-5. **What does the replacement look like?** For a moment two capsules
-   exist (the new one, then the old one ends).
-6. **Largest payload the system accepts in practice**, against the 4 KB
+   A state or flag that says "hidden" outright would replace it. Whether
+   the capsule has a context menu at all is not known.
+3. **What the replacement looks like** for the moment two capsules exist
+   (the new one, then the old one ends).
+4. **Largest payload the system accepts in practice**, against the 4 KB
    the documentation names.
-7. **Where the per-app Live Activities switch is.** This macOS's System
+5. **Where the per-app Live Activities switch is.** This macOS's System
    Settings only shows "Show Live Activities when locked" (Lock Screen);
    Settings' button opens that pane.
-8. **The true Dynamic Island layout** (160 pt expanded) has no hardware to
+6. **The true Dynamic Island layout** (160 pt expanded) has no hardware to
    run on; it follows the HIG's sizes.
+7. **How soon after launch a request can be granted.** The first is
+   refused; 30 s later is granted. Nothing between was tried.
