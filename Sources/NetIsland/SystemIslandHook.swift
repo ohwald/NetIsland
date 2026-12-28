@@ -43,8 +43,8 @@ enum SystemIslandHook {
     /// Bring the capsule back after a person hid it.
     static var showAgain: (() -> Void)?
     /// Ask for a capsule the system still owes now. macOS refuses a request
-    /// made while the screen is locked or off, so the person coming back is
-    /// the moment to try again.
+    /// made while the Mac slept, so the person coming back is the moment to
+    /// try again.
     static var retryNow: (() -> Void)?
     /// The driver reports: the person hid the capsule (true) or it is back.
     static var hiddenChanged: ((Bool) -> Void)?

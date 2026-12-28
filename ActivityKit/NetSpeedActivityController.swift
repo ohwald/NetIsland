@@ -26,7 +26,7 @@ enum SystemIslandActivity {
     private static var startedAt = Date()
     private static var retryTask: Task<Void, Never>?
     private static var stateWatchTask: Task<Void, Never>?
-    private static var renewalTask: Task<Void, Never>?
+    private static var renewalTimer: Timer?
     private static var enablementTask: Task<Void, Never>?
     private static var desiredActive = false
     /// The capsule went away before its time twice in a row. It stays away
@@ -110,13 +110,25 @@ enum SystemIslandActivity {
                 attributes: LiveNetSpeedAttributes(interfaceName: "—"),
                 content: .init(state: initialState(), staleDate: nil)
             )
-        } catch let error as ActivityAuthorizationError {
-            log.error("activity request failed: \(String(describing: error), privacy: .public)")
-            return nil
         } catch {
-            log.error("activity request failed: \(error.localizedDescription, privacy: .public)")
+            logRefusal(error)
             return nil
         }
+    }
+
+    /// The case alone ("unsupportedTarget") hides the gate: on 2026-12-28 it
+    /// meant "App does not exist", i.e. a build run from outside the
+    /// Applications folders. The system's own sentences are logged with it.
+    private static func logRefusal(_ error: Error) {
+        let ns = error as NSError
+        var line = "\(String(describing: error)): \(ns.localizedDescription)"
+        if let reason = ns.localizedFailureReason, !ns.localizedDescription.contains(reason) {
+            line += " Reason: \(reason)"
+        }
+        if let suggestion = ns.localizedRecoverySuggestion, !ns.localizedDescription.contains(suggestion) {
+            line += " Suggestion: \(suggestion)"
+        }
+        log.error("activity request failed: \(line, privacy: .public)")
     }
 
     /// Takes a fresh capsule — asked for at launch, after a loss or as a
@@ -144,8 +156,7 @@ enum SystemIslandActivity {
                 guard state == .ended || state == .dismissed else { continue }
                 if activity?.id == targetID {
                     activity = nil
-                    renewalTask?.cancel()
-                    renewalTask = nil
+                    stopRenewing()
                     if desiredActive { capsuleWentAway() }
                 }
                 return
@@ -169,8 +180,8 @@ enum SystemIslandActivity {
     }
 
     /// The screen was unlocked or turned on. macOS refuses a capsule asked
-    /// for while it was not ("Target is not foreground"), so one still owed
-    /// is asked for now instead of when the backoff gets there.
+    /// for while the Mac slept ("Target is not foreground"), so one still
+    /// owed is asked for now instead of when the backoff gets there.
     private static func retryNow() {
         guard desiredActive, !hiddenByPerson, activitiesEnabled, activity == nil else { return }
         scheduleActivationRetry(after: 0)
@@ -203,22 +214,29 @@ enum SystemIslandActivity {
     }
 
     /// Looks at the clock every minute and replaces the capsule once its
-    /// time comes, for as long as NetIsland runs.
+    /// time comes, for as long as NetIsland runs. A run-loop timer, as the
+    /// sampler's: with the person away (the screen locked) the system
+    /// stretched a sleeping task's minute to four and five (measured
+    /// 2026-12-29), while run-loop timers kept their second.
     private static func startRenewing() {
-        guard renewalTask == nil else { return }
-        renewalTask = Task {
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(renewalCheck))
-                if Task.isCancelled { return }
-                await renewIfDue()
-            }
+        guard renewalTimer == nil else { return }
+        let timer = Timer(timeInterval: TimeInterval(renewalCheck), repeats: true) { _ in
+            MainActor.assumeIsolated { renewIfDue() }
         }
+        timer.tolerance = 2
+        RunLoop.main.add(timer, forMode: .common)
+        renewalTimer = timer
+    }
+
+    private static func stopRenewing() {
+        renewalTimer?.invalidate()
+        renewalTimer = nil
     }
 
     /// Asks for the new capsule first. Only when the system granted it does
     /// the old one end; refused, the old one simply stays until the next
     /// try.
-    private static func renewIfDue() async {
+    private static func renewIfDue() {
         guard desiredActive, !hiddenByPerson, let old = activity,
               schedule.shouldRenew(now: Date(), startedAt: startedAt, lastAttempt: lastRenewalAttempt)
         else { return }
@@ -229,7 +247,7 @@ enum SystemIslandActivity {
             return
         }
         adopt(created)
-        await old.end(nil, dismissalPolicy: .immediate)
+        Task { await old.end(nil, dismissalPolicy: .immediate) }
         log.notice("capsule replaced after \(age, format: .fixed(precision: 0)) s")
     }
 
@@ -275,8 +293,7 @@ enum SystemIslandActivity {
         desiredActive = false
         retryTask?.cancel()
         retryTask = nil
-        renewalTask?.cancel()
-        renewalTask = nil
+        stopRenewing()
         stateWatchTask?.cancel()
         stateWatchTask = nil
         let running = activity

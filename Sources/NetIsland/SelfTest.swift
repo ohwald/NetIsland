@@ -610,10 +610,10 @@ enum SelfTest {
             model.noteCapsuleHidden(false)
             model.noteLiveActivitiesAllowed(true)
             check("and told everything is back to normal", !model.capsuleHidden && model.liveActivitiesAllowed)
-            // The screen unlocked or the display came on: macOS refuses a
-            // capsule asked for while it was not, so one still owed is asked
-            // for again at once — unless the person hid it, or macOS has
-            // Live Activities off for the app.
+            // The screen unlocked or the display came on after a sleep:
+            // macOS refuses a capsule asked for while the Mac slept, so one
+            // still owed is asked for again at once — unless the person hid
+            // it, or macOS has Live Activities off for the app.
             var askedAgain = 0
             let savedRetryNow = SystemIslandHook.retryNow
             SystemIslandHook.retryNow = { askedAgain += 1 }

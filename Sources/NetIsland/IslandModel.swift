@@ -400,7 +400,7 @@ final class IslandModel {
     func noteLiveActivitiesAllowed(_ allowed: Bool) { liveActivitiesAllowed = allowed }
 
     /// The screen was unlocked or turned on. macOS refuses a capsule asked
-    /// for while it was not, so one that is still owed is asked for again
+    /// for while the Mac slept, so one that is still owed is asked for again
     /// now — unless the person hid it, or macOS has Live Activities off.
     func notePersonReturned() {
         guard !capsuleHidden, liveActivitiesAllowed else { return }
