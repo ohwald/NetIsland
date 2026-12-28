@@ -211,6 +211,14 @@
 "Wi-Fi network name changed" = "Wi-Fi network name changed";
 "Needs Location permission: macOS only lets an app read the Wi-Fi network name with it." = "Needs Location permission: macOS only lets an app read the Wi-Fi network name with it.";
 
+/* Settings — the capsule, while it is hidden or switched off */
+"Capsule" = "Capsule";
+"Capsule hidden" = "Capsule hidden";
+"Show Again" = "Show Again";
+"The capsule was removed twice in a row, so NetIsland stopped bringing it back." = "The capsule was removed twice in a row, so NetIsland stopped bringing it back.";
+"Live Activities" = "Live Activities";
+"macOS has Live Activities turned off for NetIsland, so the capsule cannot appear." = "macOS has Live Activities turned off for NetIsland, so the capsule cannot appear.";
+
 /* Capsule notices: the word the capsule shows */
 "Recovered" = "Recovered";
 "Hotspot" = "Hotspot";

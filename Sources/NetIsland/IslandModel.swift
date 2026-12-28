@@ -380,6 +380,25 @@ final class IslandModel {
     /// the self-test only looks.
     var onQuitRequested: (() -> Void)?
 
+    /// The person hid the capsule — it went away twice in a row, which the
+    /// system alone does not do. It stays away until they show it again in
+    /// Settings. The capsule's driver reports it.
+    private(set) var capsuleHidden = false
+
+    /// Whether macOS lets NetIsland show a capsule at all: Live Activities
+    /// can be switched off per app in System Settings. The driver reports
+    /// it; true until it says otherwise.
+    private(set) var liveActivitiesAllowed = true
+
+    /// Settings' answer to a hidden capsule.
+    func showCapsuleAgain() {
+        SystemIslandHook.showAgain?()
+    }
+
+    /// What the capsule's driver reports back (SystemIslandHook).
+    func noteCapsuleHidden(_ hidden: Bool) { capsuleHidden = hidden }
+    func noteLiveActivitiesAllowed(_ allowed: Bool) { liveActivitiesAllowed = allowed }
+
     /// Runs what a capsule URL asks for. The capsule has no menu of its own,
     /// so its panel's buttons reach the app only this way. Returns false
     /// when the URL is not one of the capsule's, or asks for something that
@@ -1321,6 +1340,14 @@ final class IslandModel {
         lastSystemIslandPush = Date()
         lastIslandSnapshot = snapshot
         SystemIslandHook.update?(snapshot, sampleTick)
+    }
+
+    /// Pushes what is on screen into the capsule again, changed or not. A
+    /// capsule just asked for starts out empty, and a renewal ends the old
+    /// capsule only once the new one shows the same thing.
+    func refreshSystemIsland() {
+        guard let last = lastIslandSnapshot else { return }
+        SystemIslandHook.update?(last, sampleTick)
     }
 
     private static let sessionTimeFormatter: DateFormatter = {

@@ -116,34 +116,62 @@ enum Snapshot {
     /// activated, so a run does not get in anyone's way.
     private static func capturePanels(to dir: String) async {
         for fixture in PanelFixtures.all {
-            let host = NSHostingView(rootView: PanelPreview(state: fixture.state))
-            // Measured once at its ideal size. With no sizing option,
-            // `fittingSize` is the smallest size the panel can be squeezed
-            // into, which folds two-line rows into one truncated line. The
-            // option goes off again so the view does not resize its window.
-            host.sizingOptions = [.intrinsicContentSize]
-            let size = host.fittingSize
-            host.sizingOptions = []
-            let panel = NSPanel(
-                contentRect: NSRect(x: -10_000, y: -10_000, width: size.width, height: size.height),
-                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-            panel.isOpaque = false
-            panel.backgroundColor = .clear
-            panel.hasShadow = false
-            panel.isReleasedWhenClosed = false
-            panel.contentView = host
-            // A view draws only once its window is ordered in, wherever that is.
-            panel.orderFrontRegardless()
-            try? await Task.sleep(for: .milliseconds(700))
-            host.layoutSubtreeIfNeeded()
-            let path = "\(dir)/\(fixture.name).png"
-            if let image = bitmap(of: host, size: host.bounds.size) {
-                try? image.write(to: URL(fileURLWithPath: path))
-                print("SNAPSHOT \(path) \(Int(host.bounds.width))×\(Int(host.bounds.height))")
-            } else {
-                print("SNAPSHOT panel capture failed \(path)")
+            await drawOffScreen(PanelPreview(state: fixture.state), to: "\(dir)/\(fixture.name).png")
+        }
+        await drawOffScreen(CapsuleSettingsPreview(), to: "\(dir)/settings-capsule.png")
+    }
+
+    /// One view, drawn in a window kept off the screen and saved as a PNG.
+    private static func drawOffScreen<V: View>(_ view: V, to path: String) async {
+        let host = NSHostingView(rootView: view)
+        // Measured once at its ideal size. With no sizing option,
+        // `fittingSize` is the smallest size the view can be squeezed into,
+        // which folds two-line rows into one truncated line. The option goes
+        // off again so the view does not resize its window.
+        host.sizingOptions = [.intrinsicContentSize]
+        let size = host.fittingSize
+        host.sizingOptions = []
+        let panel = NSPanel(
+            contentRect: NSRect(x: -10_000, y: -10_000, width: size.width, height: size.height),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        // A view draws only once its window is ordered in, wherever that is.
+        panel.orderFrontRegardless()
+        try? await Task.sleep(for: .milliseconds(700))
+        host.layoutSubtreeIfNeeded()
+        if let image = bitmap(of: host, size: host.bounds.size) {
+            try? image.write(to: URL(fileURLWithPath: path))
+            print("SNAPSHOT \(path) \(Int(host.bounds.width))×\(Int(host.bounds.height))")
+        } else {
+            print("SNAPSHOT capture failed \(path)")
+        }
+        panel.close()
+    }
+
+    /// Settings' Display tab as it looks while the capsule is hidden and
+    /// Live Activities are off — the only two states its capsule section has.
+    private struct CapsuleSettingsPreview: View {
+        var body: some View {
+            Form {
+                Section("Speeds") {
+                    SpeedUnitPicker()
+                    RefreshIntervalPicker()
+                }
+                Section("Capsule") {
+                    CapsuleStatusSettings(hidden: true, liveActivitiesAllowed: false)
+                }
+                Section("Capsule notices") {
+                    CapsuleNoticeSettings()
+                }
             }
-            panel.close()
+            .formStyle(.grouped)
+            .frame(width: 520)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .environment(\.colorScheme, .dark)
         }
     }
 

@@ -586,6 +586,24 @@ enum SelfTest {
             model.handle(CapsuleAction.copyAddress("ipv4").url(token: token))
             check("a copy from the panel's address row reaches the capsule, and that row reads Copied",
                   lastSnapshot?.panel?.copied == "ipv4")
+            // A capsule just asked for starts out empty: the driver has the
+            // app push what is on screen again, changed or not.
+            var repushed = 0
+            SystemIslandHook.update = { _, _ in repushed += 1 }
+            model.refreshSystemIsland()
+            check("a renewed capsule gets the content on screen pushed again, without a new sample and without asking for a capsule",
+                  repushed == 1 && capsuleRequests == 0, "pushes=\(repushed)")
+            model.showCapsuleAgain()
+            check("asking to show the capsule again never reports one hidden when no capsule was",
+                  !model.capsuleHidden)
+            // Settings shows its capsule section only on the driver's word.
+            model.noteCapsuleHidden(true)
+            model.noteLiveActivitiesAllowed(false)
+            check("Settings can be told the capsule is hidden and Live Activities are off",
+                  model.capsuleHidden && !model.liveActivitiesAllowed)
+            model.noteCapsuleHidden(false)
+            model.noteLiveActivitiesAllowed(true)
+            check("and told everything is back to normal", !model.capsuleHidden && model.liveActivitiesAllowed)
 
             SystemIslandHook.update = savedUpdate
 

@@ -18,6 +18,12 @@ struct SettingsView: View {
                     SpeedUnitPicker()
                     RefreshIntervalPicker()
                 }
+                // Only while there is something to do about the capsule.
+                if IslandModel.shared.capsuleHidden || !IslandModel.shared.liveActivitiesAllowed {
+                    Section("Capsule") {
+                        CapsuleStatusSettings()
+                    }
+                }
                 Section("Capsule notices") {
                     CapsuleNoticeSettings()
                 }
@@ -115,6 +121,37 @@ struct RefreshIntervalPicker: View {
 /// Which network changes the capsule announces: a symbol and a word in
 /// place of the speeds, for a few seconds. Offline is not a switch — it is
 /// the capsule's state for as long as the network is down.
+/// The two states Settings is the only way out of, each shown only while it
+/// is true: the capsule hidden by the person, and Live Activities switched
+/// off for the app in System Settings.
+struct CapsuleStatusSettings: View {
+    var hidden = IslandModel.shared.capsuleHidden
+    var liveActivitiesAllowed = IslandModel.shared.liveActivitiesAllowed
+
+    var body: some View {
+        if hidden {
+            LabeledContent("Capsule hidden") {
+                Button("Show Again") { IslandModel.shared.showCapsuleAgain() }
+            }
+            Text("The capsule was removed twice in a row, so NetIsland stopped bringing it back.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        if !liveActivitiesAllowed {
+            LabeledContent("Live Activities") {
+                Button("Open System Settings…") {
+                    NSWorkspace.shared.open(
+                        URL(string: "x-apple.systempreferences:com.apple.Lock-Screen-Settings.extension")!
+                    )
+                }
+            }
+            Text("macOS has Live Activities turned off for NetIsland, so the capsule cannot appear.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
 struct CapsuleNoticeSettings: View {
     @AppStorage("noticeRecovered") private var recovered = true
     @AppStorage("noticeBearerChanged") private var bearerChanged = true

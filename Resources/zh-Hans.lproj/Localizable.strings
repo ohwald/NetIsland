@@ -219,6 +219,14 @@
 "Wi-Fi network name changed" = "Wi-Fi 名称变化";
 "Needs Location permission: macOS only lets an app read the Wi-Fi network name with it." = "需要定位权限：macOS 只允许获得定位权限的应用读取 Wi-Fi 名称。";
 
+/* 设置 — 胶囊被隐藏或被关闭时 */
+"Capsule" = "胶囊";
+"Capsule hidden" = "胶囊已隐藏";
+"Show Again" = "重新显示";
+"The capsule was removed twice in a row, so NetIsland stopped bringing it back." = "胶囊被连续两次移除，NetIsland 不再自动把它显示回来。";
+"Live Activities" = "实时活动";
+"macOS has Live Activities turned off for NetIsland, so the capsule cannot appear." = "macOS 已关闭 NetIsland 的实时活动，胶囊无法显示。";
+
 /* 胶囊提醒：胶囊上显示的短词 */
 "Recovered" = "已恢复";
 "Hotspot" = "热点";

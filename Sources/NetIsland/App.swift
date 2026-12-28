@@ -94,9 +94,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             SystemIslandHook.activate = { SelfTest.noteCapsuleRequest() }
             SystemIslandHook.deactivate = {}
             SystemIslandHook.update = { _, _ in }
+            SystemIslandHook.refresh = {}
+            SystemIslandHook.showAgain = {}
         } else {
             SystemIslandHook.activate?()
         }
+        // What the capsule's driver reports back, for Settings to explain.
+        SystemIslandHook.hiddenChanged = { IslandModel.shared.noteCapsuleHidden($0) }
+        SystemIslandHook.enabledChanged = { IslandModel.shared.noteLiveActivitiesAllowed($0) }
         SettingsOpener.installHost()
         let model = IslandModel.shared
         model.onQuitRequested = { NSApp.terminate(nil) }
