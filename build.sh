@@ -201,10 +201,12 @@ if [[ -d "$activity_src" ]]; then
   if (( ok )); then
     # Fixed version, not a timestamp: chronod caches descriptors per version
     # and a churning number keeps the extension in a refetch loop. Bump by
-    # hand whenever the appex's Info.plist content changes — chronod keys
-    # its record on the version and re-reads nothing on a same-version
-    # rebuild (seen live 27.3: stale record answered plist checks).
-    sed -e "s/__BUILD__/2/" "$activity_dir/NetIslandActivity-Info.plist" \
+    # hand whenever the extension's views or Info.plist change: chronod keys
+    # its record on the version, re-reads nothing on a same-version rebuild
+    # (seen live 27.3: stale record answered plist checks), and the system
+    # may keep showing what it rendered for that version. 3: the capsule's
+    # panel.
+    sed -e "s/__BUILD__/3/" "$activity_dir/NetIslandActivity-Info.plist" \
       > "$appex/Contents/Info.plist"
     # The store requires the extension to carry the app's version and build
     # numbers (altool 90473).

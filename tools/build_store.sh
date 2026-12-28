@@ -4,8 +4,9 @@
 #
 # The store build differs from the direct release: APP_STORE compiles out the
 # self-updater and the nettop sampler, the app is signed with
-# NetIsland-entitlements.plist (App Sandbox plus what the two optional
-# features need), and both bundles carry PrivacyInfo.xcprivacy.
+# NetIsland-entitlements.plist (App Sandbox plus what the optional features
+# need, Location among them for the Wi-Fi network name), and both bundles
+# carry PrivacyInfo.xcprivacy.
 #
 # Usage: tools/build_store.sh [--pkg]
 #   VERSION=0.7                 marketing version (default 0.1)
@@ -85,7 +86,10 @@ chmod -R go+rX,go-w "$app"
 
 echo "==> verify what the store would receive"
 codesign --verify --deep --strict "$app"
-for key in app-sandbox network.client files.user-selected.read-write; do
+# personal-information.location: a sandboxed app is asked for Location
+# permission only with this entitlement, and without the permission macOS
+# hands out no Wi-Fi network name.
+for key in app-sandbox network.client files.user-selected.read-write personal-information.location; do
   codesign -d --entitlements - "$app" | grep -q "com.apple.security.$key" \
     || { echo "missing entitlement: $key"; exit 1; }
 done

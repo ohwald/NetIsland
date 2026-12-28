@@ -1,42 +1,40 @@
 # NetIsland on the Mac App Store
 
-Status as of 2026-12-27. The direct (Developer ID, notarized) release keeps
+Status as of 2026-12-28. The direct (Developer ID, notarized) release keeps
 self-updating through GitHub Releases. The App Store edition is the same app
 with the sandbox on and the few features the sandbox forbids removed.
 
 ## What the App Sandbox does to this app — measured, not assumed
 
-Each row was run on this Mac (macOS 27.3, Developer ID signed store build)
-with `com.apple.security.app-sandbox` plus the two optional-feature
-entitlements. The build used is the one `tools/build_store.sh` produces.
+Each row was run on this Mac (macOS 27.3) with `com.apple.security.app-sandbox`
+plus the store build's entitlements: network client, user-selected files, and
+(since 2026-12-28) Location, which a sandboxed app needs even to be asked
+for the Wi-Fi network name. The build used is the one `tools/build_store.sh`
+produces; the self-test rows are from `NI_SANDBOX=1 tools/selftest.sh`.
 
 | Area | In the sandbox | Evidence |
 | --- | --- | --- |
 | Interface byte counters (`sysctl`) | Works | `counters carry traffic` passes in the self-test |
 | Window list (`CGWindowListCopyWindowInfo`) | **Works** — other apps' windows, bounds, layer, and owner names are returned. Fullscreen detection is unaffected. | A bundled probe: `CGWindowList: 12 on-screen windows, own = 0, layer0 = 6` including Chrome and Window Server |
-| **Accessibility reads of other apps** | **Blocked.** `AXUIElementCopyAttributeValue` returns `-25204` (`cannotComplete`) although `AXIsProcessTrusted()` is `true`, for the frontmost app and for MenuBarAgent, in two different bundle locations. | Self-test emits `frontmost Snipaste AXTitle status=-25204; MenuBarAgent AXWindows status=-25204`, where the non-sandboxed build gets `0` |
-| External tool that needs a daemon (`ipconfig`) | Blocked: exits 1 with no output | Same probe |
+| Accessibility reads of other apps | **Blocked.** `AXUIElementCopyAttributeValue` returns `-25204` (`cannotComplete`) although `AXIsProcessTrusted()` is `true`. | Measured 2026-12-27. Nothing uses it any more: the notch window and the menu-bar dodging that needed it are gone. |
+| External tool that needs a daemon (`ipconfig`) | Blocked: exits 1 with no output | The self-test skips the `ipconfig` cross-check in the sandbox and says so |
 | External tool that only transforms files (`ditto`) | Works | The diagnostics zip is written in the sandboxed self-test |
 | `~/Library/Logs/DiagnosticReports` | **Denied** in both the container and the real home path | Probe: `list …: DENIED` |
 | CoreWLAN (RSSI, noise, channel, Tx rate) | **Works** | Probe: `rssi: -49, noise: -90, txRate: 648.0, channel: 36` |
-| Wi-Fi SSID | `nil` unless Location is granted; same outside the sandbox | Probe: `ssid: nil` |
+| Wi-Fi SSID | `nil` unless Location is granted; same outside the sandbox | Probe: `ssid: nil`. With the Location entitlement and a grant, not yet measured on a real install. |
 | `/tmp` read and write | Denied; the app's home is its container | Probe: `list /tmp: DENIED`, `write /tmp: DENIED` |
-| Live Activities (Dynamic Island) | `ActivityAuthorizationInfo().areActivitiesEnabled == true` | Self-test emit in the sandboxed run |
-| Settings, usage ledger, card, notifications, launch at login, global hotkey | Self-test passes | 124 of 127 checks passed before the sandbox-aware checks were added; the remaining three failures were exactly the AX and `ipconfig` cases below |
+| Live Activities | `ActivityAuthorizationInfo().areActivitiesEnabled == true` | Self-test emit in the sandboxed run |
+| Settings, usage ledger, the capsule's payload and notices, notifications, launch at login | Self-test passes | 98 of 98 checks in the sandboxed self-test (2026-12-28). The direct build has 102: two are the updater's, one cycles the breakdown tabs that the store build pins to Route, and one is the `ipconfig` cross-check the sandbox skips. |
 
 No sandbox denial is recorded in the unified log in this environment; the
 rows above come from return values, not from log messages.
 
 ## What the store edition therefore does not offer
 
-- **Icon dodging and overflow hiding.** Both depend on Accessibility reads
-  of other apps, which the sandbox refuses. The toggles are replaced by a
-  note in Settings (`StoreSandboxNote`), so there is no control that does
-  nothing. The island keeps its safe layout, and the Dynamic Island capsule
-  is unaffected because the system renders it.
-- **Per-app, per-domain, and per-protocol traffic breakdown.** Already
-  compiled out by `APP_STORE=1`: `nettop` needs process information the
-  sandbox denies. The Route/Geo lens stays.
+- **Per-app, per-domain, and per-protocol traffic breakdown.** Compiled out
+  by `APP_STORE=1`: `nettop` needs process information the sandbox denies.
+  The Route breakdown stays; the capsule's panel shows no tab bar without
+  the others, so no tab is a dead end.
 - **Self-update.** Forbidden by guideline 2.4.5(vii). `APP_STORE=1` compiles
   out `UpdateCenter` and never writes a feed URL; updates come from the App
   Store.
@@ -45,8 +43,8 @@ rows above come from return values, not from log messages.
   no crashes.
 
 Everything else is unchanged: counters, window-list fullscreen detection,
-the card, usage history, units, local notifications, launch at login, the
-global hotkey, and the Dynamic Island capsule.
+the capsule and its panel, usage history, units, local notifications, launch
+at login, and the Wi-Fi details.
 
 ## Building
 
@@ -66,29 +64,41 @@ tools/build_store.sh --pkg
 - `MAS_SIGN_IDENTITY=…` overrides the app signing identity.
 - `MAS_INSTALLER_IDENTITY=…` overrides the package signing identity.
 
-The script verifies the entitlements are present, the privacy manifest is in
-the bundle, there is no update feed URL and no updater code, and the
-signature is valid.
+The script verifies the entitlements are present (App Sandbox, network
+client, user-selected files, Location), the privacy manifest is in the
+bundle, there is no update feed URL and no updater code, and the signature
+is valid.
+
+`NetIsland-entitlements.plist` carries Location since 2026-12-28: a sandboxed
+app is asked for Location permission only with that entitlement, and macOS
+hands out no Wi-Fi network name without the permission. Location is in the
+class of unrestricted entitlements, so the profile did not change; App Store
+Connect's validation at upload is the final word.
 
 ### Testing the sandboxed build
 
-`tools/selftest.sh` supports `NI_APP=<bundle>` and `NI_RESULT=<file>`. A
-sandboxed app cannot write its result file to `/tmp`, so sign a **test copy**
-with a temporary exception for that one path, then run it:
-
 ```sh
-codesign --force --options runtime \
-  --entitlements /tmp/test-entitlements.plist \
-  --sign "Developer ID Application: …" .build/store/NetIsland.app
-NI_APP="$PWD/.build/store/NetIsland.app" tools/selftest.sh
+NI_SANDBOX=1 NI_APP="$PWD/.build/store/NetIsland.app" tools/selftest.sh
 ```
 
-The test entitlements are `NetIsland-entitlements.plist` plus
-`com.apple.security.temporary-exception.files.absolute-path.read-write` with
-`/tmp/NetIsland-selftest-result.txt` and
-`/private/tmp/NetIsland-selftest-result.txt`. Ship the store entitlements
-only, never the exception. The self-test skips the `ipconfig` cross-check in
-the sandbox and asserts the AX reads stay empty instead of answering.
+`NI_SANDBOX=1` makes the run test the sandbox as the sandbox has it. The
+script copies the bundle to a hermetic copy (`tools/hermetic-copy.sh`: its own
+bundle identifier, `com.nux.netisland.automation`, so its own container and
+Settings domain) and signs that copy ad hoc with `NetIsland-entitlements.plist`
+plus one temporary exception, for the result file alone (both spellings of
+its path). macOS creates the copy's container, `~/Library/Containers/
+com.nux.netisland.automation`, on the first run. Without `NI_SANDBOX=1` the
+copy is signed with no entitlements at all and runs outside the sandbox,
+whatever the build was signed with — that is right for a direct build and
+proves nothing about a store build.
+
+Ship the store entitlements only, never the exception. In the sandbox the
+self-test skips the `ipconfig` cross-check and says so. To confirm a run was
+sandboxed, look for that `SKIP` line in the result file.
+
+Reading the Wi-Fi network name with Location granted has not been measured
+inside the sandbox: it needs a real install of the store build and a person
+answering the prompt.
 
 ### Uploading
 
@@ -164,14 +174,15 @@ either.
 3. **Metadata**: description, subtitle (≤ 30), keywords (≤ 100 bytes),
    promotional text (≤ 170), at least one 16:10 screenshot (1280×800,
    1440×900, 2560×1600, or 2880×1800, no alpha), in English and Chinese.
-4. **Questionnaires**: app privacy (no data collected), age rating, export
-   compliance (`ITSAppUsesNonExemptEncryption` is already `false` in
-   `Info.plist.in`).
-5. **Notes for Review** (guideline 2.3.1(a)): the Dynamic Island capsule and
-   the notch window, the optional Location prompt used only to show the Wi-Fi
-   network name, the optional HTTPS endpoint the user types in, and that the
-   store build omits icon avoidance and the traffic breakdown because of the
-   sandbox.
+4. **Questionnaires**: app privacy (no data collected; the app asks for
+   Location permission but never reads the location — decide before the next
+   upload whether the label must say so), age rating, export compliance
+   (`ITSAppUsesNonExemptEncryption` is already `false` in `Info.plist.in`).
+5. **Notes for Review** (guideline 2.3.1(a)): the Live Activity capsule in
+   the menu bar and the panel under it, the optional Location prompt used
+   only to show the Wi-Fi network name, the optional HTTPS endpoint the user
+   types in, and that the store build omits the per-app traffic breakdown
+   because of the sandbox.
 6. **TestFlight first** (the plan in `docs/ROADMAP.md`): internal testers
    need no Beta review; the first external build goes through Beta App
    Review. Builds expire after 90 days.
