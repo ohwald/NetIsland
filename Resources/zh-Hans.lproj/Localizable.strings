@@ -77,7 +77,6 @@
 "Down" = "下载";
 "Up" = "上传";
 "Now" = "现在";
-"Off" = "关";
 "Cancel" = "取消";
 "Restart session stats?" = "重新开始本次统计？";
 "RTT %@" = "RTT %@";
@@ -146,6 +145,7 @@
 "Endpoint template" = "端点模板";
 "Use an https:// URL containing {ip} or ending with /." = "请输入包含 {ip} 或以 / 结尾的 https:// 地址。";
 "Sends connected peer IPs to this HTTPS URL. Responses stay in memory only." = "会将当前连接的目标 IP 发往该 HTTPS 地址，响应仅存内存。";
+"Off" = "关";
 
 /* 速率单位、刷新间隔与按需采集 */
 "Speed unit" = "速率单位";
@@ -205,6 +205,19 @@
 "More" = "更多";
 "Any HTTPS JSON endpoint returning ip, city and country_code fields works." = "支持任何返回 ip、city 和 country_code 字段的 HTTPS JSON 接口。";
 "Version" = "版本";
+
+/* 设置 — 胶囊提醒 */
+"Capsule notices" = "胶囊提醒";
+"Network is back" = "网络恢复";
+"Network changed (Wi-Fi, Ethernet, hotspot)" = "网络切换（Wi-Fi、以太网、热点）";
+"VPN disconnected" = "VPN 断开";
+"Wi-Fi network name changed" = "Wi-Fi 名称变化";
+"Needs Location permission: macOS only lets an app read the Wi-Fi network name with it." = "需要定位权限：macOS 只允许获得定位权限的应用读取 Wi-Fi 名称。";
+
+/* 胶囊提醒：胶囊上显示的短词 */
+"Recovered" = "已恢复";
+"Hotspot" = "热点";
+"VPN Dropped" = "VPN 断开";
 
 /* 系统版本过低时的提示 */
 "NetIsland needs macOS 27.3 or later" = "NetIsland 需要 macOS 27.3 或更高版本";

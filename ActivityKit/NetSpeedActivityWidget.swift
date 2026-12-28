@@ -115,62 +115,57 @@ struct NetSpeedLiveActivity: Widget {
             } compactLeading: {
                 // ONE HStack child per compact region (macOS stacks separate
                 // children vertically inside the pill).
-                if context.state.offline {
-                    HStack(spacing: 0) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(IslandTokens.warning)
+                HStack(spacing: 0) {
+                    if let mark = CapsuleMark(context.state) {
+                        mark.symbol
+                    } else {
+                        HStack(spacing: 2) {
+                            Text("↓")
+                                .font(IslandTokens.compactArrowFont)
+                                .foregroundStyle(IslandTokens.arrowInk)
+                            Text(context.state.pillDown)
+                                .font(IslandTokens.compactValueFont)
+                                .monospacedDigit()
+                                .foregroundStyle(IslandTokens.ink)
+                                .contentTransition(.identity)
+                                .fixedSize(horizontal: true, vertical: false)
+                            Text(context.state.shortDownUnit)
+                                .font(IslandTokens.compactUnitFont)
+                                .foregroundStyle(IslandTokens.secondary)
+                                .contentTransition(.identity)
+                        }
+                        .transaction { $0.animation = nil }
+                        .frame(width: IslandTokens.compactSlotWidth, alignment: .trailing)
                     }
-                } else {
-                    HStack(spacing: 2) {
-                        Text("↓")
-                            .font(IslandTokens.compactArrowFont)
-                            .foregroundStyle(IslandTokens.arrowInk)
-                        Text(context.state.pillDown)
-                            .font(IslandTokens.compactValueFont)
-                            .monospacedDigit()
-                            .foregroundStyle(IslandTokens.ink)
-                            .contentTransition(.identity)
-                            .fixedSize(horizontal: true, vertical: false)
-                        Text(context.state.shortDownUnit)
-                            .font(IslandTokens.compactUnitFont)
-                            .foregroundStyle(IslandTokens.secondary)
-                            .contentTransition(.identity)
-                    }
-                    .transaction { $0.animation = nil }
-                    .frame(width: IslandTokens.compactSlotWidth, alignment: .trailing)
                 }
             } compactTrailing: {
-                if context.state.offline {
-                    HStack(spacing: 0) {
-                        Text("Off")
-                            .font(IslandTokens.compactValueFont)
-                            .foregroundStyle(IslandTokens.secondary)
+                HStack(spacing: 0) {
+                    if let mark = CapsuleMark(context.state) {
+                        mark.word
+                    } else {
+                        HStack(spacing: 2) {
+                            Text("↑")
+                                .font(IslandTokens.compactArrowFont)
+                                .foregroundStyle(IslandTokens.arrowInk)
+                            Text(context.state.pillUp)
+                                .font(IslandTokens.compactValueFont)
+                                .monospacedDigit()
+                                .foregroundStyle(IslandTokens.ink)
+                                .contentTransition(.identity)
+                                .fixedSize(horizontal: true, vertical: false)
+                            Text(context.state.shortUpUnit)
+                                .font(IslandTokens.compactUnitFont)
+                                .foregroundStyle(IslandTokens.secondary)
+                                .contentTransition(.identity)
+                        }
+                        .transaction { $0.animation = nil }
+                        .frame(width: IslandTokens.compactSlotWidth, alignment: .leading)
                     }
-                } else {
-                    HStack(spacing: 2) {
-                        Text("↑")
-                            .font(IslandTokens.compactArrowFont)
-                            .foregroundStyle(IslandTokens.arrowInk)
-                        Text(context.state.pillUp)
-                            .font(IslandTokens.compactValueFont)
-                            .monospacedDigit()
-                            .foregroundStyle(IslandTokens.ink)
-                            .contentTransition(.identity)
-                            .fixedSize(horizontal: true, vertical: false)
-                        Text(context.state.shortUpUnit)
-                            .font(IslandTokens.compactUnitFont)
-                            .foregroundStyle(IslandTokens.secondary)
-                            .contentTransition(.identity)
-                    }
-                    .transaction { $0.animation = nil }
-                    .frame(width: IslandTokens.compactSlotWidth, alignment: .leading)
                 }
             } minimal: {
-                if context.state.offline {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(IslandTokens.warning)
+                // The limited-width circle has room for the mark alone.
+                if let mark = CapsuleMark(context.state) {
+                    mark.symbol
                 } else {
                     HStack(spacing: 1) {
                         Text(context.state.minimalArrow ?? "↓")
@@ -188,6 +183,76 @@ struct NetSpeedLiveActivity: Widget {
             }
             .keylineTint(IslandTokens.keyline)
         }
+    }
+}
+
+/// What the capsule shows when it shows no speeds: the offline mark, which
+/// stays until the network is back, or a notice the app sends for a few
+/// seconds. Offline wins over a notice. Meaning never rides on colour
+/// alone: every mark has a symbol and a word, except in the minimal circle,
+/// which keeps the symbol.
+@available(macOS 27.3, *)
+private struct CapsuleMark {
+    private static let triangle = "exclamationmark.triangle.fill"
+
+    private enum Ink {
+        /// Orange, for what needs attention.
+        case warning
+        /// Dim, for a state that stays: offline.
+        case calm
+        case primary
+
+        var color: Color {
+            switch self {
+            case .warning: IslandTokens.warning
+            case .calm: IslandTokens.secondary
+            case .primary: IslandTokens.ink
+            }
+        }
+    }
+
+    private let symbolName: String
+    private let text: String
+    private let symbolInk: Ink
+    private let wordInk: Ink
+
+    init?(_ state: LiveActivityState) {
+        if state.offline {
+            symbolName = Self.triangle
+            text = String(localized: "Offline")
+            symbolInk = .warning
+            // It stays until the network is back; a loud word would shout all day.
+            wordInk = .calm
+        } else if let notice = state.notice {
+            text = notice.word
+            switch notice.kind {
+            case "recovered": symbolName = "checkmark"
+            // A hotspot is metered: the triangle, not the switch arrows.
+            case "bearer": symbolName = notice.warning ? Self.triangle : "arrow.left.arrow.right"
+            case "wifi": symbolName = "wifi"
+            case "vpn": symbolName = Self.triangle
+            default: return nil
+            }
+            symbolInk = notice.warning ? .warning : .primary
+            wordInk = notice.warning ? .warning : .primary
+        } else {
+            return nil
+        }
+    }
+
+    var symbol: some View {
+        Image(systemName: symbolName)
+            .font(.system(size: symbolName == Self.triangle ? 10 : 11, weight: .semibold))
+            .foregroundStyle(symbolInk.color)
+    }
+
+    var word: some View {
+        Text(text)
+            .font(IslandTokens.compactValueFont)
+            .monospacedDigit()
+            .foregroundStyle(wordInk.color)
+            .lineLimit(1)
+            .frame(maxWidth: 110, alignment: .leading)
     }
 }
 

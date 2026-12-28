@@ -12,13 +12,31 @@ public enum CapsuleNotice: Equatable, Sendable {
     /// The VPN tunnel that carried traffic is gone.
     case vpnDropped
 
-    /// The compact capsule's word. `wifiRenamed` carries its own.
+    /// The capsule's word. `wifiRenamed` carries its own, a network name;
+    /// every other word is a localization key, which the app translates
+    /// before the payload carries it.
     public var word: String {
         switch self {
         case .recovered: "Recovered"
         case .bearerChanged(let bearer): bearer.noticeWord
         case .wifiRenamed(let name): name
         case .vpnDropped: "VPN Dropped"
+        }
+    }
+
+    /// True when `word` is a Wi-Fi network name, to show as it is.
+    public var wordIsNetworkName: Bool {
+        if case .wifiRenamed = self { true } else { false }
+    }
+
+    /// The payload's machine value for this notice — what the capsule's
+    /// views pick their icon by: "recovered", "bearer", "wifi" or "vpn".
+    public var payloadKind: String {
+        switch self {
+        case .recovered: "recovered"
+        case .bearerChanged: "bearer"
+        case .wifiRenamed: "wifi"
+        case .vpnDropped: "vpn"
         }
     }
 

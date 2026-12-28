@@ -110,6 +110,37 @@ struct NetworkInsightsTests {
         #expect(vpn.vpnPercent == 0)
     }
 
+    @Test("A tunnel that leaves the interface list is no longer active")
+    func vpnTunnelClearsWhenItDisappears() {
+        var vpn = VPNSplitTracker()
+        let before = [
+            InterfaceCounters(name: "en0", bytesIn: 1000, bytesOut: 0),
+            InterfaceCounters(name: "utun4", bytesIn: 500, bytesOut: 0),
+        ]
+        let moving = [
+            InterfaceCounters(name: "en0", bytesIn: 2000, bytesOut: 0),
+            InterfaceCounters(name: "utun4", bytesIn: 1500, bytesOut: 0),
+        ]
+        vpn.record(previous: before, now: moving)
+        #expect(vpn.activeTunnel == "utun4")
+
+        // Idle, but still connected: the tunnel stays the active one.
+        let idle = [
+            InterfaceCounters(name: "en0", bytesIn: 3000, bytesOut: 0),
+            InterfaceCounters(name: "utun4", bytesIn: 1500, bytesOut: 0),
+        ]
+        vpn.record(previous: moving, now: idle)
+        #expect(vpn.activeTunnel == "utun4")
+
+        // Gone from the list: the VPN hung up. What the tunnel carried
+        // this session is still counted.
+        let gone = [InterfaceCounters(name: "en0", bytesIn: 4000, bytesOut: 0)]
+        vpn.record(previous: idle, now: gone)
+        #expect(vpn.activeTunnel == nil)
+        #expect(vpn.vpnBytes == 1000)
+        #expect(vpn.vpnPercent == 33)
+    }
+
     @Test func nettopParserAndSessionDeltas() {
         let sample1 = """
         ,bytes_in,bytes_out,

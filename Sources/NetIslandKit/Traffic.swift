@@ -33,7 +33,11 @@ public struct InterfaceSpeed: Sendable, Equatable {
         name.hasPrefix("lo") || name.hasPrefix("awdl") || name.hasPrefix("llw")
     }
 
-    public var isVPN: Bool {
+    public var isVPN: Bool { Self.isVPN(named: name) }
+
+    /// VPN tunnel interface name prefixes. `tun` and `tap` are not utun:
+    /// they cover third-party tunnel drivers.
+    public static func isVPN(named name: String) -> Bool {
         name.hasPrefix("utun") || name.hasPrefix("ipsec") || name.hasPrefix("ppp")
             || name.hasPrefix("tun") || name.hasPrefix("tap")
     }

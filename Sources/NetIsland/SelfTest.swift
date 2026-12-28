@@ -486,6 +486,72 @@ enum SelfTest {
             check("unsolicited reset URL is ignored without prompt",
                   model.totalsIn == beforeUnsolicitedURL)
 
+            // Capsule notices: the wiring. The rules are table-tested in Kit
+            // (CapsuleNoticeTests); here a hint must reach the capsule the
+            // moment the rules produce one, leave after its hold, and never
+            // outstay offline or a pause.
+            let savedNoticeConfig = model.noticeConfig
+            model.setNoticeConfig(CapsuleNoticeConfig(), persist: false)
+            check("capsule notices default on for a recovery and a network change, off for a VPN drop and a Wi-Fi name",
+                  model.noticeConfig.recovered && model.noticeConfig.bearerChanged
+                      && !model.noticeConfig.vpnDropped && !model.noticeConfig.wifiRenamed)
+            model.rebaselineCapsuleNotices()
+            model.setNetworkPath(satisfied: true, bearer: .wifi)
+            model.apply(previous: idleNow, now: busy, elapsed: 1)
+            check("a baseline sample announces nothing",
+                  model.capsuleNotice == nil && lastSnapshot?.notice == nil,
+                  String(describing: lastSnapshot?.notice))
+            model.setNetworkPath(satisfied: true, bearer: .ethernet)
+            check("a network change reaches the capsule at once, as its name",
+                  model.capsuleNotice == .bearerChanged(.ethernet)
+                      && lastSnapshot?.notice?.kind == "bearer"
+                      && lastSnapshot?.notice?.word == String(localized: "Ethernet")
+                      && lastSnapshot?.notice?.warning == false,
+                  String(describing: lastSnapshot?.notice))
+            model.setNetworkPath(satisfied: false, bearer: .offline)
+            check("going offline takes the hint off: offline is the capsule's state, not a hint",
+                  model.capsuleNotice == nil && lastSnapshot?.notice == nil && lastSnapshot?.offline == true)
+            model.rebaselineCapsuleNotices()
+            model.apply(previous: idleNow, now: idleNow, elapsed: 1)
+            model.setNetworkPath(satisfied: true, bearer: .wifi)
+            check("coming back on the same network is a recovery",
+                  model.capsuleNotice == .recovered && lastSnapshot?.notice?.kind == "recovered",
+                  String(describing: lastSnapshot?.notice))
+            var hintGone = false
+            for _ in 0..<100 {
+                if model.capsuleNotice == nil { hintGone = true; break }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            check("the hint leaves after its hold, and the capsule is told",
+                  hintGone && lastSnapshot?.notice == nil)
+
+            // A VPN: two samples with the tunnel arm it; then the tunnel
+            // leaves the interface list. Silent while its notice is off.
+            model.rebaselineCapsuleNotices()
+            model.apply(previous: idleNow, now: vpn, elapsed: 1)
+            model.apply(previous: vpn, now: tunnel, elapsed: 1)
+            model.apply(previous: tunnel, now: busy, elapsed: 1)
+            check("a VPN drop is silent while its notice is off", model.capsuleNotice == nil)
+            model.setNoticeConfig(
+                CapsuleNoticeConfig(recovered: false, bearerChanged: false, vpnDropped: true), persist: false)
+            model.rebaselineCapsuleNotices()
+            model.apply(previous: idleNow, now: vpn, elapsed: 1)
+            model.apply(previous: vpn, now: tunnel, elapsed: 1)
+            check("a VPN that goes idle but stays connected is not a drop", model.capsuleNotice == nil)
+            model.apply(previous: tunnel, now: busy, elapsed: 1)
+            check("a dropped VPN reaches the capsule when its notice is on, as a warning",
+                  model.capsuleNotice == .vpnDropped && lastSnapshot?.notice?.kind == "vpn"
+                      && lastSnapshot?.notice?.word == String(localized: "VPN Dropped")
+                      && lastSnapshot?.notice?.warning == true,
+                  String(describing: lastSnapshot?.notice))
+            model.noteSampleGap()
+            check("a pause takes the hint off and forgets what the capsule knew",
+                  model.capsuleNotice == nil && lastSnapshot?.notice == nil)
+            model.setNoticeConfig(savedNoticeConfig, persist: false)
+            check("SF Symbols the capsule shows exist",
+                  ["exclamationmark.triangle.fill", "checkmark", "arrow.left.arrow.right", "wifi"].allSatisfy {
+                      NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil })
+
             SystemIslandHook.update = savedUpdate
 
             // The update pipeline's pure core, with a throwaway key —

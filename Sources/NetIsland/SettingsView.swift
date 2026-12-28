@@ -18,6 +18,9 @@ struct SettingsView: View {
                     SpeedUnitPicker()
                     RefreshIntervalPicker()
                 }
+                Section("Capsule notices") {
+                    CapsuleNoticeSettings()
+                }
             }
             .formStyle(.grouped)
             .fitsContent(max: 680)
@@ -106,6 +109,40 @@ struct RefreshIntervalPicker: View {
         .onChange(of: interval) { _, newValue in
             IslandModel.shared.setRefreshInterval(RefreshInterval.resolved(newValue))
         }
+    }
+}
+
+/// Which network changes the capsule announces: a symbol and a word in
+/// place of the speeds, for a few seconds. Offline is not a switch — it is
+/// the capsule's state for as long as the network is down.
+struct CapsuleNoticeSettings: View {
+    @AppStorage("noticeRecovered") private var recovered = true
+    @AppStorage("noticeBearerChanged") private var bearerChanged = true
+    @AppStorage("noticeVPNDropped") private var vpnDropped = false
+    @AppStorage("noticeWiFiRenamed") private var wifiRenamed = false
+
+    var body: some View {
+        Toggle("Network is back", isOn: $recovered)
+            .onChange(of: recovered) { _, _ in apply() }
+        Toggle("Network changed (Wi-Fi, Ethernet, hotspot)", isOn: $bearerChanged)
+            .onChange(of: bearerChanged) { _, _ in apply() }
+        Toggle("VPN disconnected", isOn: $vpnDropped)
+            .onChange(of: vpnDropped) { _, _ in apply() }
+        Toggle("Wi-Fi network name changed", isOn: $wifiRenamed)
+            .help("Needs Location permission: macOS only lets an app read the Wi-Fi network name with it.")
+            .onChange(of: wifiRenamed) { _, on in
+                apply()
+                // Asked for here, on this switch, and nowhere else.
+                if on, !WiFiSignalMonitor.shared.locationAuthorized {
+                    WiFiSignalMonitor.shared.requestLocationForSSID()
+                }
+            }
+    }
+
+    private func apply() {
+        IslandModel.shared.setNoticeConfig(CapsuleNoticeConfig(
+            recovered: recovered, bearerChanged: bearerChanged,
+            vpnDropped: vpnDropped, wifiRenamed: wifiRenamed))
     }
 }
 

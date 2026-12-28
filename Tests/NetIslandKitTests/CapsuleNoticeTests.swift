@@ -35,6 +35,13 @@ struct CapsuleNoticeTests {
         #expect(CapsuleNotice.vpnDropped.isWarning)
         #expect(!CapsuleNotice.recovered.isWarning)
         #expect(!CapsuleNotice.bearerChanged(.ethernet).isWarning)
+        // Only a Wi-Fi name is shown as it is; the other words are keys.
+        #expect(CapsuleNotice.wifiRenamed("Cafe").wordIsNetworkName)
+        #expect(!CapsuleNotice.recovered.wordIsNetworkName)
+        #expect(CapsuleNotice.recovered.payloadKind == "recovered")
+        #expect(CapsuleNotice.bearerChanged(.wifi).payloadKind == "bearer")
+        #expect(CapsuleNotice.wifiRenamed("Cafe").payloadKind == "wifi")
+        #expect(CapsuleNotice.vpnDropped.payloadKind == "vpn")
     }
 
     @Test("Config defaults: recovery, switch and hotspot on; VPN drop and Wi-Fi name off")

@@ -93,6 +93,26 @@ final class IslandModel {
     private(set) var confirmingReset = false
     /// Rolling VPN vs Direct split tracker (fed by the 1 Hz counter ticks).
     @ObservationIgnored private var vpnSplit = VPNSplitTracker()
+    /// Which short hints the capsule shows in place of its speeds, and when
+    /// (`CapsuleNoticeTracker` decides). Persisted.
+    private(set) var noticeConfig: CapsuleNoticeConfig
+    @ObservationIgnored private var notices = CapsuleNoticeTracker()
+    /// True once NWPathMonitor has reported. Until then the bearer is a
+    /// guess, and nothing is announced on a guess.
+    @ObservationIgnored private var pathKnown = false
+    /// The interfaces in the latest counter snapshot.
+    @ObservationIgnored private var presentInterfaces: Set<String> = []
+    /// The hint the capsule shows right now, in place of its speeds.
+    private(set) var capsuleNotice: CapsuleNotice?
+    @ObservationIgnored private var noticeTask: Task<Void, Never>?
+    /// How long a hint stays on the capsule.
+    static let capsuleNoticeHold: Duration = .seconds(3)
+    /// A Wi-Fi name on the capsule is cut to this many characters.
+    static let capsuleNoticeWordLimit = 12
+    /// Samples between two Wi-Fi name reads. The name is also read whenever
+    /// the network path changes.
+    private static let wifiNameEvery = 10
+    @ObservationIgnored private var wifiNamePollCounter = 0
     /// Background telemetry sampler (nettop + RTT + lazy rDNS/Geo, every 5 s).
     /// Compiled out of App Store builds so no nettop child process exists there.
     #if !APP_STORE
@@ -158,6 +178,11 @@ final class IslandModel {
         }
         refreshInterval = RefreshInterval.resolved(defaults.integer(forKey: "refreshInterval"))
         wifiSignalEnabled = defaults.bool(forKey: "wifiSignalEnabled")
+        noticeConfig = CapsuleNoticeConfig(
+            recovered: defaults.object(forKey: "noticeRecovered") as? Bool ?? true,
+            bearerChanged: defaults.object(forKey: "noticeBearerChanged") as? Bool ?? true,
+            vpnDropped: defaults.object(forKey: "noticeVPNDropped") as? Bool ?? false,
+            wifiRenamed: defaults.object(forKey: "noticeWiFiRenamed") as? Bool ?? false)
         let storedBillingDay = defaults.integer(forKey: "usageBillingStartDay")
         usageBillingStartDay = storedBillingDay > 0 ? min(max(storedBillingDay, 1), 28) : 1
 
@@ -685,6 +710,9 @@ final class IslandModel {
         flushUsageLedger()
         lensDemandTask?.cancel()
         lensDemandTask = nil
+        noticeTask?.cancel()
+        noticeTask = nil
+        capsuleNotice = nil
         stopTimer()
         stopTelemetrySampler()
         stopFullscreenWatchers()
@@ -696,6 +724,7 @@ final class IslandModel {
     @ObservationIgnored private let monitor = NWPathMonitor()
 
     func setNetworkPath(satisfied: Bool, bearer nextBearer: NetworkBearer) {
+        pathKnown = true
         let changed = (networkSatisfied != satisfied) || (bearer != nextBearer)
         guard changed else { return }
         networkSatisfied = satisfied
@@ -707,6 +736,9 @@ final class IslandModel {
         if wifiSignalEnabled {
             refreshWifiSignal()
         }
+        // The network just changed: judge it now, with the Wi-Fi name in hand.
+        wifiNamePollCounter = 0
+        evaluateCapsuleNotice(readWiFiName: true)
         refreshRegionIfNeeded()
         publishSystemIsland()
     }
@@ -732,6 +764,7 @@ final class IslandModel {
         let elapsed = Self.seconds(from: lastInstant, to: instant)
         if Traffic.isSampleGap(elapsed, interval: refreshInterval.seconds) {
             recordGapUsage(previous: previous, now: now)
+            rebaselineCapsuleNotices()
             previous = now
             refreshRegionIfNeeded()
             publishFullscreen()
@@ -747,6 +780,8 @@ final class IslandModel {
     /// pause useful sampling while kernel counters keep moving.
     func noteSampleGap() {
         sampleGapPending = true
+        // The middle of the gap went unwatched: what it changed is not news.
+        rebaselineCapsuleNotices()
     }
 
     private static func seconds(from start: ContinuousClock.Instant,
@@ -886,6 +921,11 @@ final class IslandModel {
             everActive: everActive
         )
         vpnSplit.record(previous: previous, now: now)
+        presentInterfaces = Set(now.map(\.name))
+        wifiNamePollCounter += 1
+        let readWiFiName = wifiNamePollCounter >= Self.wifiNameEvery
+        if readWiFiName { wifiNamePollCounter = 0 }
+        evaluateCapsuleNotice(readWiFiName: readWiFiName)
         // Values that did not change are not written: an @Observable
         // property notifies on assignment, equal or not, and this runs once
         // a second for as long as the app is open.
@@ -913,7 +953,9 @@ final class IslandModel {
             }
         }
         if !Snapshot.isActive, !SelfTest.requested {
-            let activeVPN = vpnSplit.activeTunnel ?? tick.interfaces.first(where: \.isVPN)?.name
+            // A tunnel that is still in the interface list, connected or idle.
+            let activeVPN = vpnSplit.activeTunnel
+                ?? presentInterfaces.sorted().first { InterfaceSpeed.isVPN(named: $0) }
             LocalNotifier.shared.observeVPN(activeInterface: activeVPN, networkSatisfied: networkSatisfied)
         }
         if wifiSignalEnabled {
@@ -1011,6 +1053,90 @@ final class IslandModel {
         return (down.value, down.unit, up.value, up.unit, !networkSatisfied)
     }
 
+    // MARK: - Capsule notices
+
+    /// Feeds the network's state to the notice rules and, when they produce
+    /// a hint, puts it on the capsule at once. The rules are `CapsuleNoticeTracker`.
+    private func evaluateCapsuleNotice(readWiFiName: Bool) {
+        guard pathKnown, !Snapshot.isActive else { return }
+        let sample = CapsuleNoticeSample(
+            satisfied: networkSatisfied,
+            bearer: bearer,
+            wifiName: readWiFiName ? currentWiFiName() : nil,
+            tunnel: vpnSplit.activeTunnel,
+            presentInterfaces: presentInterfaces)
+        guard let notice = notices.evaluate(sample, config: noticeConfig, at: Date()) else {
+            // Offline is the capsule's own state, and it stays until the
+            // network is back: a hint would only stand in its way.
+            if !networkSatisfied { clearCapsuleNotice() }
+            return
+        }
+        showCapsuleNotice(notice)
+    }
+
+    /// The Wi-Fi network name, when a change of it is something the capsule
+    /// announces and macOS lets the app read it. Nil reads as unknown, which
+    /// is never a change.
+    private func currentWiFiName() -> String? {
+        guard noticeConfig.wifiRenamed, bearer == .wifi,
+              WiFiSignalMonitor.shared.locationAuthorized else { return nil }
+        return WiFiSignalMonitor.shared.readCurrentSignal()?.ssid
+    }
+
+    /// Shows a hint on the capsule and takes it off again after its hold.
+    private func showCapsuleNotice(_ notice: CapsuleNotice) {
+        noticeTask?.cancel()
+        capsuleNotice = notice
+        publishSystemIsland(force: true)
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.capsuleNoticeHold)
+            guard let self, !Task.isCancelled, self.capsuleNotice == notice else { return }
+            self.clearCapsuleNotice()
+        }
+    }
+
+    private func clearCapsuleNotice() {
+        noticeTask?.cancel()
+        noticeTask = nil
+        guard capsuleNotice != nil else { return }
+        capsuleNotice = nil
+        publishSystemIsland(force: true)
+    }
+
+    /// Forgets what the capsule knows about the network, so the next sample
+    /// is a baseline again and nothing is announced. Takes the current hint
+    /// off. For after a sleep or a pause, whose middle nobody watched.
+    func rebaselineCapsuleNotices() {
+        notices.reset()
+        clearCapsuleNotice()
+    }
+
+    func setNoticeConfig(_ config: CapsuleNoticeConfig, persist: Bool = true) {
+        guard noticeConfig != config else { return }
+        noticeConfig = config
+        guard persist else { return }
+        let defaults = UserDefaults.standard
+        defaults.set(config.recovered, forKey: "noticeRecovered")
+        defaults.set(config.bearerChanged, forKey: "noticeBearerChanged")
+        defaults.set(config.vpnDropped, forKey: "noticeVPNDropped")
+        defaults.set(config.wifiRenamed, forKey: "noticeWiFiRenamed")
+    }
+
+    /// The hint as the capsule's payload carries it: a kind its views know,
+    /// and a word ready to show. A network name is cut, everything else is
+    /// translated here — the capsule's extension only renders.
+    private func liveNotice(_ notice: CapsuleNotice) -> LiveActivityNotice {
+        let word: String
+        if notice.wordIsNetworkName {
+            word = String(notice.word.prefix(Self.capsuleNoticeWordLimit))
+        } else {
+            word = String(localized: String.LocalizationValue(notice.word))
+        }
+        return LiveActivityNotice(kind: notice.payloadKind, word: word, warning: notice.isWarning)
+    }
+
+    // MARK: - Payload
+
     /// Pushes the current snapshot into the capsule: per-direction
     /// compact/minimal speeds AND the network-intelligence expanded payload.
     /// Unchanged snapshots never cross the seam; passive ticks pace to 3 s so
@@ -1023,7 +1149,8 @@ final class IslandModel {
         let compactDown = SpeedFormat.compact(download, unit: speedUnit)
         let compactUp = SpeedFormat.compact(upload, unit: speedUnit)
         let minimal = SpeedFormat.minimal(down: download, up: upload, unit: speedUnit)
-        let vpnIface = vpnSplit.activeTunnel ?? interfaces.first(where: \.isVPN)?.name ?? ""
+        let vpnIface = vpnSplit.activeTunnel
+            ?? presentInterfaces.sorted().first { InterfaceSpeed.isVPN(named: $0) } ?? ""
         let vpnActive = !vpnIface.isEmpty || vpnSplit.vpnPercent > 0
         let geoShares: [NetworkShareItem]
         if !telemetry.regionShares.isEmpty {
@@ -1082,6 +1209,7 @@ final class IslandModel {
             minimalDigits: minimal.digits,
             minimalUnit: minimal.unit,
             offline: payload.offline,
+            notice: capsuleNotice.map { liveNotice($0) },
             network: intel
         )
         if snapshot == lastIslandSnapshot { return }
