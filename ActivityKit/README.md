@@ -224,6 +224,21 @@ build and a copy of this tree on the bar at once.
 - **chronod launches the extension process once per push** for a
   third-party extension. Nothing may live in the extension's memory
   between pushes.
+- **CPU (2026-12-29).** One capsule costs the system, steadily, about a
+  second of CPU per push across `WidgetRenderer_Activities` and the
+  extension: pushes every 3 s showed the renderer at 16 to 48% of a core
+  (the spread is the machine's own load; the extension 2 to 13%), so the
+  push pace is now 6 s (`systemIslandInterval`), and notices still push
+  at once. Ruled out by experiment, none of which moved the number: the
+  graph's slide animation (about 290 animated shapes; removed anyway),
+  the dropdown's whole content, the Dynamic Island's regions, the size
+  of the payload, a debug against a release build, and a stale render
+  cache keyed by the extension's version. What does run hot for a while:
+  after an install or an update chronod purges the extension instead of
+  caching it ("Requested to add extension, but purging instead because
+  we shouldn't cache it", `lastModifiedDate: 1970-`), and the renderer
+  then fails its content loads and rebuilds at every push until the
+  cache takes — the first two or three minutes after every update.
 - **A full menu bar keeps the capsule offscreen.** For the installed
   build's capsule MenuBarAgent logged "Menu bar full: evicting
   liveActivity(...) for better-ranked liveActivity(...)" 37 times between
