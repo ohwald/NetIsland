@@ -1,59 +1,92 @@
 # ActivityKit overlay (macOS 27.3+)
 
-System Live Activities for NetIsland: the menu bar / Dynamic Island surface
-rendered by the SYSTEM (WidgetKit + ActivityKit), not by our NSPanel. This
-folder is the overlay — **it is not compiled by `swift build`**. build.sh
-probes the SDK and only when it supports Mac Live Activities (Xcode 27.3+)
-does it compile these files into the app and build the widget extension
-bundle (`.appex`) into `Contents/PlugIns/`.
+The system Live Activity that is NetIsland's only surface: the speed
+capsule in the menu bar, rendered by the SYSTEM (WidgetKit + ActivityKit),
+and the panel that opens under it. This folder is the overlay — **it is not
+compiled by `swift build`**. `build.sh` probes the SDK and only when it
+supports Mac Live Activities (Xcode 27.3+) does it compile these files into
+the app and build the widget extension (`.appex`) into `Contents/PlugIns/`.
 
 On the 27.2 SDK `ActivityAttributes` is explicitly unavailable on macOS, so
 these files cannot even type-check there — that is why they live outside
-`Sources/`.
+`Sources/`. The Mac API is genuinely 27.3 (the SDK's swiftinterface says
+`@available(macOS 27.3, *)`): third-party pills seen on 27.2 come from
+iPhone Mirroring, not from a Mac-side request. Do not lower the gate.
+
+Without the overlay a binary starts, says what it needs, and quits
+(`App.swift`): the capsule is the app's only surface. `LSMinimumSystemVersion`
+is 27.3.
 
 ## Files
+
 | File | Goes into | Notes |
 | --- | --- | --- |
-| NetSpeedActivityWidget.swift | .appex | `@main` WidgetBundle + ActivityConfiguration (menu bar view, Dynamic Island regions) |
-| NetSpeedActivityController.swift | main app | requests/updates/ends the activity; installs SystemIslandHook closures |
-| NetIslandActivity-Info.plist | .appex | widget-extension point `com.apple.widgetkit-extension` |
-| NetSpeedAttributes.swift | unused at runtime | payload reference copy; the live conformance is in the widget file |
+| NetSpeedActivityWidget.swift | .appex | `@main` WidgetBundle + `ActivityConfiguration`: the panel for the menu bar's dropdown, the compact/minimal/expanded regions |
+| NetSpeedActivityController.swift | main app | the app's side: asks for the capsule, pushes into it, replaces it before its limit, recovers or leaves it when it goes away; installs the `SystemIslandHook` closures. `build.sh` copies it to `Sources/NetIsland/Activity/` — edit it here |
+| NetIslandActivity-Info.plist | .appex | widget-extension point, `NSSupportsLiveActivities`, minimum system 27.3. Its version is a fixed number `build.sh` fills in: bump it whenever the extension changes |
+| NetIslandActivity-entitlements.plist | .appex | `app-sandbox`: pkd refuses unsandboxed plug-ins |
 
-## Upgrade checklist (Xcode 27.3 + macOS 27.3)
-1. `xcodebuild -version` shows 27.3. Run `./build.sh` — the probe passes and
-   the overlay compiles in automatically (watch for "ActivityKit overlay
-   compiled in" in the output). ✓ DONE 2026-11-16.
-2. ~~Uncomment the bootstrap line in `App.swift`~~ — DONE 2026-11-16: the
-   call is wired through the permanent seam `SystemIslandSeam.swift`
-   (`NetIslandActivityOverlay.install()`), which build.sh arms with
-   `-DACTIVITYKIT_OVERLAY` when the probe passes and compiles as a no-op
-   otherwise. At RUNTIME it is gated on macOS 27.3 — on a 27.2 machine it
-   sleeps (verified live 2026-11-16: launch with `systemIsland` on, no
-   request, no crash).
-3. Launch, open Settings, enable "System Dynamic Island".
-4. Verify [U] **on macOS 27.3**: the Live Activity renders in the menu bar;
-   on the OLED MacBook Pro check whether it renders in the real Dynamic
-   Island or only the menu bar (Tech Talk 111467 does not say). Rendering
-   was CONFIRMED to work on this machine for third parties (2026-11-16:
-   an NBA app's compact pills in the bar + an expanded card — screen
-   capture), so the surface itself is live on 27.2; our own request waits
-   for the 27.3 availability gate. **The gate matches the SDK**: the
-   27.3 SDK's `ActivityKit` swiftinterface annotates the Mac APIs
-   `@available(iOS 16.2, macOS 27.3, macCatalyst 27.3, *)` — the third-
-   party pills render on 27.2 via IPHONE MIRRORING (macOS 26 feature: iOS
-   apps' Live Activities appear in the Mac menu bar; the iOS API exists
-   since 16.2), not via a Mac-side request. Our Mac app must use the Mac
-   API, which is genuinely 27.3 — do not lower the gate.
-5. Extension entry FIXED 2026-11-30: the old `-emit-library -bundle` link
-   produced a Mach-O bundle with no `_main` — pluginkit never discovered
-   it (verified: Tailscale's registered .appex is an executable with
-   LC_MAIN). Now `@main WidgetBundle` + `-emit-executable` +
-   `NSExtensionPrincipalClass` = `NetIslandActivity.NetSpeedActivityBundle`
-   in the appex Info.plist. First check on a 27.3 machine:
-   `pluginkit -m -A -i com.nux.netisland.activity` must list it.
-6. Both copies of the payload struct (this folder's
-   NetSpeedActivityAttributesPayload and the widget's
-   LiveNetSpeedAttributes.ContentState) must stay field-identical.
+Compiled into the `.appex` from their homes, the same sources the app
+uses (one wire format, one panel, no hand-synced copies):
+
+| Source | Why the extension needs it |
+| --- | --- |
+| `Sources/NetIslandKit/ActivityPayload.swift` | the content state |
+| `Sources/NetIslandKit/CapsuleActions.swift` | the URLs the panel's buttons open |
+| `Sources/NetIsland/ActivityPanel/*.swift` | the panel and the compact views; the app renders the same views off screen for snapshots |
+
+That last compile is bare `swiftc` in **Swift 5 mode**, while the package
+builds the same files in Swift 6 with MainActor default isolation. Its
+diagnostics show only in `build.sh`'s output, and `build.sh` exits 0
+without the extension ("appex compile failed — extension skipped"): read
+the whole build log. To check the extension's sources alone:
+
+```sh
+swiftc -parse-as-library -typecheck Sources/NetIslandKit/ActivityPayload.swift \
+  Sources/NetIslandKit/CapsuleActions.swift Sources/NetIsland/ActivityPanel/*.swift \
+  ActivityKit/NetSpeedActivityWidget.swift -module-name NetIslandActivity \
+  -framework SwiftUI -framework WidgetKit -framework ActivityKit
+```
+
+## How the capsule is kept alive
+
+`NetIslandKit.LiveActivitySchedule` holds the timing (unit-tested); the
+controller acts on it.
+
+- The system ends a Live Activity eight hours after it was asked for and
+  takes it off at once. At 7 h 45 min the app asks for the new capsule
+  first, and only when the system granted it ends the old one; the new one
+  is pushed the content on screen at once. Refused, the old capsule stays
+  and the app asks again ten minutes later.
+- When the capsule goes away without the app ending it, the clock and the
+  last removal say what to do: at its limit, ask again at once and then
+  with the usual backoff (30 s … 10 min); before its limit once, the
+  system's doing, and it comes back after 30 s; before its limit twice
+  within half an hour, a person is hiding it, and it stays hidden until
+  Settings > Display > "Show Again".
+- While macOS has Live Activities off for the app
+  (`ActivityAuthorizationInfo().areActivitiesEnabled`), nothing is asked
+  for; the `activityEnablementUpdates` watch asks again when they come
+  back on.
+- `APP_ACTIVITY_LIFETIME=<seconds>` scales the schedule around another
+  lifetime, to watch a replacement happen in a minute.
+
+Do not add a fast request-retry timer: every attempt makes the system
+flash a loading pill in the menu bar (seen live, 2026-12-18). The backoff
+above starts at 30 seconds for that reason.
+
+## What the payload may hold
+
+`LiveActivityState` is one `Codable` type for both sides. The system caps
+a Live Activity's content at 4 KB; `trimmedForBudget()` runs on every push
+and `ActivityPayloadBudgetTests` pins the largest state the app can build.
+Every field added after the first release is optional — a required one
+makes the system's older archives fail to decode, and the whole capsule
+renders nothing.
+
+The extension cannot fetch, localize with the app's catalog, or format:
+the app sends every word translated and every figure formatted. The panel's
+views only lay the payload out.
 
 ## 27.3 machine verification (2026-12-17)
 
@@ -77,56 +110,59 @@ Four gates discovered live, in the order the system applies them:
    after every rebuild (and a free Apple Development certificate does not
    make it immediate either), then the extension is served and requests
    start succeeding after a warm-up (observed 2026-12-18: the request
-   landed and the pill updates at 1 Hz). Do NOT
-   add a request-retry timer: every attempt makes the system flash a
-   loading pill in the menu bar; re-try by toggling the Settings switch.
+   landed and the pill updates at 1 Hz).
+
+First check on a 27.3 machine after a build:
+`pluginkit -m -A -i com.nux.netisland.activity` must list the extension.
 
 Also note: 27.3 attributes a process launched from a terminal to the
-TERMINAL's TCC identity, so AX reads only answer under an `open` launch;
-`tools/selftest.sh` runs through `open` and reads
-`/tmp/NetIsland-selftest-result.txt`.
+TERMINAL's TCC identity, so reads that need permission only answer under
+an `open` launch. `tools/selftest.sh` runs the binary directly and reads
+its result file; it needs no such permission.
 
 ## Menu-bar anatomy on macOS 27.3 (non-Dynamic-Island Macs)
 
-- Compact pill in the menu bar ← `dynamicIsland` closure's
-  `compactLeading`/`compactTrailing`/`minimal` (the island closure IS
+- Compact pill in the menu bar ← the `dynamicIsland` closure's
+  `compactLeading` / `compactTrailing` / `minimal` (the island closure IS
   consumed on non-island hardware).
-- The FIRST `ActivityConfiguration` closure ("menu bar expanded content",
-  Tech Talk 111467 sample `CurtainActivityMenuBarExpandedContent`) renders
-  BOTH as a menu bar row while collapsed AND inside the dropdown container
-  that opens when the pill is clicked — one view, two surfaces, and no
-  reliable way to tell them apart: a GeometryReader height probe never
-  fires for the menu bar row (that render comes from the archived snapshot
-  without launching the extension), and the archived render itself is
-  cached, so a live view probe does not fire either.
-- Consequence (decided): the first closure stays a COMPACT one-row
-  readout with the island's fixed-width fields (12/36/28 pt, value ≤
-  "999.9") — stable in the menu bar, and the dropdown shows the same line
-  instead of an empty shell. The full island card is NOT put in the first
-  closure: it would render clipped in the menu bar row. The card content
-  in the dropdown stays parked until a reliable expanded-context
-  discriminator appears (or a Dynamic Island MacBook, where the island
-  closure is consumed properly).
+- The FIRST `ActivityConfiguration` closure is the dropdown's content
+  (Tech Talk 111467, 3:20, sample `CurtainActivityMenuBarExpandedContent`).
+  Return the view directly: wrapping it in a root GeometryReader collapses
+  SwiftUI's intrinsic size to something small, clipping the bottom and
+  wrapping numbers mid-digit. It now returns `CapsulePanel`.
 - Mac compact-region gotcha: SEPARATE children in one compact region stack
   VERTICALLY (the unit wrapped to a second line inside the pill). Keep the
   whole side in ONE HStack child with fixed-width inner fields.
-- The card payload still travels in ContentState (`card`, OPTIONAL — a
-  required key makes pre-card archives fail to decode and the whole pill
-  render nothing; nil falls back to the compact readout).
 - `Activity.request` failures print the system's own failureReason and
   recoverySuggestion (the `unsupportedTarget` text names the real gate).
 
-## Known trade-offs (decided)
-- Dual-track: the NSPanel island stays the primary surface (26.0+ cover,
-  full card interactions, no 8 h limit). The system activity is an
-  enhancement behind the Settings toggle, never a replacement.
-- One readout: while the toggle is on, the collapsed flanks render
-  nothing AND the panel is click-through (`passThroughAll`) — the system
-  pill and the icons behind stay clickable. The expanded card always
-  takes the mouse back.
-- Battery: `publishSystemIsland` is change-only — identical payloads
-  never cross the seam. If Energy impact still shows up on 27.3,
-  throttle further.
-- 8 h activity limit: no keep-alive re-request for now; when the system
-  ends the activity the NSPanel readout is the fallback story. Revisit
-  after beta testing.
+## Not yet measured on a real capsule (2026-12-28)
+
+The panel was built to the approved design and reviewed from off-screen
+captures, never from the system's own dropdown. Before a release, with a
+test build in place of the running NetIsland:
+
+1. **Does the first closure also render as a menu-bar row?** An earlier
+   experiment (2026-11) found the first closure rendered both as a row in
+   the bar and in the dropdown, which is why it held a one-line readout
+   until now. If that is still so, a 690 pt panel in it would break the
+   bar, and the panel needs another way in.
+2. **How tall may the dropdown get?** The panel is 690 pt on a typical Mac
+   and 990 pt with everything at once. Does the container scroll, clip, or
+   refuse?
+3. **Do the panel's `Link` rows work?** A tap must reach the app as a
+   `netisland://` URL and keep the dropdown open; otherwise the buttons
+   become `Button(intent:)` (if that works in a hand-built extension) or
+   reopen the panel.
+4. **What does the system report when a person hides the capsule?** The
+   "twice in a row" rule is the conservative reading of an early removal.
+   A state or flag that says "hidden" outright would replace it.
+5. **What does the replacement look like?** For a moment two capsules
+   exist (the new one, then the old one ends).
+6. **Largest payload the system accepts in practice**, against the 4 KB
+   the documentation names.
+7. **Where the per-app Live Activities switch is.** This macOS's System
+   Settings only shows "Show Live Activities when locked" (Lock Screen);
+   Settings' button opens that pane.
+8. **The true Dynamic Island layout** (160 pt expanded) has no hardware to
+   run on; it follows the HIG's sizes.
