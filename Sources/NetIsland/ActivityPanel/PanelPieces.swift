@@ -171,22 +171,32 @@ struct PanelLensBand: View {
         case 3:
             PanelShareRow(items: net?.protocolShares ?? [], emptyText: String(localized: "Sampling protocols…"), accent: accent)
         default:
+            // The route's own block: how much goes through the VPN. Beside
+            // it the shares by country, but only while the app sends them:
+            // without the peer-country service there is nothing to show, and
+            // a placeholder here read as a stray "Off by default".
+            let shares = net?.geoShares ?? []
             HStack(spacing: PanelSpace.md) {
-                VStack(alignment: .leading, spacing: PanelSpace.xs) {
-                    Text(PanelVpnLabel.detail(net: net))
-                        .font(PanelFont.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(PanelInk.primary)
-                        .lineLimit(1)
-                    let percent = (net?.vpnActive ?? false) ? max(0, min(100, net?.vpnPercent ?? 0)) : 0
-                    PanelBar(segments: [
-                        (Double(percent), PanelInk.inkSecondCurve),
-                        (Double(max(0, 100 - percent)), PanelInk.hairline),
-                    ])
+                vpnSplit.frame(maxWidth: shares.isEmpty ? .infinity : 140)
+                if !shares.isEmpty {
+                    PanelShareRow(items: shares, emptyText: "", accent: accent)
                 }
-                .frame(maxWidth: 140)
-                PanelShareRow(items: net?.geoShares ?? [], emptyText: String(localized: "Off by default"), accent: accent)
             }
+        }
+    }
+
+    private var vpnSplit: some View {
+        VStack(alignment: .leading, spacing: PanelSpace.xs) {
+            Text(PanelVpnLabel.detail(net: net))
+                .font(PanelFont.caption)
+                .monospacedDigit()
+                .foregroundStyle(PanelInk.primary)
+                .lineLimit(1)
+            let percent = (net?.vpnActive ?? false) ? max(0, min(100, net?.vpnPercent ?? 0)) : 0
+            PanelBar(segments: [
+                (Double(percent), PanelInk.inkSecondCurve),
+                (Double(max(0, 100 - percent)), PanelInk.hairline),
+            ])
         }
     }
 }

@@ -43,7 +43,7 @@ enum PanelFixtures {
         metered: Bool = false, latencyMs: Int? = nil, connections: Int = 0,
         appShares: [LiveActivityShare] = [], vpnActive: Bool = false,
         downHex: UInt32 = 0xA8A8AD, upHex: UInt32 = 0xA8A8AD, fadeFrom: Int? = nil,
-        breakdowns: Bool = true
+        breakdowns: Bool = true, geoShares: [LiveActivityShare] = []
     ) -> LiveActivityNetworkIntel {
         let curves = graph(fadeFrom: fadeFrom)
         return LiveActivityNetworkIntel(
@@ -57,8 +57,7 @@ enum PanelFixtures {
             graphTick: ringTurns, graphStep: 1, graphCeiling: 20_000,
             accentHex: nil, peakText: "19.4 MB/s", sampleIntervalSeconds: 1,
             downHex: downHex, upHex: upHex, breakdownsAvailable: breakdowns,
-            geoShares: [LiveActivityShare(label: "US", percent: 62), LiveActivityShare(label: "DE", percent: 21),
-                        LiveActivityShare(label: "Other", percent: 17)],
+            geoShares: geoShares,
             appShares: appShares,
             domainShares: [], protocolShares: [])
     }
@@ -90,6 +89,7 @@ enum PanelFixtures {
     }
 
     /// A Mac on Wi-Fi with public-IP lookup off: the panel most people see.
+    /// No shares by country, so the route block has the row to itself.
     static let defaultState = state(
         panel: LiveActivityPanel(
             link: "Wi-Fi · Example-WiFi", region: "Springfield · US",
@@ -130,7 +130,9 @@ enum PanelFixtures {
             token: "kB3xY9pQm2Rt7Wn4Zc1Lda", copied: "ipv4", metered: false),
         network: intel(
             lens: 0, latencyMs: 23, connections: 142, vpnActive: true,
-            downHex: 0x0A84FF, upHex: 0xFF9F0A))
+            downHex: 0x0A84FF, upHex: 0xFF9F0A,
+            geoShares: [LiveActivityShare(label: "US", percent: 62), LiveActivityShare(label: "DE", percent: 21),
+                        LiveActivityShare(label: "Other", percent: 17)]))
 
     /// The network gone: no breakdowns, no addresses, and the minute's curve
     /// run down to nothing.
