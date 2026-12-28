@@ -2,28 +2,8 @@
    App 与活动扩展共用。译名约定：实时活动/灵动岛留给系统机制，
    自绘形态用岛/胶囊；Region=地区；Copy=拷贝（Apple 惯例）。 */
 
-/* 设置 — 显示模式 */
-"Display mode" = "显示模式";
-"Show speeds in" = "显示方式";
-"System capsule (Dynamic Island)" = "系统灵动岛";
-"Left of notch" = "刘海左侧";
-"Notch flanks (left & right)" = "刘海两侧（左和右）";
-"Menu bar icons" = "菜单栏图标";
-"Show island on" = "显示屏幕";
-"Notched display" = "刘海屏";
-"Main display (pill)" = "主屏悬浮胶囊";
-"Notch layout" = "刘海布局";
-"Hide speeds when menu bar icons expand" = "菜单栏图标展开时隐藏速度";
-"Dodge menu bar icons" = "避让菜单栏图标";
-"Accessibility" = "辅助功能";
-"Granted" = "已授权";
+/* 设置 — 系统权限 */
 "Open System Settings…" = "打开系统设置…";
-
-/* 设置 — 速度 */
-"Speeds show" = "速度来源";
-"All interfaces (total)" = "所有接口（合计）";
-"Split by interface" = "按接口拆分";
-"Follow active" = "跟随活动接口";
 
 /* 设置 — 通用 */
 "General" = "通用";
@@ -72,47 +52,26 @@
 "Update failed" = "更新失败";
 "No update feed is configured in this copy." = "此副本未配置更新源。";
 
-/* 菜单 */
-"Settings…" = "设置…";
+/* 胶囊面板 */
 "Quit" = "退出";
-"Open Settings" = "打开设置";
-"Quit NetIsland" = "退出 NetIsland";
 
-/* 卡片 */
-"Connection" = "连接";
-"Click to expand" = "点击展开";
+/* 胶囊面板：接口、地址、用量 */
 "Download" = "下载";
 "Upload" = "上传";
-"Speed" = "速度";
 "Interfaces" = "接口";
-"Total Download" = "累计下载";
-"Total Upload" = "累计上传";
 "Addresses" = "地址";
 "MAC Address" = "MAC 地址";
 "IPv6" = "IPv6";
 "IPv4" = "IPv4";
-"Connected" = "已连接";
-"Disconnected" = "未连接";
 "Copied" = "已拷贝";
 "Reset" = "清零";
-"Region" = "地区";
 "Public" = "公网";
 "Peak %@" = "峰值 %@";
-"since %@" = "自 %@ 起";
-"Download %@ %@. Upload %@ %@." = "下载 %@ %@，上传 %@ %@。";
-"Download %@ %@, Upload %@ %@" = "下载 %@ %@，上传 %@ %@";
-"%@: Download %@ %@. Upload %@ %@." = "%@：下载 %@ %@。上传 %@ %@。";
-"Region %@." = "地区 %@。";
-"Network speed" = "网速";
-"Click for details." = "点击查看详情。";
 
 /* 接口类型 */
 "VPN" = "VPN";
 "Wi-Fi" = "Wi-Fi";
 "Ethernet" = "以太网";
-
-/* 帮助 */
-"Zero the totals (the kernel counters since boot become the new baseline)" = "清零累计流量（以开机以来的内核计数为新基线）";
 
 /* 实时活动胶囊 */
 "Down" = "下载";
@@ -127,8 +86,6 @@
 /* 支持与诊断 */
 "Privacy Policy" = "隐私政策";
 "MIT License" = "MIT 许可证";
-"Background network diagnostics" = "后台网络诊断（延迟与流量细分）";
-"Run nettop traffic breakdown, TCP latency probes and peer IP country lookups. Turning off leaves only local interface counters." = "使用本机 nettop 统计细分流量、进行 TCP 延迟测试并查询对端 IP 归属国家；关闭后仅保留本地接口计数。";
 "Updates are delivered by the App Store." = "更新由 App Store 提供。";
 "Saved: %@" = "已保存：%@";
 "Export Diagnostics…" = "导出诊断报告…";
@@ -138,8 +95,7 @@
 "Opens a pre-filled GitHub issue in your browser. Nothing is sent until you submit it." = "在浏览器中打开预填好的 GitHub 反馈页面，你提交前不会发送任何内容。";
 "Could not export diagnostics" = "无法导出诊断报告";
 
-/* 菜单栏与卡片提示 */
-"Open Card" = "展开详情卡片";
+/* 提示与更新状态 */
 "Copy %@" = "拷贝 %@";
 "Public IP is loading" = "正在获取公网 IP";
 "Downloading and verifying…" = "正在下载并校验…";
@@ -171,7 +127,7 @@
 "Enter the HTTPS URL of a service that returns your public IP as JSON." = "请输入一个以 JSON 返回你公网 IP 的服务的 HTTPS 地址。";
 "Enter a valid https:// URL." = "请输入有效的 https:// 地址。";
 "Local traffic breakdown (nettop)" = "本地流量细分（nettop）";
-"Runs local nettop for per-app and protocol shares. Makes no network requests." = "仅在本机运行 nettop 统计应用与协议占比，不产生任何网络请求。";
+"Runs local nettop for per-app and protocol shares. Makes no network requests." = "在你点按胶囊面板里的流量分类后，在本机运行一分钟 nettop 统计应用与协议占比，不产生任何网络请求。";
 "Reverse DNS for domains" = "反向 DNS 解析域名";
 "Off by default. Queries your system DNS server (PTR) to label peer IPs in the Domains tab." = "默认关闭。向当前系统 DNS 发起 PTR 反向查询以显示域名占比。";
 "Latency probe (RTT)" = "延迟探测（RTT）";
@@ -201,8 +157,6 @@
 "1 s (live)" = "1 秒（实时）";
 "3 s (balanced)" = "3 秒（均衡）";
 "5 s (low power)" = "5 秒（省电）";
-"Collect only while panel is open" = "仅展开面板时采集（省电）";
-"Saves battery by pausing nettop while collapsed; only local sysctl counters run in the background." = "折叠时暂停 nettop 进程，仅保留轻量 sysctl 计数以降低能耗。";
 
 /* 本地流量用量历史 */
 "Usage" = "用量统计";
@@ -234,7 +188,7 @@
 
 /* Wi-Fi 信号详情 */
 "Wi-Fi signal details" = "Wi-Fi 信号详情";
-"Off by default. Shows RSSI, channel, and link rate in the card using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name." = "默认关闭。通过 CoreWLAN 在卡片中显示信号强度、信道与协商速率；仅当你手动允许时才请求定位权限以显示 Wi-Fi 名称。";
+"Off by default. Shows RSSI, channel, and link rate in the card using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name." = "默认关闭。通过 CoreWLAN 在胶囊面板中显示信号强度、信道与协商速率；仅当你手动允许时才请求定位权限以显示 Wi-Fi 名称。";
 "Wi-Fi network name (SSID)" = "Wi-Fi 名称（SSID）";
 "Allow Location Access…" = "允许定位以显示名称…";
 "macOS requires Location permission to read the SSID. RSSI, channel, and link rate work without it." = "macOS 要求授予位置权限才能读取 Wi-Fi 名称；不授权也可正常显示信号、信道与速率。";
@@ -246,19 +200,12 @@
 "Fair" = "一般";
 "Weak" = "较弱";
 
-/* 刘海宽度档位与位置 */
-"Position" = "刘海相对位置";
-"Auto" = "自动";
-"Straddle notch" = "刘海两侧";
-"Left flank" = "刘海左侧";
-"Flank width" = "宽度档位";
-"Compact" = "紧凑";
-"Medium" = "标准";
-"Wide" = "宽幅";
+/* 其他设置文案 */
 "Display" = "显示";
 "More" = "更多";
 "Any HTTPS JSON endpoint returning ip, city and country_code fields works." = "支持任何返回 ip、city 和 country_code 字段的 HTTPS JSON 接口。";
 "Version" = "版本";
 
-/* App Store 版：替代图标避让开关的说明。 */
-"Icon avoidance is not available in the App Store build" = "图标避让在 App Store 版中不可用";
+/* 系统版本过低时的提示 */
+"NetIsland needs macOS 27.3 or later" = "NetIsland 需要 macOS 27.3 或更高版本";
+"The speed capsule in the menu bar is a Live Activity, which macOS introduced in version 27.3." = "菜单栏里的网速胶囊是实时活动，macOS 从 27.3 版本起才提供。";

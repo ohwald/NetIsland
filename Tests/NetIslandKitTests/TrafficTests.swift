@@ -313,7 +313,7 @@ struct TrafficTests {
         let previous = [counters("en0", in: 10_000, out: 20_000)]
         let now = [counters("en0", in: 500, out: 600)]  // reboot reset
         let tick = Traffic.tick(previous: previous, now: now, elapsed: 1,
-                                everActive: ["en0"], followActive: false)
+                                everActive: ["en0"])
         #expect(tick.deltaIn == 0)
         #expect(tick.deltaOut == 0)
     }
@@ -328,7 +328,7 @@ struct TrafficTests {
             counters("en1", in: 10, out: 10),
         ]
         let tick = Traffic.tick(previous: previous, now: now, elapsed: 1,
-                                everActive: ["en0", "en1"], followActive: false)
+                                everActive: ["en0", "en1"])
         #expect(tick.deltaIn == 2_000)
         #expect(tick.deltaOut == 500)
     }
@@ -344,7 +344,7 @@ struct TrafficTests {
             counters("utun4", in: 101_000, out: 101_000),
         ]
         let tick = Traffic.tick(previous: previous, now: now, elapsed: 1,
-                                everActive: ["en0", "utun4"], followActive: false)
+                                everActive: ["en0", "utun4"])
         // The tunnel qualifies, so only utun4's delta counts — the
         // encapsulated en0 copy is excluded.
         #expect(tick.deltaIn == 100_000)
@@ -355,7 +355,7 @@ struct TrafficTests {
         let previous = [counters("en0", in: 0, out: 0), counters("lo0", in: 5, out: 5)]
         let now = [counters("en0", in: 100, out: 100), counters("lo0", in: 500, out: 500)]
         let tick = Traffic.tick(previous: previous, now: now, elapsed: 1,
-                                everActive: ["en0"], followActive: false)
+                                everActive: ["en0"])
         #expect(tick.deltaIn == 100)
         #expect(tick.deltaOut == 100)
     }
@@ -399,7 +399,7 @@ struct AddressTests {
         ]
         let t = Traffic.tick(
             previous: prev, now: now, elapsed: 1,
-            everActive: ["en1"], followActive: false
+            everActive: ["en1"]
         )
         // Loopback excluded; previously seen en1 kept at 0 in name-sorted order.
         #expect(t.interfaces.map(\.name) == ["en0", "en1", "utun6"])
@@ -407,7 +407,6 @@ struct AddressTests {
         // utun6 carries 300K vs en0 400K (>= 50% dominance) → VPN-aware total counts utun6 only.
         #expect(t.rawTotalsIn == 800_000)
         #expect(t.headline?.bytesInPerSecond == 300_000)
-        #expect(t.flankRows.count == 2)
     }
 
     @Test func activityPayloadWindowLabelsAndPeakText() throws {

@@ -8,11 +8,17 @@ import ActivityKit
 
 /// Self-test for agents: exercises the app's real functions, prints PASS or
 /// FAIL per check, and quits with exit code 0 or 1.
-///   open ~/Applications/NetIsland.app --args --selftest
-/// (tools/selftest.sh does this.) macOS 27.3 attributes a process launched
-/// from a terminal to the TERMINAL's TCC identity, so the AX reads only
-/// answer under an `open` launch; the full log lands in
-/// /tmp/NetIsland-selftest-result.txt. Add a check for every story with logic.
+///   tools/selftest.sh                     (recommended: a copy with a
+///                                         Settings domain of its own, so the
+///                                         run cannot touch the NetIsland in
+///                                         the menu bar)
+///   <build>/NetIsland.app --args --selftest   the direct way, on the app's
+///                                         own Settings domain
+/// Add a check for every story with logic.
+///
+/// The run never asks the system for a capsule — a self-test's would sit in
+/// the menu bar beside the person's own — so what it proves about the
+/// capsule is what crosses the seam, not what the system draws.
 @MainActor
 enum SelfTest {
     static var requested: Bool { CommandLine.arguments.contains("--selftest") }
@@ -20,6 +26,9 @@ enum SelfTest {
     static var exitCode: Int32 = 0
     private static var failures = 0
     private static var count = 0
+    /// How many times the run asked for a capsule. Must stay zero.
+    private static var capsuleRequests = 0
+    static func noteCapsuleRequest() { capsuleRequests += 1 }
     /// True inside the App Sandbox: home is the app container. Used only to
     /// choose what the checks assert about cross-process reads.
     private static var sandboxed: Bool {
@@ -39,9 +48,8 @@ enum SelfTest {
     /// `SettingsJournal` puts them back even when a run dies before its own
     /// restore blocks execute.
     private static let touchedSettings = [
-        "publicIPEnabled", "publicIPEndpoint", "islandPlacement", "avoidOverflowIcons",
-        "totalsBaselineIn", "totalsBaselineOut", "totalsResetDate", "systemIsland",
-        "menuBarItem", "displayMode",
+        "publicIPEnabled", "publicIPEndpoint",
+        "totalsBaselineIn", "totalsBaselineOut", "totalsResetDate",
     ]
 
     static func runIfRequested() {
@@ -54,7 +62,7 @@ enum SelfTest {
         setvbuf(stdout, nil, _IOLBF, 0)
         Task {
             try? await Task.sleep(for: .seconds(1.2))
-            let model = IslandWindowController.shared.model
+            let model = IslandModel.shared
 
             // `SettingsJournal` is what makes this run's Settings writes
             // crash-safe. Prove it round-trips through its file before the
@@ -80,20 +88,16 @@ enum SelfTest {
             else { UserDefaults.standard.removeObject(forKey: absentKey) }
             SettingsJournal.begin(keys: touchedSettings)
 
-            // Smoke step: the real 1 Hz sampler, the 5 s dodge timer,
-            // NWPathMonitor's background-queue -> main-actor hop, and the
-            // Carbon hot-key callback all run concurrently. Let them tick
-            // through a full dodge cycle and assert the process is alive and
-            // the sampler still advancing — the only check that catches a
-            // Swift 6 dispatch_assert_queue trap on a background queue.
-            let smokeHistory = model.history.count
-            let smokeSample = model.lastSampleDateForGraph
-            try? await Task.sleep(for: .seconds(5.6))
-            check("background smoke: sampler + dodge timer + path monitor survive a full cycle",
-                  model.isReady
-                  && model.history.count > smokeHistory
-                  && (model.lastSampleDateForGraph ?? .distantPast) > (smokeSample ?? .distantPast),
-                  "history=\(smokeHistory)->\(model.history.count)")
+            // Smoke step: the real 1 Hz sampler and NWPathMonitor's
+            // background-queue -> main-actor hop run together. Let them
+            // tick a few times and assert the sampler is still advancing —
+            // the only check that catches a Swift 6 dispatch_assert_queue
+            // trap on a background queue.
+            let smokeTick = model.sampleTick
+            try? await Task.sleep(for: .seconds(2.6))
+            check("background smoke: sampler and path monitor keep running",
+                  model.isReady && model.sampleTick > smokeTick,
+                  "samples=\(smokeTick)->\(model.sampleTick)")
 
             // Live counters parse on this machine.
             let counters = Traffic.counters()
@@ -134,17 +138,14 @@ enum SelfTest {
                 check("diagnostics zip round-trip writes diagnostics.txt without username", false, "\(error)")
             }
 
-            // The model reaches ready after two samples, and the
-            // island panel exists with notch geometry.
+            // The model reaches ready after two samples.
             model.sample()
             try? await Task.sleep(for: .seconds(1.1))
             model.sample()
-            check("island model is ready after two samples", model.isReady)
+            check("model is ready after two samples", model.isReady)
 
-            // Everything below is deterministic: freeze the sampler AND the
-            // dodge timer (its animated setFrame races frame assertions).
+            // Everything below is deterministic: freeze the sampler.
             model.stop()
-            IslandWindowController.shared.stopDodgeTimer()
             // Hermetic row fixtures: drop interfaces the live sampler saw.
             model.everActive = ["en0", "utun5"]
 
@@ -158,16 +159,6 @@ enum SelfTest {
             model.apply(previous: idleNow, now: busy, elapsed: 1)
             check("traffic sample publishes en0 speed",
                   model.download == 18_000_000 && model.upload == 1_000_000 && model.interfaceName == "en0")
-            check("traffic clears the idle flag", !model.isIdle)
-            model.apply(previous: busy, now: idleNow, elapsed: 1)
-            check("idle traffic sets the idle flag", model.isIdle)
-            // Speed tiers ramp the flanks and headline: idle dims, active
-            // keeps native ink, hot (≥ 1 MB/s) goes bold with the hue.
-            check("speed tiers ramp at the idle floor and 1 MB/s",
-                  SpeedTier.of(0) == .idle
-                      && SpeedTier.of(Traffic.idleFloor) == .active
-                      && SpeedTier.of(999_999) == .active
-                      && SpeedTier.of(SpeedTier.hotFloor) == .hot)
             // A real VPN session puts both interfaces near the same
             // magnitude — the tunnel still wins, avoiding double counting.
             let vpn = [InterfaceCounters(name: "en0", bytesIn: 10_000_000, bytesOut: 0),
@@ -251,7 +242,7 @@ enum SelfTest {
                   model.interfaces.map(\.name) == orderBefore)
             model.apply(previous: idleNow, now: tunnel, elapsed: 1)
 
-            // Row cap: six moving interfaces still show at most eight rows,
+            // Row cap: many moving interfaces still show at most eight rows,
             // in stable name order (never speed order).
             let manyPrev = (0..<6).map { i in
                 InterfaceCounters(name: "utun\(100 + i)", bytesIn: 0, bytesOut: 0)
@@ -279,93 +270,24 @@ enum SelfTest {
             for _ in 0..<80 { model.apply(previous: idleNow, now: tunnel, elapsed: 1) }
             check("graph history caps at the ring size", model.history.count == IslandModel.graphRingCapacity)
 
-            // Click-to-expand is verified interactively (AXPress on the
-            // running app grew the window 354->340x340) and by the app-level
-            // expanded-state assertion above; window-frame gymnastics in a
-            // multi-display selftest are inherently racy.
-
-            // Copy writes exactly the DISPLAYED IP to the pasteboard,
-            // and copying never collapses the card.
-            model.setExpanded(true)
-            try? await Task.sleep(for: .seconds(0.8))
+            // Copy writes exactly the DISPLAYED IP to the pasteboard.
             let displayedIP = model.ipText(for: model.interfaces.first?.name ?? "en0")
                 ?? "203.0.113.9"
             model.copy(displayedIP)
             check("copy writes the displayed IP to the pasteboard",
                   NSPasteboard.general.string(forType: .string) == displayedIP
                   && model.copied == displayedIP)
-            check("copying does not collapse the card", model.expanded)
-            model.setExpanded(false)
-            try? await Task.sleep(for: .seconds(0.9))
 
-            // Card dismissal: outside click only — away-grace auto-dismiss
-            // was removed (2026-12-14 decision). An expanded card stays
-            // open until a real outside click or an explicit collapse.
-            let controller = IslandWindowController.shared
-            model.setExpanded(true)
-            try? await Task.sleep(for: .seconds(0.3))
-            check("card stays open without an outside click", model.expanded)
+            // A pause (fullscreen, sleep) must not become a speed divided by
+            // the gap: the first sample after it only re-seeds the baseline.
+            model.apply(previous: idleNow, now: busy, elapsed: 1)
+            let speedBeforePause = model.download
+            model.noteSampleGap()
+            model.sample()
+            check("the first sample after a pause re-seeds instead of publishing a rate",
+                  model.download == speedBeforePause,
+                  "before=\(speedBeforePause) after=\(model.download)")
 
-            // The card fits its content (user report 2026-12-27: a scrollbar
-            // beside eight interface rows). The row-cap check above left
-            // eight rows (en0, utun100…105, utun5): the panel settles at
-            // exactly the measured card height, and the height follows the
-            // rows — a fixed height is what put the scrollbar there.
-            await settleCard(controller)
-            let eightRows = model.cardHeight
-            check("card fits its content: panel settles at the measured card height",
-                  model.cardScrollHeight > 0
-                      && (eightRows.truncatingRemainder(dividingBy: 4) == 0
-                          || eightRows == model.cardMaxHeight)
-                      && abs((controller.panel?.frame.height ?? 0) - eightRows) < 1,
-                  "scroll=\(model.cardScrollHeight) footer=\(model.cardFooterHeight) "
-                      + "card=\(eightRows) panel=\(controller.panel?.frame.height ?? 0)")
-            check("card stays inside the screen's room",
-                  model.cardMaxHeight < .greatestFiniteMagnitude && eightRows <= model.cardMaxHeight,
-                  "card=\(eightRows) room=\(model.cardMaxHeight)")
-            let eightNames = model.everActive
-            model.everActive = ["en0", "utun5"]
-            model.apply(previous: idleNow, now: tunnel, elapsed: 1)
-            // The six rows fade out first — a removal transition keeps their
-            // space until it ends — so wait for the measurement to move
-            // before waiting for the panel to follow it.
-            for _ in 0..<40 {
-                if model.cardHeight != eightRows { break }
-                try? await Task.sleep(for: .seconds(0.05))
-            }
-            await settleCard(controller)
-            check("card shrinks with fewer rows",
-                  model.interfaces.count == 2 && model.cardHeight < eightRows
-                      && abs((controller.panel?.frame.height ?? 0) - model.cardHeight) < 1,
-                  "rows=\(model.interfaces.count) scroll=\(model.cardScrollHeight) "
-                      + "card=\(model.cardHeight) panel=\(controller.panel?.frame.height ?? 0) was=\(eightRows)")
-            model.everActive = eightNames
-            model.apply(previous: idleNow, now: tunnel, elapsed: 1)
-            for _ in 0..<40 {
-                if model.cardHeight == eightRows { break }
-                try? await Task.sleep(for: .seconds(0.05))
-            }
-            await settleCard(controller)
-            check("card grows back with the rows",
-                  model.interfaces.count == 8 && model.cardHeight == eightRows
-                      && abs((controller.panel?.frame.height ?? 0) - eightRows) < 1,
-                  "rows=\(model.interfaces.count) card=\(model.cardHeight) was=\(eightRows)")
-            model.setExpanded(false)
-            for _ in 0..<20 { guard model.expanded else { break }
-                try? await Task.sleep(for: .seconds(0.05)) }
-            // Settle the frame spring: poll the panel against the expected
-            // collapsed frame instead of trusting a fixed sleep.
-            for _ in 0..<30 {
-                if let panel = controller.panel,
-                   let screen = IslandWindowController.notchScreen,
-                   !model.pill,
-                   let expected = IslandWindowController.islandFrame(
-                        on: screen, dodgeRight: model.dodgeRight,
-                        slot: model.regionSlotWidth, leftOnly: model.leftOnly),
-                   abs(panel.frame.width - expected.width) < 1,
-                   abs(panel.frame.minX - expected.minX) < 1 { break }
-                try? await Task.sleep(for: .seconds(0.1))
-            }
             // Privacy invariant: external lookups (public IP, reverse DNS,
             // latency probe, peer-IP geo) default OFF — zero third-party
             // network traffic unless the user opts in.
@@ -377,122 +299,11 @@ enum SelfTest {
             check("GeoIP session is ephemeral (zero disk cache)",
                   GeoIP.ephemeralSession.configuration.urlCache == nil)
 
-            // The global hotkey registered with the system.
-            check("global hotkey ⌥⌘N registered", HotKey.registered)
-
-            if let panel = IslandWindowController.shared.panel,
-               let screen = IslandWindowController.notchScreen,
-               !model.pill,
-               let expected = IslandWindowController.islandFrame(on: screen,
-                                                                 dodgeRight: model.dodgeRight,
-                                                                 slot: model.regionSlotWidth,
-                                                                 leftOnly: model.leftOnly) {
-                check("island panel exists", panel.isVisible)
-                let frame = panel.frame
-                check("island sits on the notch",
-                      abs(frame.origin.y + frame.height - screen.frame.maxY) < 1
-                      && abs(frame.height - screen.safeAreaInsets.top) < 1,
-                      "frame=\(frame) expected=\(expected) insets.top=\(screen.safeAreaInsets.top) screenMaxY=\(screen.frame.maxY)")
-                let geometryOk = abs(frame.minX - expected.minX) < 1
-                    && abs(frame.width - expected.width) < 1
-                check("island frame matches notch geometry (position, width)",
-                      geometryOk,
-                      "frame=\(frame) expected=\(expected) dodge=\(model.dodgeRight)")
-                // Left-only: nothing may render over the physical cutout —
-                // the housing swallows those pixels even though framebuffer
-                // screenshots show them (regression: the two-sided anchor
-                // parked the up-cluster inside the notch).
-                if model.leftOnly, let left = screen.auxiliaryTopLeftArea {
-                    check("left-only frame stays left of the cutout",
-                          frame.maxX <= left.maxX + 1 && expected.maxX <= left.maxX + 1,
-                          "frameMaxX=\(frame.maxX) expectedMaxX=\(expected.maxX) cutoutLeft=\(left.maxX)")
-                }
-            } else if let panel = IslandWindowController.shared.panel, model.pill,
-                      let screen = panel.screen {
-                // Secondary-display layout: the opaque pill lives on the
-                // main display, so notch geometry does not apply.
-                check("island panel exists", panel.isVisible)
-                let expected = IslandWindowController.shared.pillFrameOn(screen)
-                check("pill frame matches the main display",
-                      abs(panel.frame.minX - expected.minX) < 1
-                      && abs(panel.frame.width - expected.width) < 1,
-                      "frame=\(panel.frame) expected=\(expected)")
-            } else {
-                check("island panel exists", false, "no panel or no notch screen")
-            }
-
-            // A display-parameter refresh must keep pill mode aligned with
-            // whether the active screen actually has a notch. On a notchless
-            // Mac the old path flipped `model.pill` to false while the
-            // window stayed pill-sized.
-            let pillBeforeRefresh = model.pill
-            IslandWindowController.shared.applyPlacementChange()
-            check("screen refresh keeps pill mode consistent with the active screen",
-                  model.pill == pillBeforeRefresh,
-                  "pill \(pillBeforeRefresh) -> \(model.pill)")
-            if model.pill, let panel = IslandWindowController.shared.panel,
-               let screen = panel.screen {
-                let expected = IslandWindowController.shared.pillFrameOn(screen)
-                check("screen refresh keeps the pill frame",
-                      abs(panel.frame.minX - expected.minX) < 1
-                      && abs(panel.frame.width - expected.width) < 1
-                      && abs(panel.frame.height - expected.height) < 1,
-                      "frame=\(panel.frame) expected=\(expected)")
-            }
-
             // The format acceptance table.
             check("0 formats as 0.0 KB/s", SpeedFormat.format(0) == ("0.0", "KB/s"))
             check("1 MB/s formats as 1.0 MB/s", SpeedFormat.format(1_000_000) == ("1.0", "MB/s"))
             check("18.4 MB/s formats", SpeedFormat.format(18_400_000) == ("18.4", "MB/s"))
             check("500 B/s lands in KB/s", SpeedFormat.format(500) == ("0.5", "KB/s"))
-
-            check("SF Symbols used in the UI exist",
-                  ["doc.on.doc", "checkmark.circle.fill"].allSatisfy {
-                      NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil
-                  })
-
-            // The shortcut toggles the card in NSPanel modes and stays
-            // quiet in system-capsule mode (matching the `netisland://card` guard).
-            let savedModeForHotKey = model.displayMode
-            model.setDisplayMode(.notchLeft, persist: false)
-            let wasExpanded = model.expanded
-            HotKey.toggle()
-            check("hotkey action expands the card", model.expanded != wasExpanded)
-            HotKey.toggle()
-            // Collapse completes at Motion.collapseDuration (002): poll the flip — a
-            // fixed 0.3 s sleep read mid-flight.
-            for _ in 0..<20 { guard model.expanded != wasExpanded else { break }
-                try? await Task.sleep(for: .seconds(0.05)) }
-            check("hotkey action collapses the card", model.expanded == wasExpanded)
-            if IslandModel.systemPillEffective {
-                model.setDisplayMode(.systemPill, persist: false)
-                HotKey.toggle()
-                check("hotkey stays quiet in system-capsule mode", !model.expanded)
-            } else {
-                model.setDisplayMode(.systemPill, persist: false)
-                HotKey.toggle()
-                check("hotkey stays active after pre-27.3 fallback to notchFlanks", model.expanded)
-                model.setExpanded(false)
-                for _ in 0..<20 { guard model.expanded else { break }
-                    try? await Task.sleep(for: .seconds(0.05)) }
-            }
-            model.setDisplayMode(savedModeForHotKey, persist: false)
-
-            // 005: a re-open during the collapse flight reverses it — the input is
-            // never dropped and the landing never fires.
-            model.setExpanded(true)
-            for _ in 0..<20 { guard model.cardRevealed else { break }
-                try? await Task.sleep(for: .seconds(0.05)) }
-            model.setExpanded(false)
-            check("collapse in flight", model.collapsing)
-            model.toggleExpanded()
-            check("re-open mid-collapse reverses the collapse",
-                  model.expanded && !model.collapsing && model.cardRevealed)
-            try? await Task.sleep(for: .seconds(Motion.collapseDuration + 0.1))
-            check("cancelled collapse never lands", model.expanded && !model.collapsing)
-            model.setExpanded(false)
-            for _ in 0..<20 { guard model.expanded else { break }
-                try? await Task.sleep(for: .seconds(0.05)) }
 
             // IOKit reports the stable hardware address as six
             // lowercase hex pairs (getifaddrs' AF_LINK placeholder is not it).
@@ -504,86 +315,6 @@ enum SelfTest {
             } else {
                 emit("SKIP hardware MAC (no en0 in the IOKit registry)")
             }
-
-            // The Display picker writes into the same store the
-            // layout reads. External `defaults write` does not reach an
-            // ad-hoc signed app, so verify the in-process path instead.
-            let savedPlacement = UserDefaults.standard.string(forKey: "islandPlacement")
-            UserDefaults.standard.set("main", forKey: "islandPlacement")
-            check("placement follows the Settings store",
-                  IslandWindowController.placement == .main)
-            if let savedPlacement {
-                UserDefaults.standard.set(savedPlacement, forKey: "islandPlacement")
-            } else {
-                UserDefaults.standard.removeObject(forKey: "islandPlacement")
-            }
-
-            // The overflow toggle is read from MenuBarAgent's
-            // AXWindows (per-app AXExtrasMenuBar is empty on 27.2). The pure
-            // identifier/verdict matrix is table-tested in Kit
-            // (MenuBarOverflowTests); here we check only the in-process
-            // Settings -> model chain and report the live AX read.
-            let savedAvoid = UserDefaults.standard.object(forKey: "avoidOverflowIcons")
-            UserDefaults.standard.set(true, forKey: "avoidOverflowIcons")
-            check("overflow switch is stored in the Settings domain",
-                  UserDefaults.standard.bool(forKey: "avoidOverflowIcons"))
-            model.setMenuBarOverflowExpanded(true)
-            check("overflow state reaches the model", model.menuBarOverflowExpanded)
-            model.setMenuBarOverflowExpanded(false)
-            check("overflow state clears", !model.menuBarOverflowExpanded)
-            if let savedAvoid {
-                UserDefaults.standard.set(savedAvoid, forKey: "avoidOverflowIcons")
-            } else {
-                UserDefaults.standard.removeObject(forKey: "avoidOverflowIcons")
-            }
-            emit("AX trusted (this process) = \(AXExtras.trusted)")
-            emit("AX trusted targets (27.3 scoped): " +
-                "MenuBarAgent = \(AXExtras.targetTrusted("com.apple.MenuBarAgent"))" +
-                ", controlcenter = \(AXExtras.targetTrusted("com.apple.controlcenter"))")
-            emit("AX overflow identifiers (all displays) = \(AXExtras.overflowIdentifiers())")
-            emit("AX grant probe: \(AXExtras.grantProbe())")
-            // The App Sandbox's on-screen list contains only the app's own
-            // windows: store builds see this instead of every app's windows.
-            let visibleWindows = WindowList.onScreen()
-            emit("Window list: \(visibleWindows.count) on-screen entries visible; "
-                + "layer-0 entries = \(visibleWindows.filter { $0.layer == 0 }.count)")
-            // Both guards are needed: the overlay flag keeps the code out of a
-            // pre-27.3 SDK build (the macOS 26 SDK marks `ActivityAuthorizationInfo`
-            // unavailable on macOS, which `#available` cannot lift), and
-            // `#available` satisfies the 27.3 SDK, where the type is newer
-            // than the deployment target.
-            #if ACTIVITYKIT_OVERLAY
-            if #available(macOS 27.3, *) {
-                emit("ActivityKit areActivitiesEnabled = \(ActivityAuthorizationInfo().areActivitiesEnabled)")
-                emit("App plist NSSupportsLiveActivities = " +
-                    "\(Bundle.main.object(forInfoDictionaryKey: "NSSupportsLiveActivities") ?? "nil")")
-            }
-            #endif
-            // The icon-run sources — per-app AX (26–27.1 primary;
-            // on 27.2 only some third-party apps answer) merged with the
-            // MenuBarAgent composite chain (27.2+ primary). With the grant
-            // at least one source must answer on this OS build, and the
-            // chain filter must hand the tick a sorted, non-overlapping run.
-            if sandboxed {
-                // App Sandbox refuses cross-process AX reads with -25204
-                // (cannotComplete) although TCC says trusted. The build must
-                // fall back to its safe layout rather than guess positions.
-                check("sandboxed: icon-run reads stay empty (safe layout)",
-                      AXExtras.iconFrames().isEmpty && AXExtras.menuBarChildrenFrames().isEmpty)
-                check("sandboxed: overflow identifiers stay empty",
-                      AXExtras.overflowIdentifiers().isEmpty)
-            } else {
-                check("icon-run sources answer (per-app AX or chain)",
-                      !AXExtras.iconFrames().isEmpty
-                          || !AXExtras.menuBarChildrenFrames().isEmpty)
-                check("frontmost menu run is readable",
-                      AXExtras.frontmostMenuRunEnd() != nil || !AXExtras.trusted
-                          || NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.loginwindow",
-                      "frontmost=\(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nil")")
-            }
-            check("flank source defaults to total",
-                  UserDefaults.standard.object(forKey: "flankSource") != nil
-                      || model.flankSource == .total)
 
             // A totals reset zeroes the display and anchors the
             // baseline. The persisted keys are saved and restored — but the
@@ -599,25 +330,10 @@ enum SelfTest {
                 if let value { UserDefaults.standard.set(value, forKey: key) }
                 else { UserDefaults.standard.removeObject(forKey: key) }
             }
-            let rawChain = AXExtras.menuBarChildrenFrames()
-            if !rawChain.isEmpty,
-               let screen = IslandWindowController.notchScreen,
-               screen.auxiliaryTopLeftArea != nil,
-               let auxL = screen.auxiliaryTopLeftArea,
-               let auxR = screen.auxiliaryTopRightArea {
-                let chain = MenuBarChain.visible(
-                    frames: rawChain,
-                    cutout: CGRect(x: auxL.maxX, y: 0,
-                                   width: auxR.minX - auxL.maxX,
-                                   height: screen.safeAreaInsets.top))
-                check("chain filter keeps the visible run",
-                      !chain.isEmpty,
-                      "raw \(rawChain.count) children → \(chain.count) visible")
-                check("live chain is a sorted, non-overlapping run",
-                      zip(chain, chain.dropFirst()).allSatisfy { $1.minX >= $0.maxX })
-            }
+
             // The capsule is the only surface without a menu of its own, so
-            // Settings must be reachable through a URL.
+            // Settings must be reachable through a URL — from its panel's
+            // footer, and from opening the app again in Finder or Spotlight.
             check("Settings opener is wired for the capsule's Settings button",
                   SettingsOpener.shared.open != nil)
 
@@ -647,18 +363,21 @@ enum SelfTest {
                       && model.copied == en0Address && model.copiedRow == "en0",
                   "en0=\(en0Address ?? "nil") copied=\(model.copied ?? "nil")")
             let beforeUnknown = model.copied
+            let clipboardBefore = NSPasteboard.general.string(forType: .string)
             check("capsule copy URL without the token copies nothing",
                   !model.handle(URL(string: "netisland://copy/en0")!)
-                      && model.copied == beforeUnknown)
+                      && model.copied == beforeUnknown
+                      && NSPasteboard.general.string(forType: .string) == clipboardBefore)
+            // Recognized, but the app has no address for that row: the
+            // clipboard keeps what was on it.
             check("capsule copy URL for a row without an address copies nothing",
-                  !model.handle(URL(string: "netisland://copy/no-such-row?k=\(token)")!)
-                      && model.copied == beforeUnknown)
+                  model.handle(URL(string: "netisland://copy/no-such-row?k=\(token)")!)
+                      && model.copied == beforeUnknown
+                      && NSPasteboard.general.string(forType: .string) == clipboardBefore)
             model.onQuitRequested = savedQuitHandler
 
-            // The system-island toggle reaches the model and the
-            // panel's pass-through at once; the seam dedupes unchanged
-            // payloads. Restore the person's persisted choice afterwards.
-            let savedSystemIsland = UserDefaults.standard.object(forKey: "systemIsland")
+            // The seam dedupes unchanged payloads. (SelfTest injects its own
+            // hook closure; the real one is a no-op in this run.)
             var seamCalls = 0
             var lastSnapshot: LiveActivityState?
             let savedUpdate = SystemIslandHook.update
@@ -669,11 +388,11 @@ enum SelfTest {
             model.publishSystemIsland()
             let afterFirst = seamCalls
             model.publishSystemIsland()
-            check("system-island update is change-only",
+            check("capsule update is change-only",
                   seamCalls == afterFirst, "calls \(afterFirst)->\(seamCalls)")
             model.apply(previous: idleNow, now: busy, elapsed: 1)
             check("changed speeds cross the seam", seamCalls > afterFirst)
-            check("system-island snapshot carries the expanded capsule payload",
+            check("capsule snapshot carries the expanded payload",
                   (lastSnapshot?.network?.graphDown.isEmpty == false)
                       && (lastSnapshot?.network?.totalDown.isEmpty == false)
                       && (lastSnapshot?.network?.bearer.isEmpty == false)
@@ -686,11 +405,11 @@ enum SelfTest {
             let unitBeforeByteFixture = model.speedUnit
             model.setSpeedUnit(.autoBytes, persist: false)
             model.apply(previous: mixedA, now: mixedB, elapsed: 1)
-            check("system-island splits units per direction (18.6 MB/s + 3.1 KB/s)",
+            check("capsule splits units per direction (18.6 MB/s + 3.1 KB/s)",
                   lastSnapshot?.down == "18.6" && lastSnapshot?.downUnit == "MB/s"
                       && lastSnapshot?.up == "3.1" && lastSnapshot?.upUnit == "KB/s",
                   "down=\(lastSnapshot?.down ?? "") \(lastSnapshot?.downUnit ?? "") up=\(lastSnapshot?.up ?? "") \(lastSnapshot?.upUnit ?? "")")
-            check("system-island minimal carries live dominant speed",
+            check("capsule minimal carries live dominant speed",
                   lastSnapshot?.minimalArrow == "↓"
                       && lastSnapshot?.minimalDigits == "19"
                       && lastSnapshot?.minimalUnit == "M",
@@ -733,22 +452,19 @@ enum SelfTest {
             check("graph ceiling decays after 15 s idle-below",
                   model.graphCeiling == 5000, "\(model.graphCeiling)")
 
-            check("no-notch pill fits flush inside 24 pt bar",
-                  Island.pillTopMargin + Island.pillHeight <= 24,
-                  "top=\(Island.pillTopMargin) h=\(Island.pillHeight)")
             let startLens = model.liveActivityLens
             if model.networkDiagnosticsAvailable {
                 model.cycleIslandLens()
-                check("live activity lens cycles through breakdown views",
+                check("capsule lens cycles through breakdown views",
                       model.liveActivityLens != startLens && lastSnapshot?.network?.lens == model.liveActivityLens.rawValue)
                 model.setIslandLens(2)
-                check("live activity lens supports direct tab selection",
+                check("capsule lens supports direct tab selection",
                       model.liveActivityLens.rawValue == 2 && lastSnapshot?.network?.lens == 2)
                 model.setIslandLens(startLens.rawValue)
             } else {
                 model.setIslandLens(2)
                 model.cycleIslandLens()
-                check("live activity lens pinned to Route/Geo when diagnostics are off",
+                check("capsule lens pinned to Route/Geo when diagnostics are off",
                       model.liveActivityLens == .routeGeo && lastSnapshot?.network?.lens == 0)
             }
 
@@ -764,203 +480,13 @@ enum SelfTest {
             model.confirmResetTotals()
             check("unsolicited confirmResetTotals is ignored without prompt",
                   model.totalsIn == beforeUnsolicited)
+            // The same request through the capsule's URL path.
+            let beforeUnsolicitedURL = model.totalsIn
+            model.handle(URL(string: "netisland://reset/confirm")!)
+            check("unsolicited reset URL is ignored without prompt",
+                  model.totalsIn == beforeUnsolicitedURL)
 
             SystemIslandHook.update = savedUpdate
-            model.setSystemIslandActive(true)
-            if IslandModel.systemPillEffective {
-                check("system-island toggle reaches the model",
-                      model.systemIslandActive)
-                if let container = IslandWindowController.shared.panel?.contentView
-                    as? GapPassThroughContainer {
-                    check("collapsed panel is click-through in system mode",
-                          container.passThroughAll)
-                    model.setExpanded(true)
-                    check("expanded card takes the mouse back",
-                          !container.passThroughAll)
-                    model.setExpanded(false)
-                    for _ in 0..<20 { guard model.expanded else { break }
-                        try? await Task.sleep(for: .seconds(0.05)) }
-                }
-                model.setSystemIslandActive(false)
-                if let container = IslandWindowController.shared.panel?.contentView
-                    as? GapPassThroughContainer {
-                    check("toggle off restores the flanks' clicks",
-                          !container.passThroughAll && !model.systemIslandActive)
-                }
-            } else {
-                check("pre-27.3 / non-overlay build falls back from systemPill to notchFlanks",
-                      !model.systemIslandActive && model.displayMode == .notchFlanks)
-            }
-            if let savedSystemIsland {
-                UserDefaults.standard.set(savedSystemIsland, forKey: "systemIsland")
-            } else {
-                UserDefaults.standard.removeObject(forKey: "systemIsland")
-            }
-
-            // The menu bar item — appears with the toggle beside the
-            // other icons, shows the model's formatted speeds, carries the
-            // action menu, and disappears when turned off. Restore the
-            // person's persisted choice afterwards.
-            let savedMenuBar = UserDefaults.standard.object(forKey: "menuBarItem")
-            UserDefaults.standard.set(true, forKey: "menuBarItem")
-            check("menu bar item switch is stored in the Settings domain",
-                  UserDefaults.standard.bool(forKey: "menuBarItem"))
-            MenuBarReadout.shared.setEnabled(false)
-            check("menu bar item is absent while disabled",
-                  MenuBarReadout.shared.statusItem == nil)
-            MenuBarReadout.shared.setEnabled(true)
-            check("menu bar item appears with the other icons",
-                  MenuBarReadout.shared.statusItem?.button != nil)
-            model.apply(previous: idleNow, now: busy, elapsed: 1)
-            let expectDown = SpeedFormat.format(model.download, unit: model.speedUnit)
-            let expectUp = SpeedFormat.format(model.upload, unit: model.speedUnit)
-            check("menu bar item shows the live speeds",
-                  MenuBarReadout.shared.currentDown == expectDown.value
-                      && MenuBarReadout.shared.currentUp == expectUp.value
-                      && !MenuBarReadout.shared.currentUnit.isEmpty
-                      && (MenuBarReadout.shared.statusItem?.length ?? 0) > 20,
-                  "down=\(MenuBarReadout.shared.currentDown) up=\(MenuBarReadout.shared.currentUp) unit=\(MenuBarReadout.shared.currentUnit)")
-            check("menu bar item carries the action menu",
-                  (MenuBarReadout.shared.statusItem?.menu?.items.count ?? 0) >= 3)
-            // Fixed draw columns: value and unit rollovers must not change
-            // the item's width (no neighbour re-layout), and the spoken
-            // label stays put while the numbers move to the value.
-            MenuBarReadout.shared.update(down: "9.9", downUnit: "KB/s",
-                                         up: "0.4", upUnit: "KB/s", offline: false)
-            let rolloverLength = MenuBarReadout.shared.statusItem?.length
-            let rolloverLabel = MenuBarReadout.shared.statusItem?.button?.accessibilityLabel()
-            let rolloverValue = MenuBarReadout.shared.statusItem?.button?
-                .accessibilityValue() as? String
-            MenuBarReadout.shared.update(down: "10.0", downUnit: "KB/s",
-                                         up: "512.0", upUnit: "KB/s", offline: false)
-            MenuBarReadout.shared.update(down: "1.0", downUnit: "MB/s",
-                                         up: "0.4", upUnit: "MB/s", offline: false)
-            check("menu bar readout width is identical across value and unit rollovers",
-                  rolloverLength != nil
-                      && rolloverLength == MenuBarReadout.shared.statusItem?.length)
-            check("menu bar readout keeps one accessibility label while the value tracks the numbers",
-                  MenuBarReadout.shared.statusItem?.button?.accessibilityLabel() == rolloverLabel
-                      && rolloverLabel != nil
-                      && (MenuBarReadout.shared.statusItem?.button?
-                            .accessibilityValue() as? String) != rolloverValue)
-            MenuBarReadout.shared.setEnabled(false)
-            check("menu bar item disappears when turned off",
-                  MenuBarReadout.shared.statusItem == nil)
-
-            // Four mutually exclusive display modes: switching tears down every
-            // inactive surface immediately so two readouts never coexist.
-            let savedDisplayMode = UserDefaults.standard.object(forKey: "displayMode")
-            model.setDisplayMode(.menuBarIcons, persist: false)
-            check("menuBarIcons mode enables status item and suppresses NSPanel flanks",
-                  MenuBarReadout.shared.statusItem != nil
-                      && !model.displayMode.showsNSPanelFlanks
-                      && !model.displayMode.showsSystemPill)
-            model.setDisplayMode(.notchLeft, persist: false)
-            check("notchLeft mode disables status item and forces left-only",
-                  MenuBarReadout.shared.statusItem == nil
-                      && model.displayMode.showsNSPanelFlanks
-                      && model.leftOnly)
-            model.setDisplayMode(.systemPill, persist: false)
-            if IslandModel.systemPillEffective {
-                check("systemPill mode disables status item and hides NSPanel flanks",
-                      MenuBarReadout.shared.statusItem == nil
-                          && !model.displayMode.showsNSPanelFlanks
-                          && model.displayMode.showsSystemPill)
-            } else {
-                check("systemPill request on pre-27.3/no-overlay resolves to visible notchFlanks",
-                      MenuBarReadout.shared.statusItem == nil
-                          && model.displayMode == .notchFlanks
-                          && model.displayMode.showsNSPanelFlanks)
-            }
-            if let savedDisplayMode {
-                UserDefaults.standard.set(savedDisplayMode, forKey: "displayMode")
-            } else {
-                UserDefaults.standard.removeObject(forKey: "displayMode")
-            }
-            if let savedMenuBar {
-                UserDefaults.standard.set(savedMenuBar, forKey: "menuBarItem")
-            } else {
-                UserDefaults.standard.removeObject(forKey: "menuBarItem")
-            }
-            model.setDisplayMode(
-                DisplayMode.resolved(UserDefaults.standard.string(forKey: "displayMode")),
-                persist: false
-            )
-
-            // Hovering the notch peeks the strip one hint row down
-            // (session totals + a click invite); unhovering retracts it.
-            // Frame-driven — drive the hover and poll the panel. Scoped to
-            // notchLeft with its own save/restore so the run stays
-            // deterministic whatever mode the user has.
-            let savedModeForPeek = UserDefaults.standard.object(forKey: "displayMode")
-            model.setDisplayMode(.notchLeft, persist: false)
-            model.setExpanded(false)
-            // The overflow/suppression monitors may have left their flags
-            // set during the mode-switch section above; a parked hover peeks
-            // only on clean flanks, so reset them for this scoped run.
-            model.setMenuBarOverflowExpanded(false)
-            model.setFlanksSuppressed(false)
-            if !model.pill, model.displayMode.showsNSPanelFlanks,
-               let panel = IslandWindowController.shared.panel {
-                try? await Task.sleep(for: .seconds(0.4))
-                let restFrame = panel.frame
-                model.setHovered(true)
-                var peeked = false
-                for _ in 0..<20 {
-                    // Downward growth: height increases, origin.y drops, top edge maxY stays anchored.
-                    if model.peeking,
-                       panel.frame.height > restFrame.height + 4,
-                       panel.frame.minY < restFrame.minY - 4,
-                       abs(panel.frame.maxY - restFrame.maxY) < 1.5 {
-                        peeked = true
-                        break
-                    }
-                    try? await Task.sleep(for: .seconds(0.05))
-                }
-                check("hovering the notch peeks the strip one row down",
-                      peeked && model.peeking,
-                      "peeking=\(model.peeking) rest=\(restFrame) now=\(panel.frame)")
-                // Both hover paths stay immediate under SelfTest.requested,
-                // and the production delays behind them are real (non-zero).
-                model.setHovered(false)
-                check("self-test hover-out retracts immediately",
-                      !model.peeking
-                          && Motion.hoverIntentDelay > .zero
-                          && Motion.hoverExitDelay > .zero)
-                model.setHovered(true)
-                check("self-test hover-in peeks immediately", model.peeking)
-                // The peeked row carries its own hover gesture: moving onto
-                // it re-sends setHovered(true) and must keep the peek.
-                model.setHovered(true)
-                check("moving onto the peeked row keeps the peek", model.peeking)
-                model.setHovered(false)
-                check("leaving the peeked row retracts it immediately", !model.peeking)
-                model.setHovered(false)
-                var restored = false
-                for _ in 0..<20 {
-                    if !model.peeking,
-                       abs(panel.frame.height - restFrame.height) < 1.5,
-                       abs(panel.frame.minY - restFrame.minY) < 1.5 {
-                        restored = true
-                        break
-                    }
-                    try? await Task.sleep(for: .seconds(0.05))
-                }
-                check("unhovering the notch retracts the peek",
-                      restored && !model.peeking,
-                      "peeking=\(model.peeking) rest=\(restFrame) now=\(panel.frame)")
-            } else {
-                emit("SKIP notch peek checks (no notch panel)")
-            }
-            if let savedModeForPeek {
-                UserDefaults.standard.set(savedModeForPeek, forKey: "displayMode")
-            } else {
-                UserDefaults.standard.removeObject(forKey: "displayMode")
-            }
-            model.setDisplayMode(
-                DisplayMode.resolved(UserDefaults.standard.string(forKey: "displayMode")),
-                persist: false
-            )
 
             // The update pipeline's pure core, with a throwaway key —
             // a signed manifest verifies, a tampered one is refused, and the
@@ -1005,7 +531,6 @@ enum SelfTest {
                           && IslandModel.scaledCeilingBytes(2_000_000) == 2_000_000
                           && IslandModel.scaledCeilingBytes(63_999) == 100_000)
 
-                // Tier 1 + 2 feature checks:
                 // 1. Speed unit switching (Mbps bits + byte volumes invariant)
                 let savedUnit = model.speedUnit
                 model.setSpeedUnit(.autoBits, persist: false)
@@ -1022,41 +547,30 @@ enum SelfTest {
                       model.usageToday.bytesIn > beforeToday
                           && model.usageMonth.bytesIn >= model.usageToday.bytesIn)
 
-                // 3. Opt-in defaults: notifications, Wi-Fi signal, on-demand nettop
+                // 3. Opt-in defaults: notifications stay off, and this run
+                // never touches the notification system.
                 check("notifications default off and selftest never touches UNUserNotificationCenter",
                       !LocalNotifier.canUseNotificationCenter)
-                check("on-demand nettop defaults on in telemetry config",
-                      model.currentTelemetryConfig().nettopOnlyWhenExpanded)
 
-                // 4. Width tier & position preference switch cleanly
-                let savedWidth = model.widthTier
-                let savedPos = model.notchPosition
-                model.setWidthTier(.compact, persist: false)
-                check("Compact width tier narrows flank to 56 pt",
-                      model.resolvedWidth == .compact && model.activeFlankWidth == 56)
-                model.setWidthTier(.wide, persist: false)
-                check("Wide width tier widens flank to 128 pt",
-                      model.resolvedWidth == .wide && model.activeFlankWidth == 128)
-                model.setNotchPosition(.leftFlank, persist: false)
-                check("Notch position preference applies",
-                      model.notchPosition == .leftFlank)
-                model.setWidthTier(savedWidth, persist: false)
-                model.setNotchPosition(savedPos, persist: false)
-
-                // 5. macOS 27.3+ vs <27.3 compile & runtime gating matrix
+                // 4. The capsule's code is in this build, and the run never
+                // asked the system for one.
                 #if ACTIVITYKIT_OVERLAY
                 check("27.3+ overlay build installs SystemIslandHook",
                       SystemIslandHook.isInstalled)
-                #else
-                check("pre-27.3 / non-overlay build leaves SystemIslandHook uninstalled",
-                      !SystemIslandHook.isInstalled && !IslandModel.systemPillEffective)
                 #endif
-                check("pre-27.3 DisplayMode.available omits systemPill and resolves fallback cleanly",
-                      !DisplayMode.available(supportsSystemPill: false).contains(.systemPill)
-                          && DisplayMode.resolved(nil, supportsSystemPill: false) == .notchFlanks
-                          && DisplayMode.resolved("systemPill", supportsSystemPill: false) == .notchFlanks)
+                check("self-test never asks for a capsule", capsuleRequests == 0,
+                      "requests=\(capsuleRequests)")
+                #if ACTIVITYKIT_OVERLAY
+                // Not a check: the system's answer, for the log. It says
+                // whether a capsule can appear at all on this Mac.
+                if #available(macOS 27.3, *) {
+                    emit("ActivityKit areActivitiesEnabled = \(ActivityAuthorizationInfo().areActivitiesEnabled)")
+                    emit("App plist NSSupportsLiveActivities = " +
+                        "\(Bundle.main.object(forInfoDictionaryKey: "NSSupportsLiveActivities") ?? "nil")")
+                }
+                #endif
 
-                // 6. Network display matrix across bearers, VPN states, Mbps, and cadence
+                // 5. Network display matrix across bearers, VPN states, Mbps, and cadence
                 var matrixSnapshot: LiveActivityState?
                 let prevMatrixHook = SystemIslandHook.update
                 SystemIslandHook.update = { snap, _ in matrixSnapshot = snap }
@@ -1068,7 +582,7 @@ enum SelfTest {
                 model.setNetworkPath(satisfied: true, bearer: .wifi)
                 model.apply(previous: idleNow, now: busy, elapsed: 1)
                 model.publishSystemIsland(force: true)
-                check("network matrix: Wi-Fi + Mbps + 3 s cadence flows into capsule & menu bar",
+                check("network matrix: Wi-Fi + Mbps + 3 s cadence flows into the capsule",
                       matrixSnapshot?.network?.bearer == "Wi-Fi"
                           && matrixSnapshot?.network?.bearerMetered == false
                           && matrixSnapshot?.offline == false
@@ -1091,10 +605,9 @@ enum SelfTest {
 
                 model.setNetworkPath(satisfied: false, bearer: .offline)
                 model.publishSystemIsland(force: true)
-                check("network matrix: Offline marks capsule & MenuBarReadout offline",
+                check("network matrix: Offline marks the capsule offline",
                       matrixSnapshot?.offline == true
-                          && matrixSnapshot?.network?.bearer == "Offline"
-                          && MenuBarReadout.shared.offline)
+                          && matrixSnapshot?.network?.bearer == "Offline")
 
                 model.setNetworkPath(satisfied: true, bearer: .wifi)
                 let splitPrev = [InterfaceCounters(name: "en0", bytesIn: 0, bytesOut: 0),
@@ -1111,46 +624,7 @@ enum SelfTest {
                 model.setSpeedUnit(savedUnitMatrix, persist: false)
                 model.setRefreshInterval(savedInterval, persist: false)
 
-                // 7. MenuBarReadout openCard & feedback menu E2E in .menuBarIcons mode
-                let savedModeForMenu = model.displayMode
-                model.setDisplayMode(.menuBarIcons, persist: false)
-                let menuItems = MenuBarReadout.shared.statusItem?.menu?.items ?? []
-                let menuActions = Set(menuItems.compactMap { $0.action.map { NSStringFromSelector($0) } })
-                let reportItem = menuItems.first {
-                    $0.action.map { NSStringFromSelector($0) } == "reportOnGitHub"
-                }
-                check("menuBarIcons menu exposes Open Card, Settings, Export Diagnostics, Report a Problem, and Quit",
-                      menuActions.contains("openCard")
-                          && menuActions.contains("openSettings")
-                          && menuActions.contains("exportDiagnostics")
-                          && menuActions.contains("reportOnGitHub")
-                          && menuActions.contains("quit"))
-                check("Report a Problem carries the Option-Command-B shortcut",
-                      reportItem?.keyEquivalent == "b"
-                          && reportItem?.keyEquivalentModifierMask == [.command, .option])
-                MenuBarReadout.shared.openCard()
-                check("MenuBarReadout.openCard expands the detail card in menuBarIcons mode",
-                      model.expanded)
-                if let container = IslandWindowController.shared.panel?.contentView
-                    as? GapPassThroughContainer {
-                    check("expanded card from menuBarIcons takes mouse input", !container.passThroughAll)
-                    model.setExpanded(false)
-                    for _ in 0..<25 { guard model.expanded else { break }
-                        try? await Task.sleep(for: .seconds(0.05)) }
-                    check("collapsing card from menuBarIcons restores click-through",
-                          !model.expanded && container.passThroughAll)
-                }
-                model.setDisplayMode(savedModeForMenu, persist: false)
-
-                // 8. Fullscreen hide & restore round-trip
-                if let panel = IslandWindowController.shared.panel {
-                    IslandWindowController.shared.setFullscreen(true)
-                    check("fullscreen hides panel cleanly", !panel.isVisible)
-                    IslandWindowController.shared.setFullscreen(false)
-                    check("leaving fullscreen restores panel visibility", panel.isVisible)
-                }
-
-                // 9. User feedback E2E: clean-exit sentinel, crash detection, scrubbed .ips zip
+                // 6. User feedback E2E: clean-exit sentinel, crash detection, scrubbed .ips zip
                 let suiteName = "com.nux.netisland.selftest.feedback.\(UUID().uuidString)"
                 if let isolated = UserDefaults(suiteName: suiteName) {
                     defer { isolated.removePersistentDomain(forName: suiteName) }
@@ -1247,16 +721,6 @@ enum SelfTest {
         try? process.run()
         process.waitUntilExit()
         return String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-    }
-
-    /// Polls until the panel reaches the fitted card height — the follow
-    /// spring settles in ~0.3 s — or two seconds pass.
-    private static func settleCard(_ controller: IslandWindowController) async {
-        let model = controller.model
-        for _ in 0..<40 {
-            if let panel = controller.panel, abs(panel.frame.height - model.cardHeight) < 1 { break }
-            try? await Task.sleep(for: .seconds(0.05))
-        }
     }
 
     /// Quits through NSApp.terminate, never exit(), and closes sheets first:

@@ -38,9 +38,11 @@ public enum CapsuleAction: Equatable, Sendable {
         switch host {
         case "settings" where path.isEmpty:
             return .openSettings
+        case "lens" where path == "next" || path.isEmpty:
+            return .nextLens
         case "lens":
-            // The capsule sends a number; anything else cycles.
-            return Int(path).map { .showLens($0) } ?? .nextLens
+            // A number picks a lens; anything else is not one of the capsule's.
+            return Int(path).map { .showLens($0) }
         case "reset" where path == "prompt" || path.isEmpty:
             return .promptReset
         case "reset" where path == "confirm":

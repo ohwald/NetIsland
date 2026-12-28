@@ -178,29 +178,6 @@ struct NetworkInsightsTests {
         #expect(!NettopParser.isPrivateOrFakeIP("140.82.114.4"))
     }
 
-    @Test func displayModesAreStrictlyMutuallyExclusive() {
-        // Every mode activates EXACTLY ONE readout surface — never two or zero.
-        for mode in DisplayMode.allCases {
-            let activeSurfaces = [
-                mode.showsSystemPill,
-                mode.showsMenuBarItem,
-                mode.showsNSPanelFlanks,
-            ].filter { $0 }.count
-            #expect(activeSurfaces == 1)
-        }
-        // Hero default on 27.3+ is systemPill; older macOS (< 27.3) or non-overlay
-        // builds omit systemPill and fall back cleanly to notchFlanks.
-        #expect(DisplayMode.resolved(nil, supportsSystemPill: true) == .systemPill)
-        #expect(DisplayMode.resolved(nil, supportsSystemPill: false) == .notchFlanks)
-        #expect(DisplayMode.resolved("systemPill", supportsSystemPill: false) == .notchFlanks)
-        #expect(DisplayMode.resolved("notchLeft", supportsSystemPill: false) == .notchLeft)
-        #expect(DisplayMode.resolved("menuBarIcons", supportsSystemPill: false) == .menuBarIcons)
-        #expect(DisplayMode.resolved("garbage", supportsSystemPill: true) == .systemPill)
-        #expect(DisplayMode.resolved("garbage", supportsSystemPill: false) == .notchFlanks)
-        #expect(DisplayMode.available(supportsSystemPill: true) == [.systemPill, .notchLeft, .notchFlanks, .menuBarIcons])
-        #expect(DisplayMode.available(supportsSystemPill: false) == [.notchLeft, .notchFlanks, .menuBarIcons])
-    }
-
     @Test func vpnRoutingStatusDistinguishesDirectSplitAndFull() {
         let direct = VpnRoutingStatus.classify(vpnActive: false, vpnPercent: 0, interface: "")
         #expect(direct == .direct)

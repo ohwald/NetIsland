@@ -23,11 +23,12 @@ struct NetworkTelemetry: Sendable, Equatable {
 /// bind to a fixed third-party service.
 struct NetworkTelemetryConfig: Sendable, Equatable {
     /// Local `/usr/bin/nettop` per-app & protocol breakdown (zero network traffic).
+    /// It runs on demand only — for a minute after a lens is tapped — so
+    /// the rest of the time pure `sysctl` counters run, for minimal CPU and
+    /// Energy Impact. The system does not say whether the capsule's panel is
+    /// open, so a tap on a breakdown lens is the one sign that someone is
+    /// looking at it.
     var localNettopEnabled: Bool = true
-    /// On-demand power saving (default ON): only spawn `/usr/bin/nettop` while
-    /// the detail card or capsule lens is actively open; folded state runs
-    /// pure `sysctl` counters for minimal CPU / Energy Impact.
-    var nettopOnlyWhenExpanded: Bool = true
     /// Opt-in PTR reverse-DNS lookup via the system resolver (default OFF).
     var reverseDNSEnabled: Bool = false
     /// Opt-in TCP handshake RTT probe to a user-configured `host:port` (default OFF).
@@ -112,14 +113,14 @@ actor NetworkTelemetrySampler {
         }
     }
 
-    /// Notifies the sampler whether a detail surface (card or capsule lens)
-    /// is actively inspecting per-app/protocol breakdown. When on-demand
-    /// mode is enabled, entering active demand triggers an immediate tick;
-    /// leaving it stops spawning `nettop` until next inspection.
+    /// Notifies the sampler whether someone is inspecting the per-app and
+    /// protocol breakdown (a lens was tapped in the capsule's panel).
+    /// Entering demand triggers an immediate tick; leaving it stops
+    /// spawning `nettop` until the next tap.
     func setDemandActive(_ active: Bool) {
         let wasActive = demandActive
         demandActive = active
-        if active && !wasActive && config.localNettopEnabled && config.nettopOnlyWhenExpanded {
+        if active && !wasActive && config.localNettopEnabled {
             Task { [weak self] in
                 await self?.tick()
             }
@@ -157,8 +158,7 @@ actor NetworkTelemetrySampler {
     }
 
     private func tick() async {
-        let shouldRunNettop = config.localNettopEnabled
-            && (!config.nettopOnlyWhenExpanded || demandActive)
+        let shouldRunNettop = config.localNettopEnabled && demandActive
 
         // 1. Local socket & per-app counters from nettop (~50 ms, zero network).
         if shouldRunNettop, let raw = Self.runNettop() {

@@ -2,28 +2,8 @@
    SwiftUI Text/Toggle/Picker labels and String(localized:) resolve against
    this table. Shared by the app and the activity extension. */
 
-/* Settings — display modes */
-"Display mode" = "Display mode";
-"Show speeds in" = "Show speeds in";
-"System capsule (Dynamic Island)" = "System capsule (Dynamic Island)";
-"Left of notch" = "Left of notch";
-"Notch flanks (left & right)" = "Notch flanks (left & right)";
-"Menu bar icons" = "Menu bar icons";
-"Show island on" = "Show island on";
-"Notched display" = "Notched display";
-"Main display (pill)" = "Main display (pill)";
-"Notch layout" = "Notch layout";
-"Hide speeds when menu bar icons expand" = "Hide speeds when menu bar icons expand";
-"Dodge menu bar icons" = "Dodge menu bar icons";
-"Accessibility" = "Accessibility";
-"Granted" = "Granted";
+/* Settings — system permissions */
 "Open System Settings…" = "Open System Settings…";
-
-/* Settings — speeds */
-"Speeds show" = "Speeds show";
-"All interfaces (total)" = "All interfaces (total)";
-"Split by interface" = "Split by interface";
-"Follow active" = "Follow active";
 
 /* Settings — general */
 "General" = "General";
@@ -72,47 +52,26 @@
 "Update failed" = "Update failed";
 "No update feed is configured in this copy." = "No update feed is configured in this copy.";
 
-/* Menu */
-"Settings…" = "Settings…";
+/* Capsule panel */
 "Quit" = "Quit";
-"Open Settings" = "Open Settings";
-"Quit NetIsland" = "Quit NetIsland";
 
-/* Card */
-"Connection" = "Connection";
-"Click to expand" = "Click to expand";
+/* Capsule panel: interfaces, addresses, usage */
 "Download" = "Download";
 "Upload" = "Upload";
-"Speed" = "Speed";
 "Interfaces" = "Interfaces";
-"Total Download" = "Total Download";
-"Total Upload" = "Total Upload";
 "Addresses" = "Addresses";
 "MAC Address" = "MAC Address";
 "IPv6" = "IPv6";
 "IPv4" = "IPv4";
-"Connected" = "Connected";
-"Disconnected" = "Disconnected";
 "Copied" = "Copied";
 "Reset" = "Reset";
-"Region" = "Region";
 "Public" = "Public";
 "Peak %@" = "Peak %@";
-"since %@" = "since %@";
-"Download %@ %@. Upload %@ %@." = "Download %@ %@. Upload %@ %@.";
-"Download %@ %@, Upload %@ %@" = "Download %@ %@, Upload %@ %@";
-"%@: Download %@ %@. Upload %@ %@." = "%@: Download %@ %@. Upload %@ %@.";
-"Region %@." = "Region %@.";
-"Network speed" = "Network speed";
-"Click for details." = "Click for details.";
 
 /* Interface type labels */
 "VPN" = "VPN";
 "Wi-Fi" = "Wi-Fi";
 "Ethernet" = "Ethernet";
-
-/* Help */
-"Zero the totals (the kernel counters since boot become the new baseline)" = "Zero the totals (the kernel counters since boot become the new baseline)";
 
 /* Live activity capsule */
 "Down" = "Down";
@@ -127,8 +86,6 @@
 /* Support & diagnostics */
 "Privacy Policy" = "Privacy Policy";
 "MIT License" = "MIT License";
-"Background network diagnostics" = "Background network diagnostics";
-"Run nettop traffic breakdown, TCP latency probes and peer IP country lookups. Turning off leaves only local interface counters." = "Run nettop traffic breakdown, TCP latency probes and peer IP country lookups. Turning off leaves only local interface counters.";
 "Updates are delivered by the App Store." = "Updates are delivered by the App Store.";
 "Saved: %@" = "Saved: %@";
 "Export Diagnostics…" = "Export Diagnostics…";
@@ -138,8 +95,7 @@
 "Opens a pre-filled GitHub issue in your browser. Nothing is sent until you submit it." = "Opens a pre-filled GitHub issue in your browser. Nothing is sent until you submit it.";
 "Could not export diagnostics" = "Could not export diagnostics";
 
-/* Menu bar & card tooltips */
-"Open Card" = "Open Card";
+/* Tooltips and update status */
 "Copy %@" = "Copy %@";
 "Public IP is loading" = "Public IP is loading";
 "Downloading and verifying…" = "Downloading and verifying…";
@@ -171,7 +127,7 @@
 "Enter the HTTPS URL of a service that returns your public IP as JSON." = "Enter the HTTPS URL of a service that returns your public IP as JSON.";
 "Enter a valid https:// URL." = "Enter a valid https:// URL.";
 "Local traffic breakdown (nettop)" = "Local traffic breakdown (nettop)";
-"Runs local nettop for per-app and protocol shares. Makes no network requests." = "Runs local nettop for per-app and protocol shares. Makes no network requests.";
+"Runs local nettop for per-app and protocol shares. Makes no network requests." = "Runs local nettop for per-app and protocol shares for a minute after you tap a breakdown in the capsule's panel. Makes no network requests.";
 "Reverse DNS for domains" = "Reverse DNS for domains";
 "Off by default. Queries your system DNS server (PTR) to label peer IPs in the Domains tab." = "Off by default. Queries your system DNS server (PTR) to label peer IPs in the Domains tab.";
 "Latency probe (RTT)" = "Latency probe (RTT)";
@@ -197,26 +153,20 @@
 "3 s (balanced)" = "3 s (balanced)";
 "5 s (low power)" = "5 s (low power)";
 "Allow Location Access…" = "Allow Location Access…";
-"Auto" = "Auto";
 "Auto (KB/s, MB/s)" = "Auto (KB/s, MB/s)";
 "Bits (Kbps, Mbps)" = "Bits (Kbps, Mbps)";
 "Channel" = "Channel";
 "Clear Usage History" = "Clear Usage History";
 "Cleared" = "Cleared";
-"Collect only while panel is open" = "Collect only while panel is open";
-"Compact" = "Compact";
 "Connected via %@." = "Connected via %@.";
 "Day %d" = "Day %d";
 "Excellent" = "Excellent";
 "Fair" = "Fair";
 "Fixed KB/s" = "Fixed KB/s";
 "Fixed MB/s" = "Fixed MB/s";
-"Flank width" = "Flank width";
 "Good" = "Good";
 "Internet connection is offline." = "Internet connection is offline.";
-"Left flank" = "Left flank";
 "Local usage history" = "Local usage history";
-"Medium" = "Medium";
 "Monthly cycle starts on" = "Monthly cycle starts on";
 "Network" = "Network";
 "Network Disconnected" = "Network Disconnected";
@@ -225,14 +175,11 @@
 "Network disconnected or reconnected" = "Network disconnected or reconnected";
 "Notification permission" = "Notification permission";
 "Notifications" = "Notifications";
-"Off by default. Shows RSSI, channel, and link rate in the card using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name." = "Off by default. Shows RSSI, channel, and link rate in the card using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name.";
-"Position" = "Position";
+"Off by default. Shows RSSI, channel, and link rate in the card using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name." = "Off by default. Shows RSSI, channel, and link rate in the capsule's panel using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name.";
 "Public IP Changed" = "Public IP Changed";
 "Public IP address changed" = "Public IP address changed";
 "Refresh interval" = "Refresh interval";
-"Saves battery by pausing nettop while collapsed; only local sysctl counters run in the background." = "Saves battery by pausing nettop while collapsed; only local sysctl counters run in the background.";
 "Speed unit" = "Speed unit";
-"Straddle notch" = "Straddle notch";
 "This Month" = "This Month";
 "This Week" = "This Week";
 "Today" = "Today";
@@ -245,12 +192,12 @@
 "Wi-Fi Signal" = "Wi-Fi Signal";
 "Wi-Fi network name (SSID)" = "Wi-Fi network name (SSID)";
 "Wi-Fi signal details" = "Wi-Fi signal details";
-"Wide" = "Wide";
 "macOS requires Location permission to read the SSID. RSSI, channel, and link rate work without it." = "macOS requires Location permission to read the SSID. RSSI, channel, and link rate work without it.";
 "Display" = "Display";
 "More" = "More";
 "Any HTTPS JSON endpoint returning ip, city and country_code fields works." = "Any HTTPS JSON endpoint returning ip, city and country_code fields works.";
 "Version" = "Version";
 
-/* App Store build: shown instead of the icon-dodging toggles. */
-"Icon avoidance is not available in the App Store build" = "Icon avoidance is not available in the App Store build";
+/* Launch on an older system */
+"NetIsland needs macOS 27.3 or later" = "NetIsland needs macOS 27.3 or later";
+"The speed capsule in the menu bar is a Live Activity, which macOS introduced in version 27.3." = "The speed capsule in the menu bar is a Live Activity, which macOS introduced in version 27.3.";
