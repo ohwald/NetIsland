@@ -426,8 +426,8 @@ enum SelfTest {
                   model.graphCeiling == 50_000_000, "\(model.graphCeiling)")
 
             // Each sample files under its own ring slot (count mod
-            // capacity), so the capsule panel's per-slot segments keep their
-            // sample between pushes and only ever slide left.
+            // capacity), so the capsule panel's graph finds every sample by
+            // its age and a sample keeps its neighbours between pushes.
             let burstKB = Int((30_000_000.0 / 1024).rounded())
             model.publishSystemIsland(force: true)
             let slot = model.sampleTick % IslandModel.graphRingCapacity

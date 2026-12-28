@@ -1,42 +1,26 @@
 import SwiftUI
 
-/// The 60 s speed curve, as a conveyor. Shared by the capsule's panel and the
-/// Dynamic Island's expanded inset; both hand it the ring the app sends.
+/// The 60 s speed curve, drawn from the ring the app sends. Shared by the
+/// capsule's panel and the Dynamic Island's expanded inset. Still: the
+/// system draws this view in its own process, at the display's refresh
+/// rate, for as long as an animation runs, with the panel shut included.
 struct PanelGraph: View {
     /// The model's graph ring: 60 slots visible, one waiting to enter on the
     /// right, and `parkSlots` leaving on the left and as many parked on the
     /// right. Must match `IslandModel.graphRingCapacity`.
     static let capacity = 73
     static let parkSlots = 6
-    /// The app paces pushes to one per 3 s. Two pushes in a row stay
-    /// seamless while their steps add up to `parkSlots` + 1, so any run of
-    /// steps up to this one slides; a larger step is a gap the system
-    /// throttled, and redraws in place.
-    static let slideLimit = 3
 
     let down: [Int]
     let up: [Int]
-    /// Sample count of the newest sample (the ring head) and the samples
-    /// advanced since the previous push. Nil on payloads from older builds,
-    /// which carried a plain window: those draw as one static polyline.
+    /// Sample count of the newest sample (the ring head). Nil on payloads
+    /// from older builds, which carried a plain window: those draw as one
+    /// static polyline.
     let tick: Int?
-    let step: Int?
     /// Sticky axis ceiling in KB/s from the model; nil falls back locally.
     let ceilingKB: Int?
-    /// Sampling cadence in seconds (1, 3, or 5) so the conveyor glides at 1 slot
-    /// per sampling interval.
-    let intervalSeconds: Int
     let downColor: Color
     let upColor: Color
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// The strip slides only while a push is one slot per second: at most
-    /// `slideLimit` samples, and no Reduce Motion.
-    private var slide: Bool {
-        guard !reduceMotion, let step else { return false }
-        return (1...Self.slideLimit).contains(step)
-    }
 
     private var ceiling: Int {
         ceilingKB.map { max($0, 4) } ?? Self.scaledCeiling(max(4, (down + up).max() ?? 0))
@@ -55,13 +39,11 @@ struct PanelGraph: View {
             }
         }
         .clipped()
-        // WidgetKit morphs each shape from its previous push and pairs
-        // vertices by their place in the path. A window redrawn oldest-first
-        // would make every point rise or fall to its neighbour's value; the
-        // ring keeps each sample in a segment of its own, so the morph is a
-        // rigid slide. A sliding push advanced `step` samples and slides
-        // `step * intervalSeconds` seconds: one slot per sampling interval.
-        .animation(slide ? .linear(duration: Double((step ?? 1) * max(intervalSeconds, 1))) : nil, value: tick)
+        // Redrawn in place at every push, never animated. A slide that
+        // lasted as long as the push interval had the system animate about
+        // 290 shapes without a pause: a quarter of a core for the old strip,
+        // 140% for this panel with the panel shut (measured 2026-12-29).
+        .transaction { $0.animation = nil }
     }
 
     /// Highest sample in the visible minute. A ring payload also carries
@@ -77,45 +59,49 @@ struct PanelGraph: View {
         return peak
     }
 
-    /// One view per ring slot, holding the piece from its sample to the next
-    /// younger one. A slot keeps its sample between pushes and moves left by
-    /// exactly the step, like every other slot, so peaks keep their height.
+    /// Both curves from the ring, one path each: from the oldest sample
+    /// still leaving to the one waiting on the right. Ages 61 to 66 lie
+    /// left of the strip and age 0 right of it; the clip takes them.
     private func ring(tick: Int, in size: CGSize) -> some View {
         let slot = size.width / 59
         let ceiling = ceiling
         let head = (tick - 1) % Self.capacity
         let count = min(down.count, up.count, Self.capacity)
-        let sampled = min(tick, Self.capacity)
-        // Breaks in the ring, all off the strip's right end: the piece from
-        // the last parked slot back to the oldest one still leaving, and on
-        // a sliding push the pieces through the slots it moved from leaving
-        // to parked. Drawn, those would sweep across the strip; they return
-        // next push where they belong, off the right end.
-        let parked = slide ? (step ?? 0) : 0
-        return ForEach(0..<count, id: \.self) { k in
-            let next = (k + 1) % Self.capacity
-            let age = (head - k + Self.capacity) % Self.capacity
-            let nextAge = age == 0 ? Self.capacity - 1 : age - 1
-            let afterHead = (k - head + Self.capacity) % Self.capacity
-            if !(Self.parkSlots - max(parked, 1) < afterHead && afterHead <= Self.parkSlots),
-               age < sampled, nextAge < sampled {
-                PanelConveyorSegment(
-                    downA: Self.point(down[k], age: age, ceiling: ceiling, slot: slot, height: size.height),
-                    downB: Self.point(down[next], age: nextAge, ceiling: ceiling, slot: slot, height: size.height),
-                    upA: Self.point(up[k], age: age, ceiling: ceiling, slot: slot, height: size.height),
-                    upB: Self.point(up[next], age: nextAge, ceiling: ceiling, slot: slot, height: size.height),
-                    base: size.height,
-                    downColor: downColor,
-                    upColor: upColor)
+        let oldest = min(tick - 1, Self.capacity - Self.parkSlots - 1)
+        var downLine = Path(), upLine = Path()
+        var firstDown = CGPoint.zero, firstUp = CGPoint.zero
+        var lastDown = CGPoint.zero, lastUp = CGPoint.zero
+        for age in stride(from: oldest, through: 0, by: -1) {
+            let k = (head - age + Self.capacity) % Self.capacity
+            guard k < count else { continue }
+            let d = Self.point(down[k], age: age, ceiling: ceiling, slot: slot, height: size.height)
+            let u = Self.point(up[k], age: age, ceiling: ceiling, slot: slot, height: size.height)
+            if age == oldest {
+                downLine.move(to: d)
+                upLine.move(to: u)
+                firstDown = d
+                firstUp = u
+            } else {
+                downLine.addLine(to: d)
+                upLine.addLine(to: u)
             }
+            lastDown = d
+            lastUp = u
+        }
+        return ZStack {
+            Self.area(downLine, from: firstDown, to: lastDown, base: size.height)
+                .fill(downColor.opacity(0.18))
+            downLine
+                .stroke(downColor, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))  // grid: ok a stroke width, a visual weight like Radius.hairline
+            Self.area(upLine, from: firstUp, to: lastUp, base: size.height)
+                .fill(upColor.opacity(0.15))
+            upLine
+                .stroke(upColor, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))  // grid: ok a stroke width, a visual weight like Radius.hairline
         }
     }
 
     /// Where a sample sits `age` seconds after it was taken: age 0 waits one
-    /// slot right of the strip, 1-60 span it, 61-66 leave on the left, and
-    /// the oldest six park right of age 0, oldest nearest. A parked slot is
-    /// the next to be overwritten, so a multi-sample push moves it by the
-    /// same distance as everything else.
+    /// slot right of the strip, 1-60 span it, and 61-66 leave on the left.
     static func x(_ age: Int, slot: CGFloat) -> CGFloat {
         let column = age < capacity - parkSlots ? 60 - age : 60 + capacity - age
         return CGFloat(column) * slot
@@ -142,11 +128,11 @@ struct PanelGraph: View {
     private func windowStrip(in size: CGSize) -> some View {
         let maxValue = ceiling
         return ZStack {
-            Self.area(down, maxValue: maxValue, in: size)
+            Self.area(Self.curve(down, maxValue: maxValue, in: size), in: size)
                 .fill(downColor.opacity(0.18))
             Self.curve(down, maxValue: maxValue, in: size)
                 .stroke(downColor, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))  // grid: ok a stroke width, a visual weight like Radius.hairline
-            Self.area(up, maxValue: maxValue, in: size)
+            Self.area(Self.curve(up, maxValue: maxValue, in: size), in: size)
                 .fill(upColor.opacity(0.15))
             Self.curve(up, maxValue: maxValue, in: size)
                 .stroke(upColor, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))  // grid: ok a stroke width, a visual weight like Radius.hairline
@@ -168,11 +154,20 @@ struct PanelGraph: View {
         return path
     }
 
-    private static func area(_ values: [Int], maxValue: Int, in size: CGSize) -> Path {
-        var path = curve(values, maxValue: maxValue, in: size)
-        guard values.count > 1 else { return path }
+    /// A curve closed down to the strip's floor.
+    private static func area(_ line: Path, in size: CGSize) -> Path {
+        var path = line
         path.addLine(to: CGPoint(x: size.width, y: size.height))
         path.addLine(to: CGPoint(x: 0, y: size.height))
+        path.closeSubpath()
+        return path
+    }
+
+    /// A ring curve closed down to the strip's floor, between its own ends.
+    private static func area(_ line: Path, from first: CGPoint, to last: CGPoint, base: CGFloat) -> Path {
+        var path = line
+        path.addLine(to: CGPoint(x: last.x, y: base))
+        path.addLine(to: CGPoint(x: first.x, y: base))
         path.closeSubpath()
         return path
     }
@@ -183,48 +178,5 @@ struct PanelGraph: View {
         let fraction = Double(raw) / magnitude
         let step: Double = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10
         return Int(step * magnitude)
-    }
-}
-
-/// One slot-to-slot piece of both curves. A view of its own, so WidgetKit
-/// pairs it with itself on the next push and the morph only slides it left.
-struct PanelConveyorSegment: View {
-    let downA: CGPoint
-    let downB: CGPoint
-    let upA: CGPoint
-    let upB: CGPoint
-    let base: CGFloat
-    let downColor: Color
-    let upColor: Color
-
-    var body: some View {
-        ZStack {
-            Self.area(downA, downB, base: base).fill(downColor.opacity(0.18))
-            Self.line(downA, downB)
-                .stroke(downColor, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))  // grid: ok a stroke width, a visual weight like Radius.hairline
-            Self.area(upA, upB, base: base).fill(upColor.opacity(0.15))
-            Self.line(upA, upB)
-                .stroke(upColor, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))  // grid: ok a stroke width, a visual weight like Radius.hairline
-        }
-        // Segments only ever appear off the strip's right end and disappear
-        // off its left; a transition would add nothing but a fade there.
-        .transition(.identity)
-    }
-
-    private static func line(_ a: CGPoint, _ b: CGPoint) -> Path {
-        Path { p in
-            p.move(to: a)
-            p.addLine(to: b)
-        }
-    }
-
-    private static func area(_ a: CGPoint, _ b: CGPoint, base: CGFloat) -> Path {
-        Path { p in
-            p.move(to: a)
-            p.addLine(to: b)
-            p.addLine(to: CGPoint(x: b.x, y: base))
-            p.addLine(to: CGPoint(x: a.x, y: base))
-            p.closeSubpath()
-        }
     }
 }

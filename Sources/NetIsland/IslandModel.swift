@@ -70,8 +70,9 @@ final class IslandModel {
     private(set) var copied: String?
     private(set) var copiedRow: String?
     /// Recent one-second samples, oldest first. Longer than the visible
-    /// minute: the capsule panel's graph slides samples in from the right
-    /// and out on the left (see `graphRingCapacity`).
+    /// minute: the capsule panel's graph draws them as a ring, one slot per
+    /// sample, so a sample keeps its place between pushes (see
+    /// `graphRingCapacity`).
     private(set) var history: [SpeedSample] = []
     /// Count of samples recorded so far. A sample's slot in the capsule
     /// panel's graph ring is its count mod `graphRingCapacity`.
@@ -1090,7 +1091,11 @@ final class IslandModel {
     /// speed jiggles wait 3 s between Live Activity updates, while state flips,
     /// unit-tier jumps (K↔M), and user interactions push immediately.
     @ObservationIgnored private var lastSystemIslandPush: Date?
-    private static let systemIslandInterval: TimeInterval = 3.0
+    /// The capsule is redrawn by the system at every push, screen or no
+    /// screen: about a second of CPU across the system's renderer and the
+    /// extension per push, measured 2026-12-29. Six seconds instead of
+    /// three halves that; notices and state changes still push at once.
+    private static let systemIslandInterval: TimeInterval = 6.0
 
     /// The formatted snapshot shared by both readout seams: per-direction
     /// units so mixed speeds (e.g. 18.6 MB/s down + 3.1 KB/s up) render
@@ -1267,8 +1272,8 @@ final class IslandModel {
 
     /// Pushes the current snapshot into the capsule: per-direction
     /// compact/minimal speeds AND the network-intelligence expanded payload.
-    /// Unchanged snapshots never cross the seam; passive ticks pace to 3 s so
-    /// the capsule stays calm.
+    /// Unchanged snapshots never cross the seam; passive ticks pace to
+    /// `systemIslandInterval` so the capsule stays calm.
     func publishSystemIsland(force: Bool = false) {
         // Skip the per-second ring & string allocations in a binary built
         // without the ActivityKit overlay (nothing is listening).

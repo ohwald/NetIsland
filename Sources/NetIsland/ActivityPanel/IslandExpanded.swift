@@ -19,9 +19,7 @@ struct PanelGraphCard: View {
                 down: net.graphDown,
                 up: net.graphUp,
                 tick: net.graphTick,
-                step: net.graphStep,
                 ceilingKB: net.graphCeiling,
-                intervalSeconds: net.sampleIntervalSeconds ?? 1,
                 downColor: PanelHues.curveDown(net),
                 upColor: PanelHues.curveUp(net))
                 .frame(height: height)
