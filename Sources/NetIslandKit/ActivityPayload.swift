@@ -56,6 +56,11 @@ public struct LiveActivityNetworkIntel: Codable, Hashable, Sendable {
     /// the Ink theme, whose curves keep the accent and a plain second line.
     public var downHex: UInt32?
     public var upHex: UInt32?
+    /// False — or nil, from an app older than this field — when only the
+    /// Route breakdown has data behind it: a store build, or the nettop
+    /// sampler switched off. The panel then shows no tab bar, so no tab is
+    /// a dead end.
+    public var breakdownsAvailable: Bool?
     /// Formatted peak speed matching the user's `SpeedUnit` preference (e.g.
     /// "940.0 Mbps" or "18.4 MB/s"); nil on older payloads falls back locally.
     public var peakText: String?
@@ -91,6 +96,7 @@ public struct LiveActivityNetworkIntel: Codable, Hashable, Sendable {
         sampleIntervalSeconds: Int? = nil,
         downHex: UInt32? = nil,
         upHex: UInt32? = nil,
+        breakdownsAvailable: Bool? = nil,
         geoShares: [LiveActivityShare],
         appShares: [LiveActivityShare],
         domainShares: [LiveActivityShare],
@@ -120,11 +126,16 @@ public struct LiveActivityNetworkIntel: Codable, Hashable, Sendable {
         self.sampleIntervalSeconds = sampleIntervalSeconds
         self.downHex = downHex
         self.upHex = upHex
+        self.breakdownsAvailable = breakdownsAvailable
         self.geoShares = geoShares
         self.appShares = appShares
         self.domainShares = domainShares
         self.protocolShares = protocolShares
     }
+
+    /// Whether the panel offers the tabs that pick a breakdown: only when
+    /// the Apps, Domains and Protocols ones have data behind them.
+    public var offersBreakdownTabs: Bool { breakdownsAvailable == true }
 
     /// Compact span label for the 60-sample window (e.g. "60 s", "3 m", "5 m").
     public var windowSpanLabel: String {

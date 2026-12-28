@@ -9,6 +9,7 @@ import SwiftUI
 enum PanelFixtures {
     static let all: [(name: String, state: LiveActivityState)] = [
         ("panel-default", defaultState),
+        ("panel-route", routeOnlyState),
         ("panel-full", fullState),
         ("panel-offline", offlineState),
         ("panel-apps", appsState),
@@ -41,7 +42,8 @@ enum PanelFixtures {
         lens: Int = 0, confirmingReset: Bool = false, bearer: String = "Wi-Fi",
         metered: Bool = false, latencyMs: Int? = nil, connections: Int = 0,
         appShares: [LiveActivityShare] = [], vpnActive: Bool = false,
-        downHex: UInt32 = 0xA8A8AD, upHex: UInt32 = 0xA8A8AD, fadeFrom: Int? = nil
+        downHex: UInt32 = 0xA8A8AD, upHex: UInt32 = 0xA8A8AD, fadeFrom: Int? = nil,
+        breakdowns: Bool = true
     ) -> LiveActivityNetworkIntel {
         let curves = graph(fadeFrom: fadeFrom)
         return LiveActivityNetworkIntel(
@@ -54,7 +56,7 @@ enum PanelFixtures {
             graphDown: curves.down, graphUp: curves.up,
             graphTick: ringTurns, graphStep: 1, graphCeiling: 20_000,
             accentHex: nil, peakText: "19.4 MB/s", sampleIntervalSeconds: 1,
-            downHex: downHex, upHex: upHex,
+            downHex: downHex, upHex: upHex, breakdownsAvailable: breakdowns,
             geoShares: [LiveActivityShare(label: "US", percent: 62), LiveActivityShare(label: "DE", percent: 21),
                         LiveActivityShare(label: "Other", percent: 17)],
             appShares: appShares,
@@ -97,6 +99,13 @@ enum PanelFixtures {
             usage: LiveActivityUsage(today: "1.8 GB", week: "9.6 GB", month: "32.4 GB", bars: [6, 30, 100]),
             wifiDetail: nil, token: "kB3xY9pQm2Rt7Wn4Zc1Lda", copied: nil, metered: false),
         network: intel(vpnActive: false))
+
+    /// The store build, or the nettop sampler switched off: the Route
+    /// breakdown alone, with no tabs to pick another — the approved design
+    /// exactly.
+    static let routeOnlyState = state(
+        panel: defaultState.panel,
+        network: intel(breakdowns: false))
 
     /// Everything at once: six interfaces, the public address, Wi-Fi details,
     /// latency and connections, a copied row, and a theme with two hues.

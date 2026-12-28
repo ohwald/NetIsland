@@ -155,13 +155,15 @@ enum PanelVpnLabel {
     }
 }
 
-/// The breakdown the active tab picked.
+/// The breakdown on show: the one the active tab picked, or Route alone
+/// while there are no tabs to pick with.
 struct PanelLensBand: View {
     let net: LiveActivityNetworkIntel?
 
     var body: some View {
         let accent = PanelHues.accent(net)
-        switch net?.lens ?? 0 {
+        let lens = net?.offersBreakdownTabs == true ? (net?.lens ?? 0) : 0
+        switch lens {
         case 1:
             PanelShareRow(items: net?.appShares ?? [], emptyText: String(localized: "Sampling app traffic…"), accent: accent)
         case 2:

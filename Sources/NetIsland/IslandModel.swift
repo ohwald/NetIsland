@@ -1298,6 +1298,7 @@ final class IslandModel {
             sampleIntervalSeconds: refreshInterval.rawValue,
             downHex: ThemeStore.shared.speedTheme.down.dark,
             upHex: ThemeStore.shared.speedTheme.up.dark,
+            breakdownsAvailable: networkDiagnosticsAvailable,
             geoShares: geoShares.map { .init(label: $0.label, percent: $0.percent) },
             appShares: telemetry.appShares.map { .init(label: $0.label, percent: $0.percent) },
             domainShares: telemetry.domainShares.map { .init(label: $0.label, percent: $0.percent) },

@@ -575,6 +575,12 @@ enum SelfTest {
             check("the payload carries the speed theme's direction colours",
                   lastSnapshot?.network?.downHex == ThemeStore.shared.speedTheme.down.dark
                       && lastSnapshot?.network?.upHex == ThemeStore.shared.speedTheme.up.dark)
+            // No tab is a dead end: the panel offers the breakdown tabs only
+            // while the nettop sampler can fill them (never in a store build).
+            check("the panel offers the breakdown tabs only while the sampler can fill them",
+                  lastSnapshot?.network?.breakdownsAvailable == model.networkDiagnosticsAvailable
+                      && lastSnapshot?.network?.offersBreakdownTabs == model.networkDiagnosticsAvailable,
+                  "available=\(model.networkDiagnosticsAvailable) payload=\(String(describing: lastSnapshot?.network?.breakdownsAvailable))")
             // The automation copy has no Location grant, so it can read no
             // Wi-Fi name: the link chip names the bearer alone.
             check("the link chip names the network's kind, and no name the app may not read",

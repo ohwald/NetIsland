@@ -67,7 +67,7 @@ struct ActivityPayloadBudgetTests {
                 graphUp: Array(repeating: Self.widestSixDigitKB, count: 73),
                 graphTick: 9_999_999, graphStep: 5, graphCeiling: 9_999_999,
                 accentHex: 0xFFFFFF, peakText: "1023.9 GB/s", sampleIntervalSeconds: 5,
-                downHex: 0x0A84FF, upHex: 0xFF9F0A,
+                downHex: 0x0A84FF, upHex: 0xFF9F0A, breakdownsAvailable: true,
                 geoShares: shares(), appShares: shares(), domainShares: shares(), protocolShares: shares()))
     }
 
@@ -333,6 +333,18 @@ struct ActivityPayloadBudgetTests {
         let decoded = try JSONDecoder().decode(
             LiveActivityPanel.self, from: JSONSerialization.data(withJSONObject: withName))
         #expect(decoded == fullPanel())
+    }
+
+    @Test("An archive from before the breakdown tabs were announced decodes, and offers none")
+    func archivedBreakdownsDecode() throws {
+        let json = """
+        {"bearer":"Wi-Fi","bearerMetered":false,"vpnActive":false,"vpnInterface":"","vpnPercent":0,"latencyRange":"","latencySpike":false,"activeConnections":0,"lens":1,"confirmingReset":false,"sessionSince":"boot","totalDown":"0 B","totalUp":"0 B","graphDown":[],"graphUp":[],"geoShares":[],"appShares":[],"domainShares":[],"protocolShares":[]}
+        """
+        let intel = try JSONDecoder().decode(LiveActivityNetworkIntel.self, from: Data(json.utf8))
+        #expect(intel.breakdownsAvailable == nil)
+        // No tab is a dead end: without the app's word, there are no tabs.
+        #expect(!intel.offersBreakdownTabs)
+        #expect(fullState().network?.offersBreakdownTabs == true)
     }
 
     @Test("Nil optional fields are left out of the encoded state")

@@ -208,15 +208,18 @@ struct PanelNetworkChips: View {
     }
 }
 
-/// The tabs that pick a breakdown, and the breakdown they picked. Offline
-/// there is nothing to break down, and the panel leaves the block out.
+/// The breakdown on show, and — only while the Apps, Domains and Protocols
+/// ones have data behind them — the tabs that pick it. Offline there is
+/// nothing to break down, and the panel leaves the block out.
 struct PanelLensBlock: View {
     let net: LiveActivityNetworkIntel?
     let token: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: PanelSpace.sm) {
-            PanelLensTabs(active: net?.lens ?? 0, token: token)
+            if net?.offersBreakdownTabs == true {
+                PanelLensTabs(active: net?.lens ?? 0, token: token)
+            }
             PanelLensBand(net: net)
         }
     }
