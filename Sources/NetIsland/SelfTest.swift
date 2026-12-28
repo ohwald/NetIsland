@@ -549,8 +549,43 @@ enum SelfTest {
                   model.capsuleNotice == nil && lastSnapshot?.notice == nil)
             model.setNoticeConfig(savedNoticeConfig, persist: false)
             check("SF Symbols the capsule shows exist",
-                  ["exclamationmark.triangle.fill", "checkmark", "arrow.left.arrow.right", "wifi"].allSatisfy {
+                  ["exclamationmark.triangle.fill", "checkmark", "arrow.left.arrow.right", "wifi",
+                   "arrow.clockwise", "doc.on.doc", "gearshape", "power", "globe", "network", "personalhotspot"].allSatisfy {
                       NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil })
+
+            // The panel's content rides in the same payload as the speeds.
+            model.apply(previous: idleNow, now: busy, elapsed: 1)
+            let expectedRowSpeed = SpeedFormat.format(18_000_000, unit: model.speedUnit).value + " "
+                + SpeedFormat.format(18_000_000, unit: model.speedUnit).unit
+            if let panel = lastSnapshot?.panel, let row = panel.interfaces.first {
+                check("capsule payload carries the panel: a row per interface still present, with its address",
+                      panel.interfaces.count == 1 && row.name == "en0"
+                          && row.kind == model.typeLabel(for: InterfaceSpeed(name: "en0", bytesInPerSecond: 0, bytesOutPerSecond: 0))
+                          && row.down == expectedRowSpeed
+                          && row.address == en0Address
+                          && panel.addresses?.ipv4 == en0Address
+                          && panel.token == token
+                          && panel.usage?.bars?.isEmpty == false
+                          && panel.metered == false,
+                      "rows=\(panel.interfaces.count) down=\(row.down ?? "nil") address=\(row.address ?? "nil")")
+            } else {
+                check("capsule payload carries the panel: a row per interface still present, with its address",
+                      false, "panel=\(String(describing: lastSnapshot?.panel))")
+            }
+            check("the payload carries the speed theme's direction colours",
+                  lastSnapshot?.network?.downHex == ThemeStore.shared.speedTheme.down.dark
+                      && lastSnapshot?.network?.upHex == ThemeStore.shared.speedTheme.up.dark)
+            // The automation copy has no Location grant, so it can read no
+            // Wi-Fi name: the link chip names the bearer alone.
+            check("the link chip names the network's kind, and no name the app may not read",
+                  lastSnapshot?.panel?.link == String(localized: String.LocalizationValue(model.bearer.rawValue))
+                      && lastSnapshot?.panel?.wifiDetail == nil,
+                  "link=\(lastSnapshot?.panel?.link ?? "nil")")
+            check("every payload stays inside the capsule's budget",
+                  lastSnapshot?.fitsBudget == true, "bytes=\(lastSnapshot?.encodedByteCount ?? -1)")
+            model.handle(CapsuleAction.copyAddress("ipv4").url(token: token))
+            check("a copy from the panel's address row reaches the capsule, and that row reads Copied",
+                  lastSnapshot?.panel?.copied == "ipv4")
 
             SystemIslandHook.update = savedUpdate
 

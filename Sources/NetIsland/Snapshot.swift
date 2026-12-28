@@ -4,10 +4,16 @@ import SwiftUI
 
 /// Screenshot mode for agents.
 ///   APP_SNAPSHOT=/tmp/shots <app>/Contents/MacOS/NetIsland
-/// writes settings-light.png / settings-dark.png, then quits. Each PNG gets
-/// a <page>-<mode>-layout.json with the grid probes (tools/check-layout.swift).
-/// APP_SNAPSHOT_PAGES=settings limits the pages.
-/// Add APP_ACCENT=<id> to see the pages in another accent.
+/// writes settings-light.png / settings-dark.png, and the capsule's panel in
+/// each of its states (panel-default.png, panel-full.png, …), then quits.
+/// Each Settings PNG gets a <page>-<mode>-layout.json with the grid probes
+/// (tools/check-layout.swift). APP_SNAPSHOT_PAGES=settings or =panel limits
+/// the pages. Add APP_ACCENT=<id> to see the pages in another accent.
+///
+/// The panel is the system's popover, which no app can capture for another;
+/// so the app draws it itself, from fixtures (PanelFixtures.swift), in a
+/// window kept off the screen. Nothing of a capture run shows, and the
+/// capsule in the menu bar is never asked for.
 enum Snapshot {
     /// True while snapshot mode runs: views settle animations so captures
     /// are deterministic.
@@ -44,6 +50,9 @@ enum Snapshot {
                         print("SNAPSHOT settings did not open")
                     }
                 }
+            }
+            if only?.contains("panel") ?? true {
+                await capturePanels(to: dir)
             }
             print("SNAPSHOT done \(dir)")
             // An open sheet refuses terminate, and the run would wait forever.
@@ -100,6 +109,50 @@ enum Snapshot {
             try? data.write(to: URL(fileURLWithPath: path))
             print("SNAPSHOT \(path) (fallback: no Screen Recording permission, glass is blank)")
         }
+    }
+
+    /// Draws every state of the capsule's panel off screen and saves each
+    /// as a PNG. The window never comes on screen and the app is not
+    /// activated, so a run does not get in anyone's way.
+    private static func capturePanels(to dir: String) async {
+        for fixture in PanelFixtures.all {
+            let host = NSHostingView(rootView: PanelPreview(state: fixture.state))
+            // Measured once at its ideal size. With no sizing option,
+            // `fittingSize` is the smallest size the panel can be squeezed
+            // into, which folds two-line rows into one truncated line. The
+            // option goes off again so the view does not resize its window.
+            host.sizingOptions = [.intrinsicContentSize]
+            let size = host.fittingSize
+            host.sizingOptions = []
+            let panel = NSPanel(
+                contentRect: NSRect(x: -10_000, y: -10_000, width: size.width, height: size.height),
+                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.hasShadow = false
+            panel.isReleasedWhenClosed = false
+            panel.contentView = host
+            // A view draws only once its window is ordered in, wherever that is.
+            panel.orderFrontRegardless()
+            try? await Task.sleep(for: .milliseconds(700))
+            host.layoutSubtreeIfNeeded()
+            let path = "\(dir)/\(fixture.name).png"
+            if let image = bitmap(of: host, size: host.bounds.size) {
+                try? image.write(to: URL(fileURLWithPath: path))
+                print("SNAPSHOT \(path) \(Int(host.bounds.width))×\(Int(host.bounds.height))")
+            } else {
+                print("SNAPSHOT panel capture failed \(path)")
+            }
+            panel.close()
+        }
+    }
+
+    /// The view hierarchy drawn into a PNG, without the screen.
+    private static func bitmap(of view: NSView, size: CGSize) -> Data? {
+        guard size.width > 0, size.height > 0,
+              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        return rep.representation(using: .png, properties: [:])
     }
 
     /// Opens the Settings scene through the environment action the host

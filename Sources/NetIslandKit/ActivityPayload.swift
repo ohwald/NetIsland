@@ -50,6 +50,12 @@ public struct LiveActivityNetworkIntel: Codable, Hashable, Sendable {
     public var graphCeiling: Int?
     /// User's chosen accent RGB hex from Settings > Appearance (nil = system blue).
     public var accentHex: UInt32?
+    /// The speed theme's download and upload hues for dark surfaces
+    /// (Settings > Appearance > Speed colors). Nil on older payloads, which
+    /// the capsule drew with the accent and a fixed green. Equal hues mean
+    /// the Ink theme, whose curves keep the accent and a plain second line.
+    public var downHex: UInt32?
+    public var upHex: UInt32?
     /// Formatted peak speed matching the user's `SpeedUnit` preference (e.g.
     /// "940.0 Mbps" or "18.4 MB/s"); nil on older payloads falls back locally.
     public var peakText: String?
@@ -83,6 +89,8 @@ public struct LiveActivityNetworkIntel: Codable, Hashable, Sendable {
         accentHex: UInt32? = nil,
         peakText: String? = nil,
         sampleIntervalSeconds: Int? = nil,
+        downHex: UInt32? = nil,
+        upHex: UInt32? = nil,
         geoShares: [LiveActivityShare],
         appShares: [LiveActivityShare],
         domainShares: [LiveActivityShare],
@@ -110,6 +118,8 @@ public struct LiveActivityNetworkIntel: Codable, Hashable, Sendable {
         self.accentHex = accentHex
         self.peakText = peakText
         self.sampleIntervalSeconds = sampleIntervalSeconds
+        self.downHex = downHex
+        self.upHex = upHex
         self.geoShares = geoShares
         self.appShares = appShares
         self.domainShares = domainShares
@@ -171,11 +181,14 @@ public struct LiveActivityAddresses: Codable, Hashable, Sendable {
     public var ipv6: String?
     /// From the opt-in public-IP lookup.
     public var publicIPv4: String?
+    /// The headline interface's hardware address, for a network interface.
+    public var mac: String?
 
-    public init(ipv4: String?, ipv6: String?, publicIPv4: String?) {
+    public init(ipv4: String?, ipv6: String?, publicIPv4: String?, mac: String? = nil) {
         self.ipv4 = ipv4
         self.ipv6 = ipv6
         self.publicIPv4 = publicIPv4
+        self.mac = mac
     }
 }
 
@@ -184,11 +197,24 @@ public struct LiveActivityUsage: Codable, Hashable, Sendable {
     public var today: String
     public var week: String
     public var month: String
+    /// How full the bar under each figure is, today, week and month, 0–100,
+    /// with the largest of the three full. Nil on payloads from before the bars.
+    public var bars: [Int]?
 
-    public init(today: String, week: String, month: String) {
+    public init(today: String, week: String, month: String, bars: [Int]? = nil) {
         self.today = today
         self.week = week
         self.month = month
+        self.bars = bars
+    }
+
+    /// How full the three bars are for today's, this week's and this month's
+    /// bytes: the largest is 100, the others follow it, and nothing above 0
+    /// sits below 3, so a figure with traffic always shows a mark.
+    public static func barPercents(today: Double, week: Double, month: Double) -> [Int] {
+        let largest = max(today, week, month, 1)
+        func percent(_ bytes: Double) -> Int { bytes <= 0 ? 0 : max(3, Int((bytes / largest * 100).rounded())) }
+        return [percent(today), percent(week), percent(month)]
     }
 }
 
@@ -222,8 +248,9 @@ public struct LiveActivityPanel: Codable, Hashable, Sendable {
     public var interfaces: [LiveActivityInterfaceRow]
     public var addresses: LiveActivityAddresses?
     public var usage: LiveActivityUsage?
-    /// Wi-Fi signal details, when the person turned them on.
-    public var wifiName: String?
+    /// The Wi-Fi signal on two fixed lines, when the person turned the
+    /// details on. The network's name is not repeated here: the link chip
+    /// shows it, and one line of the panel cannot hold name and signal.
     public var wifiDetail: String?
     /// Authenticates what the panel's buttons ask the app to do —
     /// `netisland://quit?k=<token>`, `netisland://copy/ipv4?k=<token>`.
@@ -240,7 +267,7 @@ public struct LiveActivityPanel: Codable, Hashable, Sendable {
     public init(
         link: String?, region: String?, interfaces: [LiveActivityInterfaceRow],
         addresses: LiveActivityAddresses?, usage: LiveActivityUsage?,
-        wifiName: String?, wifiDetail: String?, token: String?, copied: String?,
+        wifiDetail: String?, token: String?, copied: String?,
         metered: Bool
     ) {
         self.link = link
@@ -248,7 +275,6 @@ public struct LiveActivityPanel: Codable, Hashable, Sendable {
         self.interfaces = interfaces
         self.addresses = addresses
         self.usage = usage
-        self.wifiName = wifiName
         self.wifiDetail = wifiDetail
         self.token = token
         self.copied = copied
@@ -377,7 +403,6 @@ public struct LiveActivityState: Codable, Hashable, Sendable {
         if var panel = next.panel {
             panel.link = panel.link.map(capped)
             panel.region = panel.region.map(capped)
-            panel.wifiName = panel.wifiName.map(capped)
             panel.wifiDetail = panel.wifiDetail.map(capped)
             panel.interfaces = panel.interfaces.map { row in
                 var row = row
@@ -388,7 +413,8 @@ public struct LiveActivityState: Codable, Hashable, Sendable {
                 panel.addresses = LiveActivityAddresses(
                     ipv4: list.ipv4.map(capped),
                     ipv6: list.ipv6.map(capped),
-                    publicIPv4: list.publicIPv4.map(capped))
+                    publicIPv4: list.publicIPv4.map(capped),
+                    mac: list.mac.map(capped))
             }
             next.panel = panel
         }
@@ -412,7 +438,6 @@ public struct LiveActivityState: Codable, Hashable, Sendable {
     private static let drops: [@Sendable (inout LiveActivityState) -> Void] = [
         { dropRowsBeyondTheCap(&$0) },
         { dropWiFiDetail(&$0) },
-        { dropWiFiName(&$0) },
         { dropRowAddresses(&$0) },
         { dropAppDomainAndProtocolShares(&$0) },
         { dropGeoShares(&$0) },
@@ -429,10 +454,6 @@ public struct LiveActivityState: Codable, Hashable, Sendable {
 
     private static func dropWiFiDetail(_ state: inout LiveActivityState) {
         state.panel?.wifiDetail = nil
-    }
-
-    private static func dropWiFiName(_ state: inout LiveActivityState) {
-        state.panel?.wifiName = nil
     }
 
     /// Rows keep their name, kind and speeds; only the address column goes.

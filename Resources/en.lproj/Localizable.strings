@@ -54,6 +54,12 @@
 
 /* Capsule panel */
 "Quit" = "Quit";
+"This session" = "This session";
+"Idle" = "Idle";
+"Settings…" = "Settings…";
+"Quit NetIsland" = "Quit NetIsland";
+"Copy %@" = "Copy %@";
+"MAC" = "MAC";
 
 /* Capsule panel: interfaces, addresses, usage */
 "Download" = "Download";
@@ -95,7 +101,6 @@
 "Could not export diagnostics" = "Could not export diagnostics";
 
 /* Tooltips and update status */
-"Copy %@" = "Copy %@";
 "Public IP is loading" = "Public IP is loading";
 "Downloading and verifying…" = "Downloading and verifying…";
 "NetIsland %@ is available." = "NetIsland %@ is available.";

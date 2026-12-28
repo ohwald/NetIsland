@@ -113,6 +113,9 @@ final class IslandModel {
     /// the network path changes.
     private static let wifiNameEvery = 10
     @ObservationIgnored private var wifiNamePollCounter = 0
+    /// The Wi-Fi network name as the notice rules last read it. They announce
+    /// a new one for three seconds; the panel's link chip keeps it.
+    @ObservationIgnored private var lastWiFiName: String?
     /// Background telemetry sampler (nettop + RTT + lazy rDNS/Geo, every 5 s).
     /// Compiled out of App Store builds so no nettop child process exists there.
     #if !APP_STORE
@@ -429,11 +432,15 @@ final class IslandModel {
         pasteboard.setString(value, forType: .string)
         copied = value
         copiedRow = row
+        // The panel's row reads "Copied" until the hold ends.
+        if row != nil { publishSystemIsland(force: true) }
         Task { [weak self] in
             try? await Task.sleep(for: Self.copiedHold)
             guard let self, self.copied == value else { return }
             self.copied = nil
+            let wasARow = self.copiedRow != nil
             self.copiedRow = nil
+            if wasARow { self.publishSystemIsland(force: true) }
         }
     }
 
@@ -1076,11 +1083,16 @@ final class IslandModel {
 
     /// The Wi-Fi network name, when a change of it is something the capsule
     /// announces and macOS lets the app read it. Nil reads as unknown, which
-    /// is never a change.
+    /// is never a change. Whatever was read last stays in the panel's link
+    /// chip for as long as the Mac is on that network.
     private func currentWiFiName() -> String? {
         guard noticeConfig.wifiRenamed, bearer == .wifi,
-              WiFiSignalMonitor.shared.locationAuthorized else { return nil }
-        return WiFiSignalMonitor.shared.readCurrentSignal()?.ssid
+              WiFiSignalMonitor.shared.locationAuthorized else {
+            lastWiFiName = nil
+            return nil
+        }
+        lastWiFiName = WiFiSignalMonitor.shared.readCurrentSignal()?.ssid
+        return lastWiFiName
     }
 
     /// Shows a hint on the capsule and takes it off again after its hold.
@@ -1114,6 +1126,8 @@ final class IslandModel {
     func setNoticeConfig(_ config: CapsuleNoticeConfig, persist: Bool = true) {
         guard noticeConfig != config else { return }
         noticeConfig = config
+        // Off means off: the panel's link chip goes back to "Wi-Fi" at once.
+        if !config.wifiRenamed { lastWiFiName = nil }
         guard persist else { return }
         let defaults = UserDefaults.standard
         defaults.set(config.recovered, forKey: "noticeRecovered")
@@ -1133,6 +1147,79 @@ final class IslandModel {
             word = String(localized: String.LocalizationValue(notice.word))
         }
         return LiveActivityNotice(kind: notice.payloadKind, word: word, warning: notice.isWarning)
+    }
+
+    // MARK: - Panel
+
+    /// What the capsule's panel shows beyond the speeds and the graph, built
+    /// from what the model already holds on every push. The capsule's
+    /// extension only renders it.
+    private func livePanel() -> LiveActivityPanel {
+        // The network's name, and the Wi-Fi network's when the app may read it:
+        // from the signal details, or from the name the notice rules last read.
+        var link = String(localized: String.LocalizationValue(bearer.rawValue))
+        if bearer == .wifi, let name = wifiSignal?.ssid ?? lastWiFiName {
+            link += " · \(name)"
+        }
+        let regionChip = region.map { location in
+            "\(location.city) · \(location.countryCode)"
+        }
+        // Rows for the interfaces that are still here, in name order.
+        let rows = interfaces
+            .filter { presentInterfaces.contains($0.name) }
+            .prefix(LiveActivityPanel.maxInterfaceRows)
+            .map { speed in
+                LiveActivityInterfaceRow(
+                    name: speed.name,
+                    kind: typeLabel(for: speed),
+                    address: ipText(for: speed.name),
+                    down: panelSpeed(speed.bytesInPerSecond),
+                    up: panelSpeed(speed.bytesOutPerSecond))
+            }
+        let list = LiveActivityAddresses(
+            ipv4: ipText(for: interfaceName),
+            ipv6: publicIPv6,
+            publicIPv4: publicIPText,
+            mac: macAddress)
+        let signal = wifiSignalEnabled ? wifiSignal : nil
+        return LiveActivityPanel(
+            link: link,
+            region: regionChip,
+            interfaces: Array(rows),
+            addresses: [list.ipv4, list.ipv6, list.publicIPv4, list.mac].contains(where: { $0 != nil })
+                ? list : nil,
+            usage: LiveActivityUsage(
+                today: speedTotal(usageToday.bytesIn + usageToday.bytesOut),
+                week: speedTotal(usageWeek.bytesIn + usageWeek.bytesOut),
+                month: speedTotal(usageMonth.bytesIn + usageMonth.bytesOut),
+                bars: LiveActivityUsage.barPercents(
+                    today: usageToday.bytesIn + usageToday.bytesOut,
+                    week: usageWeek.bytesIn + usageWeek.bytesOut,
+                    month: usageMonth.bytesIn + usageMonth.bytesOut)),
+            wifiDetail: signal.map { signal in
+                signal.panelDetail(quality: String(localized: String.LocalizationValue(Self.qualityKey(signal.quality))))
+            },
+            token: actionToken,
+            copied: copiedRow,
+            metered: bearer.isMetered)
+    }
+
+    /// The strings table's word for a signal's quality.
+    private static func qualityKey(_ quality: WiFiSignalInfo.SignalQuality) -> String {
+        switch quality {
+        case .excellent: "Excellent"
+        case .good: "Good"
+        case .fair: "Fair"
+        case .weak: "Weak"
+        }
+    }
+
+    /// A row's speed with its unit. Nil below a kilobyte a second, which the
+    /// panel shows as idle.
+    private func panelSpeed(_ bytesPerSecond: Double) -> String? {
+        guard bytesPerSecond >= 1024 else { return nil }
+        let formatted = SpeedFormat.format(bytesPerSecond, unit: speedUnit)
+        return "\(formatted.value) \(formatted.unit)"
     }
 
     // MARK: - Payload
@@ -1190,6 +1277,8 @@ final class IslandModel {
             accentHex: ThemeStore.shared.theme.shades?.base,
             peakText: "\(peak.value) \(peak.unit)",
             sampleIntervalSeconds: refreshInterval.rawValue,
+            downHex: ThemeStore.shared.speedTheme.down.dark,
+            upHex: ThemeStore.shared.speedTheme.up.dark,
             geoShares: geoShares.map { .init(label: $0.label, percent: $0.percent) },
             appShares: telemetry.appShares.map { .init(label: $0.label, percent: $0.percent) },
             domainShares: telemetry.domainShares.map { .init(label: $0.label, percent: $0.percent) },
@@ -1210,8 +1299,9 @@ final class IslandModel {
             minimalUnit: minimal.unit,
             offline: payload.offline,
             notice: capsuleNotice.map { liveNotice($0) },
+            panel: livePanel(),
             network: intel
-        )
+        ).trimmedForBudget()
         if snapshot == lastIslandSnapshot { return }
         let urgent = force
             || SelfTest.requested

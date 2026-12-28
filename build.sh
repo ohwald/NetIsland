@@ -152,13 +152,19 @@ if [[ -d "$activity_src" ]]; then
   appex="$app/Contents/PlugIns/NetIslandActivity.appex"
   objdir=$(mktemp -d)
   ok=1
-  # Compile the shared pure-Foundation payload from NetIslandKit directly into
-  # the widget extension alongside NetSpeedActivityWidget.swift — one wire
-  # format, zero hand-synced struct copies.
-  payload_src="$here/Sources/NetIslandKit/ActivityPayload.swift"
+  # Compile what the extension shares with the app, straight from their
+  # sources: the wire format and the URLs its buttons open (NetIslandKit),
+  # and the panel's views (Sources/NetIsland/ActivityPanel — the app renders
+  # them in a window too, for snapshots). One source, zero hand-synced copies.
+  # Bare swiftc runs in Swift 5 mode here, so shared code must be warning-free
+  # there as well as in the package's Swift 6 build.
+  typeset -a shared
+  shared=("$here/Sources/NetIslandKit/ActivityPayload.swift"
+          "$here/Sources/NetIslandKit/CapsuleActions.swift"
+          "$here"/Sources/NetIsland/ActivityPanel/*.swift)
   widget_out="$objdir/NetSpeedActivityWidget.o"
   swiftc -parse-as-library -emit-object \
-    "$payload_src" "$activity_dir/NetSpeedActivityWidget.swift" \
+    "${shared[@]}" "$activity_dir/NetSpeedActivityWidget.swift" \
     -module-name NetIslandActivity -whole-module-optimization \
     -o "$widget_out" \
     -framework SwiftUI -framework WidgetKit -framework ActivityKit 2>&1 | grep -E "error:|warning:" || true
