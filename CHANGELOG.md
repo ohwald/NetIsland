@@ -49,10 +49,6 @@ opens under the capsule. macOS 27.3 or later is required.
   can be asked for the Wi-Fi network name.
 
 ### Changed
-- The capsule's speeds refresh about every six seconds instead of three.
-  Each push makes the system redraw the capsule, at about a second of
-  CPU across its processes; halving the push rate halves that. Notices
-  and state changes still show at once.
 - macOS 27.3 or later is required (`LSMinimumSystemVersion`). A binary
   started by hand on an older system says what it needs and quits.
 - Settings loses the display mode, notch layout, dodging and Accessibility

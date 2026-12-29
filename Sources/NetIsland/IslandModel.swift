@@ -1092,10 +1092,13 @@ final class IslandModel {
     /// unit-tier jumps (K↔M), and user interactions push immediately.
     @ObservationIgnored private var lastSystemIslandPush: Date?
     /// The capsule is redrawn by the system at every push, screen or no
-    /// screen: about a second of CPU across the system's renderer and the
-    /// extension per push, measured 2026-12-29. Six seconds instead of
-    /// three halves that; notices and state changes still push at once.
-    private static let systemIslandInterval: TimeInterval = 6.0
+    /// screen: about half a second of CPU across the system's renderer and
+    /// the extension per push, measured 2026-12-29 (a traditional
+    /// status-item app such as Stats does the same job for about 1%). Six
+    /// seconds instead of three halves the cost, and was declined: the
+    /// numbers read as live only at this pace. Notices and state changes
+    /// push at once either way.
+    private static let systemIslandInterval: TimeInterval = 3.0
 
     /// The formatted snapshot shared by both readout seams: per-direction
     /// units so mixed speeds (e.g. 18.6 MB/s down + 3.1 KB/s up) render

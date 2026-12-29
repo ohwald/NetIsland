@@ -224,17 +224,22 @@ build and a copy of this tree on the bar at once.
 - **chronod launches the extension process once per push** for a
   third-party extension. Nothing may live in the extension's memory
   between pushes.
-- **CPU (2026-12-29).** One capsule costs the system, steadily, about a
-  second of CPU per push across `WidgetRenderer_Activities` and the
-  extension: pushes every 3 s showed the renderer at 16 to 48% of a core
-  (the spread is the machine's own load; the extension 2 to 13%), so the
-  push pace is now 6 s (`systemIslandInterval`), and notices still push
-  at once. Ruled out by experiment, none of which moved the number: the
-  graph's slide animation (about 290 animated shapes; removed anyway),
-  the dropdown's whole content, the Dynamic Island's regions, the size
-  of the payload, a debug against a release build, and a stale render
-  cache keyed by the extension's version. What does run hot for a while:
-  after an install or an update chronod purges the extension instead of
+- **CPU and memory (2026-12-29).** One capsule costs the system about
+  half a second of CPU per push across `WidgetRenderer_Activities` and
+  the extension: at the 3 s pace the renderer sat at 16 to 48% of a core
+  over a minute, with excursions past 80% when the machine was busy (the
+  extension 2 to 13%). The app itself is 1% or less, 46 MB; the long
+  lived extension process 47 MB. For scale, on the same Mac doing the
+  same job by drawing its own status item: Stats, 0.5 to 1.4% and 38 MB.
+  The difference is the mechanism, not the code: every push makes the
+  system redraw the capsule. A pace of 6 s halves the cost and was
+  measured working, and declined — the numbers stop reading as live.
+  Ruled out by experiment, none of which moved the number: the graph's
+  slide animation (about 290 animated shapes; removed anyway), the
+  dropdown's whole content, the Dynamic Island's regions, the size of
+  the payload, a debug against a release build, and a stale render cache
+  keyed by the extension's version. What does run hot for a while: after
+  an install or an update chronod purges the extension instead of
   caching it ("Requested to add extension, but purging instead because
   we shouldn't cache it", `lastModifiedDate: 1970-`), and the renderer
   then fails its content loads and rebuilds at every push until the
