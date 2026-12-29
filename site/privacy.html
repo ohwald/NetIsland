@@ -88,7 +88,7 @@
 </header>
 
 <p class="muted">This page describes the NetIsland application and the
-project website. Last updated: 2026-12-26.</p>
+project website. Last updated: 2026-12-30.</p>
 
 <section id="en">
   <h2>Privacy Policy (English)</h2>
@@ -101,8 +101,9 @@ project website. Last updated: 2026-12-26.</p>
   <h3>What happens by default</h3>
   <p>By default, all traffic statistics are computed locally on your Mac.
   Byte counters come from system tables, and per-app details come from the
-  local <code>nettop</code> sampler on your machine. Nothing is uploaded,
-  and no request leaves your Mac because of NetIsland's default
+  local <code>nettop</code> sampler on your machine (direct builds only; the
+  App Store build computes speeds from local counters alone). Nothing is
+  uploaded, and no request leaves your Mac because of NetIsland's default
   configuration.</p>
   <p>NetIsland keeps a usage history on your Mac: one row per day with the
   date and the bytes sent and received. It holds no addresses, no network
@@ -121,7 +122,7 @@ project website. Last updated: 2026-12-26.</p>
     an alternative you may point it at an HTTPS endpoint you choose.</li>
     <li><strong>Reverse DNS:</strong> when enabled, hostnames are resolved
     through your system's normal DNS resolver (PTR queries).</li>
-    <li><strong>Latency probe (RTT):</strong> when enabled, the app measures
+    <li><strong>Latency probe:</strong> when enabled, the app measures
     round-trip time to a <code>host:port</code> target that you specify.</li>
   </ul>
 
@@ -136,19 +137,16 @@ project website. Last updated: 2026-12-26.</p>
 
   <h3>Permissions</h3>
   <ul>
-    <li><strong>Accessibility (optional):</strong> never requested at launch.
-    It is used by menu bar icon dodging (on by default) and by overflow
-    hiding (off by default), only to read the on-screen frames of status
-    items. Grant it from Settings, or switch those features off. No
-    keystrokes and no screen content are read or recorded.</li>
+    <li><strong>Accessibility:</strong> never requested. The app reads no
+    other app's interface.</li>
     <li><strong>Notifications (optional):</strong> asked for only when you
     turn on an alert in Settings. Alerts are scheduled locally on your Mac;
     no push server is involved.</li>
     <li><strong>Location Services (optional):</strong> asked for only if you
-    turn on Wi-Fi signal details and then ask to show the network name, which
-    macOS hides without this permission. NetIsland requests the authorization
-    but never reads your location. Signal strength, channel, and link rate
-    work without it.</li>
+    turn on the Wi-Fi network name, in the signal details or in the capsule's
+    Wi-Fi network name changed notice. macOS hands out no Wi-Fi name without
+    it. NetIsland requests the authorization but never reads your location.
+    Signal strength, channel, and link rate work without it.</li>
     <li><strong>Login Item:</strong> a standard launch-at-login
     registration, visible in System Settings.</li>
     <li><strong>Diagnostics export (manual only):</strong> nothing is ever
@@ -192,8 +190,9 @@ project website. Last updated: 2026-12-26.</p>
 
   <h3>默认行为</h3>
   <p>默认情况下，所有流量统计都在你的 Mac 本地计算。字节计数来自系统表，
-  按应用明细来自本机的 <code>nettop</code> 采样器。NetIsland 的默认配置
-  不会因任何原因向你的 Mac 之外发出请求，也不会上传任何数据。</p>
+  按应用明细来自本机的 <code>nettop</code> 采样器（仅直发版本包含；App
+  Store 版只从本地计数器计算速度）。NetIsland 的默认配置不会因任何原因向
+  你的 Mac 之外发出请求，也不会上传任何数据。</p>
   <p>NetIsland 会在你的 Mac 上保存一份用量记录：每天一行，只有日期与收发
   的字节数，不含任何地址、网络名称或应用名称。</p>
 
@@ -208,7 +207,7 @@ project website. Last updated: 2026-12-26.</p>
     HTTPS 地址。</li>
     <li><strong>反向 DNS：</strong>开启后，主机名通过系统常规 DNS 解析器
     （PTR 查询）解析。</li>
-    <li><strong>延迟探测（RTT）：</strong>开启后，应用测量到你指定的
+    <li><strong>延迟探测：</strong>开启后，应用测量到你指定的
     <code>host:port</code> 目标的往返时延。</li>
   </ul>
 
@@ -220,16 +219,13 @@ project website. Last updated: 2026-12-26.</p>
 
   <h3>权限</h3>
   <ul>
-    <li><strong>辅助功能（可选）：</strong>应用启动时绝不会请求。菜单栏图标
-    避让（默认开启）与溢出隐藏（默认关闭）用它读取状态图标的屏幕坐标，
-    不读取、不记录任何按键或屏幕内容。你可以在设置里授权，或者关掉这两项
-    功能。</li>
+    <li><strong>辅助功能：</strong>绝不请求。应用不读取其他应用的界面。</li>
     <li><strong>通知（可选）：</strong>仅当你在设置里开启某项提醒时才会请求。
     通知在你的 Mac 上本地生成，不经过任何推送服务器。</li>
-    <li><strong>定位服务（可选）：</strong>仅当你开启「Wi-Fi 信号详情」并主动
-    要求显示网络名称时才会请求（macOS 在没有该权限时会隐藏网络名称）。
-    NetIsland 只请求授权，绝不读取你的位置。信号强度、信道与链路速率在
-    未授权时同样可用。</li>
+    <li><strong>定位服务（可选）：</strong>仅当你在信号详情或胶囊的「Wi-Fi
+    网络名称变更」提醒中开启网络名称时才会请求。macOS 没有该权限时不提供
+    Wi-Fi 名称。NetIsland 只请求授权，绝不读取你的位置。信号强度、信道与
+    链路速率在未授权时同样可用。</li>
     <li><strong>登录项：</strong>标准的“登录时启动”注册，可在系统设置中
     查看。</li>
     <li><strong>诊断导出（仅手动）：</strong>任何内容都不会被上传。当你

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NetIsland: Network Speed in the macOS Dynamic Island</title>
-  <meta name="description" content="Live download and upload speeds in the macOS Dynamic Island or menu bar. One click opens a 60-second speed chart, VPN routing status, and the apps or domains using your bandwidth. Free and open source.">
+  <meta name="description" content="Live download and upload speeds in the MacBook Dynamic Island, or as a Live Activity capsule in the menu bar on every other Mac. Click the capsule for the 60-second chart, each interface, and your usage. Free on the Mac App Store.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="font.css">
   <link rel="stylesheet" href="menu.css">
@@ -16,7 +16,6 @@
 <body>
   <a class="skip-link" href="#main-flow" data-i18n="skip">Skip to content</a>
 
-  <!-- Full-width architectural navigation rail -->
   <header class="site-nav-wrap">
     <nav class="site-nav" data-ts-menu aria-label="Primary navigation">
       <a href="#top" rel="home" class="brand-link">
@@ -28,16 +27,15 @@
         </span>
         <span>NetIsland</span>
       </a>
-      <a href="#modes" data-i18n="nav_modes">Display styles</a>
       <a href="#features" data-i18n="nav_features">Features</a>
-      <a href="#workbench" data-i18n="nav_workbench">Live demo</a>
-      <a href="#install" data-i18n="nav_install">Download</a>
+      <a href="#demo" data-i18n="nav_demo">Live demo</a>
+      <a href="#download" data-i18n="nav_install">Download</a>
       <a href="https://github.com/ohwald/NetIsland" rel="noopener" data-ts-keep>GitHub</a>
       <button type="button" class="lang-switch" id="lang-toggle" aria-label="切换中文">中文</button>
     </nav>
   </header>
 
-  <!-- Section 1: Asymmetric Hero with Inline Dynamic Island Capsule -->
+  <!-- Section 1: Hero. Title keeps the inline live capsule. -->
   <section class="hero-band" id="top" aria-label="NetIsland overview">
     <div class="hero-copy">
       <h1 class="hero-title ts-title" id="hero-heading">
@@ -47,35 +45,36 @@
           <span class="cap-dir"><span class="cap-arrow down">↓</span><span class="cap-num" id="inline-down">18.6</span><span class="cap-unit" id="inline-down-u">M</span></span>
           <span class="cap-dir"><span class="cap-arrow up">↑</span><span class="cap-num" id="inline-up">3.1</span><span class="cap-unit" id="inline-up-u">K</span></span>
         </span>
-        <span class="hero-break" data-i18n="hero_line2">in the macOS Dynamic Island.</span>
+        <span class="hero-break" data-i18n="hero_line2">in the MacBook Dynamic Island.</span>
       </h1>
 
       <p class="hero-lede" data-i18n="hero_context">
-        See live download and upload speeds in the macOS Dynamic Island or menu bar without flickering digits. Click to open a 60-second speed chart, VPN routing status, and which apps or domains are using your bandwidth.
+        Native to the MacBook Dynamic Island and macOS Live Activities: glanceable download and upload speeds in the island, or a Live Activity capsule in the menu bar on every other Mac. Click the capsule for the 60-second chart, each interface's speed, and today's, this week's and this month's usage.
       </p>
 
       <div class="hero-actions">
-        <a class="ts-button" href="#install" data-i18n="hero_cta">Download for macOS</a>
+        <a class="ts-button" href="https://apps.apple.com/app/id6852593112" rel="noopener" data-i18n="hero_cta">Download on the Mac App Store</a>
         <a class="text-link" href="https://github.com/ohwald/NetIsland" rel="noopener" data-i18n="hero_source">GitHub</a>
       </div>
 
-      <p class="hero-meta" data-i18n="hero_req">Free &amp; open source (MIT) · macOS 27.3+</p>
+      <p class="hero-meta" data-i18n="hero_req">Free on the Mac App Store · Open source (MIT) · macOS 27.3 or later</p>
     </div>
 
-    <!-- Right: Elevated MacBook hardware bezel + live 60 s dual-curve popover -->
-    <div class="hero-hardware" role="region" aria-label="Interactive Dynamic Island popover preview">
+    <!-- Right: drawn menu bar with the compact island, and the expanded card under it -->
+    <div class="hero-hardware" role="region" aria-label="Dynamic Island preview: compact capsule in the menu bar, expanded card under it">
       <div class="bezel-frame">
         <div class="mac-bar" aria-hidden="true">
           <div class="mac-bar-left">
-            <span class="mac-apple"></span>
-            <span class="mac-app">Finder</span>
-            <span>File</span>
-            <span>Edit</span>
-            <span>View</span>
+            <span class="mac-apple">&#63743;</span>
+            <span class="mac-app" data-i18n="mb_app">Finder</span>
+            <span data-i18n="mb_file">File</span>
+            <span data-i18n="mb_edit">Edit</span>
+            <span data-i18n="mb_view">View</span>
           </div>
           <div class="mac-bar-center">
-            <span class="sys-capsule" id="hero-capsule">
+            <span class="di-compact">
               <span class="cap-dir"><span class="cap-arrow down">↓</span><span class="cap-num" id="stage-down">18.6</span><span class="cap-unit" id="stage-down-u">M</span></span>
+              <span class="di-camera"></span>
               <span class="cap-dir"><span class="cap-arrow up">↑</span><span class="cap-num" id="stage-up">3.1</span><span class="cap-unit" id="stage-up-u">K</span></span>
             </span>
           </div>
@@ -85,29 +84,31 @@
           </div>
         </div>
 
-        <div class="hero-popover" id="hero-popover">
-          <div class="pop-header">
-            <div class="pop-speed-col">
-              <span class="pop-speed-val"><span class="down-ink">↓</span> <span id="pop-down">18.6</span> <span class="pop-unit" id="pop-down-u">MB/s</span></span>
-              <span class="pop-sub" data-i18n="pop_down_label">Download</span>
-            </div>
-            <div class="pop-speed-col">
-              <span class="pop-speed-val"><span class="up-ink">↑</span> <span id="pop-up">3.1</span> <span class="pop-unit" id="pop-up-u">KB/s</span></span>
-              <span class="pop-sub" data-i18n="pop_up_label">Upload</span>
-            </div>
-            <div class="pop-bearer">
-              <span class="bearer-pill">Wi-Fi · en0</span>
-              <span class="vpn-pill" data-i18n="hero_vpn_badge">Split · 38% VPN</span>
-            </div>
+        <div class="di-card" aria-hidden="true">
+          <div class="di-top">
+            <span class="di-cluster">
+              <span class="di-speed is-down"><span class="di-arrow">↓</span><span class="di-num" id="pop-down">18.6</span><span class="di-unit" id="pop-down-u">MB/s</span></span>
+              <span class="di-cap" data-i18n="card_down">Download</span>
+            </span>
+            <span class="di-camera is-large"></span>
+            <span class="di-cluster is-right">
+              <span class="di-speed is-up"><span class="di-arrow">↑</span><span class="di-num" id="pop-up">3.1</span><span class="di-unit" id="pop-up-u">KB/s</span></span>
+              <span class="di-cap" data-i18n="card_up">Upload</span>
+            </span>
           </div>
 
-          <div class="pop-chart-wrap">
+          <div class="di-pills">
+            <span class="mock-pill" data-i18n="card_bearer">Wi-Fi · Example-WiFi</span>
+            <span class="mock-pill" data-i18n="card_region">Springfield · US</span>
+          </div>
+
+          <div class="di-chart">
             <div class="chart-head">
               <span class="chart-legend">
                 <span class="lg-item"><span class="lg-swatch is-down"></span><span data-i18n="lg_down">Down</span></span>
                 <span class="lg-item"><span class="lg-swatch is-up"></span><span data-i18n="lg_up">Up</span></span>
               </span>
-              <span class="chart-peak" id="hero-peak" data-i18n="hero_peak">Peak 24.0 MB/s</span>
+              <span class="chart-peak" data-i18n="card_peak">Peak 19.4 MB/s</span>
             </div>
             <svg class="pop-spark" viewBox="0 0 308 76" preserveAspectRatio="none" aria-hidden="true">
               <line class="spark-grid" x1="0" y1="19" x2="308" y2="19"/>
@@ -123,25 +124,14 @@
               <span>-30 s</span>
               <span data-i18n="axis_now">Now</span>
             </div>
-            <div class="pop-metrics-row">
-              <span><span class="dim">RTT</span> 18 ms <span class="dim">±3</span></span>
-              <span><span class="dim" data-i18n="pop_conns_k">Connections</span> 42</span>
-              <span class="dim" data-i18n="hero_split_meta">38% utun · 62% direct</span>
-            </div>
           </div>
 
-          <div class="pop-lens-bar" role="tablist" aria-label="Traffic breakdown lens">
-            <button type="button" class="lens-tab is-active" role="tab" aria-selected="true" data-hero-lens="geo" data-i18n="lens_geo">Route / Geo</button>
-            <button type="button" class="lens-tab" role="tab" aria-selected="false" data-hero-lens="apps" data-i18n="lens_apps">Apps</button>
-            <button type="button" class="lens-tab" role="tab" aria-selected="false" data-hero-lens="domains" data-i18n="lens_domains">Domains</button>
-            <button type="button" class="lens-tab" role="tab" aria-selected="false" data-hero-lens="protocols" data-i18n="lens_protocols">Protocols</button>
+          <div class="di-meta">
+            <span><span class="dim" data-i18n="card_session">This session</span> <span class="di-totals nowrap">↓ 2.4 GB · ↑ 860 MB</span></span>
           </div>
-
-          <ul class="pop-shares" id="hero-shares" aria-live="polite"></ul>
-
-          <div class="pop-footer">
-            <span class="pop-total-line"><span class="dim" data-i18n="pop_total">Since boot</span> <span class="nowrap">↓ 4.8 GB</span> · <span class="nowrap">↑ 612 MB</span></span>
-            <button type="button" class="cadence-toggle" id="cadence-toggle" aria-pressed="true" data-i18n="cadence_live">3 s preview · Pause</button>
+          <div class="di-route">
+            <span class="route-chip" data-i18n="card_route">Direct</span>
+            <span class="route-chip is-bearer" data-i18n="card_wifichip">Wi-Fi · 5 GHz</span>
           </div>
         </div>
       </div>
@@ -150,8 +140,38 @@
 
   <main class="page-flow" id="main-flow">
 
-    <!-- Section 2: Calm by design vs noisy monitors (user-focused, zero layout jargon) -->
-    <section class="sec-compare" id="calm" aria-label="Calm menu bar readout comparison">
+    <!-- Section 2: Notices -->
+    <section class="sec-notices" id="notices" aria-labelledby="notices-heading">
+      <div class="notices-copy">
+        <h2 class="sec-heading ts-title" id="notices-heading" data-i18n="n2_heading">The network changes, the capsule says so for three seconds.</h2>
+        <p class="notices-intro" data-i18n="n2_intro">When your network changes, the capsule swaps its speeds for a word, then goes back to the numbers.</p>
+
+        <div class="notice-rail">
+          <div class="notice-item">
+            <span class="notice-pill"><span class="di-camera" aria-hidden="true"></span><span class="notice-word" data-i18n="n_word_rec">Recovered</span></span>
+            <p data-i18n="n_desc_rec">The connection came back.</p>
+          </div>
+          <div class="notice-item">
+            <span class="notice-pill"><span class="di-camera" aria-hidden="true"></span><span class="notice-word is-warn" data-i18n="n_word_hot">Hotspot</span></span>
+            <p data-i18n="n_desc_hot">The new network is a metered personal hotspot.</p>
+          </div>
+          <div class="notice-item">
+            <span class="notice-pill"><span class="di-camera" aria-hidden="true"></span><span class="notice-word is-warn" data-i18n="n_word_vpn">VPN Dropped</span></span>
+            <p data-i18n="n_desc_vpn">The VPN tunnel went away.</p>
+          </div>
+        </div>
+
+        <p class="notice-defaults" data-i18n="n2_defaults">Recovered and Hotspot are on by default; VPN Dropped is off by default. A Wi-Fi network name change is its own notice, also off by default.</p>
+      </div>
+
+      <figure class="notices-menubar">
+        <img src="shots/menubar-activity.png" data-i18n-src="img.menubar" data-i18n-alt="alt.menubar" alt="Menu bar on a Mac without a Dynamic Island: a black Live Activity capsule reading ↓ 4.6 MB/s beside the system icons" width="1200" height="100">
+        <figcaption data-i18n="n2_menubar">On a Mac without a Dynamic Island, the same capsule runs as a Live Activity in the menu bar.</figcaption>
+      </figure>
+    </section>
+
+    <!-- Section 3: Usual monitor vs this one -->
+    <section class="sec-compare" id="calm" aria-label="Fixed-width readout compared with typical monitors">
       <div class="compare-raw">
         <div class="compare-visual noisy-bar" aria-hidden="true">
           <span class="noisy-dup">↓ 399.5 KB/s</span>
@@ -171,205 +191,84 @@
 
       <div class="compare-hardware">
         <div class="compare-visual real-bar-tray">
-          <img src="assets/live-13pt-pill.png" alt="Live macOS 27.3 menu bar screenshot showing NetIsland's black Dynamic Island capsule reading ↓ 21 K ↑ 42 K beside system controls" width="560" height="64" class="real-shot">
+          <img src="assets/live-13pt-pill.png" data-i18n-alt="alt.pill" alt="Live macOS 27.3 menu bar screenshot showing NetIsland's black capsule reading ↓ 21 K ↑ 42 K beside system controls" width="560" height="64" class="real-shot">
         </div>
         <div class="hairline-rows is-dark">
-          <div class="h-row"><span class="h-k" data-i18n="c_r1k">Fixed layout</span><span class="h-v" data-i18n="c_r1v">Fixed width that never pushes icons</span></div>
-          <div class="h-row"><span class="h-k" data-i18n="c_r2k">3-second cadence</span><span class="h-v" data-i18n="c_r2v">Dynamic Island numbers wait 3 s between changes and never roll</span></div>
-          <div class="h-row"><span class="h-k" data-i18n="c_r3k">Clean menu bar</span><span class="h-v" data-i18n="c_r3v">One active display style, never two</span></div>
+          <div class="h-row"><span class="h-k" data-i18n="c_r1k">Fixed width</span><span class="h-v" data-i18n="c_r1v">Tabular figures in a fixed width, so nothing next to it moves</span></div>
+          <div class="h-row"><span class="h-k" data-i18n="c_r2k">Interval</span><span class="h-v" data-i18n="c_r2v">Digits change once per refresh interval: 1, 3, or 5 s, the pace you pick in Settings</span></div>
+          <div class="h-row"><span class="h-k" data-i18n="c_r3k">One readout</span><span class="h-v" data-i18n="c_r3v">One capsule, one set of numbers, never two</span></div>
         </div>
         <p class="sec-caption is-dark" data-i18n="p2_context">
-          <strong>NetIsland on macOS 27.3 (live screenshot):</strong> readable at a glance, still when traffic holds flat, and responsive the moment your connection changes.
+          <strong>NetIsland on macOS 27.3 (live screenshot):</strong> readable at a glance, still while traffic holds flat, and responsive the moment your connection changes.
         </p>
       </div>
     </section>
 
-    <!-- Section 3: Unified Full-Width Mode Switcher (controls directly above the live MacBook bar) -->
-    <section class="sec-modes-unified" id="modes" aria-labelledby="modes-heading">
-      <div class="modes-header">
-        <div>
-          <h2 class="sec-heading ts-title" id="modes-heading" data-i18n="p3_heading">In the Dynamic Island by default. Three other places if you prefer.</h2>
-          <p class="modes-sub" data-i18n="p3_sub">Switch between four display styles at any time. Picking one automatically turns off the others so you never get duplicate numbers.</p>
-        </div>
-        <button type="button" class="reset-link" id="mode-reset" data-i18n="mode_reset">Reset to default</button>
-      </div>
+    <!-- Section 4: The panel -->
+    <section class="sec-panel" id="panel" aria-labelledby="panel-heading">
+      <h2 class="sec-heading ts-title" id="panel-heading" data-i18n="p4_heading">Click the capsule for everything else.</h2>
+      <p class="notices-intro" data-i18n="p4_intro">Download and upload with the minute's peak, the network and its region, and the 60-second chart. This session's traffic with a reset, today's, this week's and this month's usage, and your IPv4, IPv6, public and MAC addresses (click one to copy). The GitHub build adds traffic breakdowns by route, app, domain and protocol.</p>
 
-      <div class="mode-tabs-grid" role="group" aria-label="Display style">
-        <button type="button" class="mode-tab-card is-selected" data-pick-mode="systemPill" aria-pressed="true">
-          <span class="mini-preview" aria-hidden="true">
-            <span class="mp-bar"><span class="mp-pill"></span><span class="mp-dots"></span></span>
-          </span>
-          <strong data-i18n="m_pill_t">Dynamic Island</strong>
-          <span data-i18n="m_pill_d">Native macOS 27.3 capsule with live popover</span>
-        </button>
-
-        <button type="button" class="mode-tab-card" data-pick-mode="leftOfNotch" aria-pressed="false">
-          <span class="mini-preview" aria-hidden="true">
-            <span class="mp-bar"><span class="mp-left-read"></span><span class="mp-notch"></span><span class="mp-dots"></span></span>
-          </span>
-          <strong data-i18n="m_left_t">Left of notch</strong>
-          <span data-i18n="m_left_d">Keeps speeds clear of crowded menu icons</span>
-        </button>
-
-        <button type="button" class="mode-tab-card" data-pick-mode="notchFlanks" aria-pressed="false">
-          <span class="mini-preview" aria-hidden="true">
-            <span class="mp-bar"><span class="mp-flank"></span><span class="mp-notch"></span><span class="mp-flank"></span><span class="mp-dots"></span></span>
-          </span>
-          <strong data-i18n="m_flank_t">Notch flanks</strong>
-          <span data-i18n="m_flank_d">Download left, upload right on 14″ &amp; 16″ MacBooks</span>
-        </button>
-
-        <button type="button" class="mode-tab-card" data-pick-mode="menuBarIcons" aria-pressed="false">
-          <span class="mini-preview" aria-hidden="true">
-            <span class="mp-bar"><span class="mp-dots"></span><span class="mp-istat"></span><span class="mp-dots"></span></span>
-          </span>
-          <strong data-i18n="m_icon_t">Menu bar icon</strong>
-          <span data-i18n="m_icon_d">Compact readout beside Wi-Fi and Battery</span>
-        </button>
-      </div>
-
-      <!-- Full-width MacBook preview directly under the tabs — zero eye-jump, pixel-aligned -->
-      <div class="mode-stage" id="mode-stage" data-mode="systemPill">
-        <div class="mode-desktop">
-          <div class="mode-menubar">
-            <div class="mb-left">
-              <span class="mb-apple"></span>
-              <span class="mb-app">Xcode</span>
-              <span>File</span>
-              <span>Edit</span>
-              <span>View</span>
-              <span>Product</span>
-            </div>
-
-            <div class="mb-slot slot-left-notch" aria-hidden="true">
-              <span class="notch-text">↓ 18.6 MB/s</span>
-              <span class="notch-text">↑ 3.1 KB/s</span>
-            </div>
-
-            <div class="mb-notch" aria-hidden="true">
-              <span class="notch-flank-l">↓ 18.6 MB/s</span>
-              <span class="notch-cutout"></span>
-              <span class="notch-flank-r">↑ 3.1 KB/s</span>
-            </div>
-
-            <div class="mb-right">
-              <span class="mb-slot slot-system-pill">
-                <span class="sys-capsule is-compact">
-                  <span class="cap-dir"><span class="cap-arrow down">↓</span>18.6<span class="cap-unit">M</span></span>
-                  <span class="cap-dir"><span class="cap-arrow up">↑</span>3.1<span class="cap-unit">K</span></span>
-                </span>
-              </span>
-
-              <span class="mb-slot slot-menubar-icon">
-                <span class="istat-item">
-                  <span>↓ 18.6M</span>
-                  <span>↑ 3.1K</span>
-                </span>
-              </span>
-
-              <span class="mb-sys">Wi-Fi</span>
-              <span class="mb-sys">94%</span>
-              <span class="mb-sys">9:41</span>
-            </div>
-          </div>
-
-          <div class="mode-status-bar" aria-live="polite">
-            <strong id="mode-active-name">Dynamic Island</strong>
-            <span class="mode-muted-line" id="mode-silenced-note"></span>
-          </div>
-        </div>
+      <div class="panel-grid">
+        <figure>
+          <img src="shots/panel.png" data-i18n-src="img.panel1" data-i18n-alt="alt.panel1" alt="The capsule's panel: download and upload with the minute's peak, the 60-second chart, interfaces, usage and addresses" loading="lazy">
+          <figcaption data-i18n="p4_cap1">A typical Mac.</figcaption>
+        </figure>
+        <figure>
+          <img src="shots/panel-route.png" data-i18n-src="img.panel2" data-i18n-alt="alt.panel2" alt="The panel in the App Store build: the same sections without the breakdown tabs" loading="lazy">
+          <figcaption data-i18n="p4_cap2">The App Store build: no per-app breakdown.</figcaption>
+        </figure>
+        <figure>
+          <img src="shots/panel-full.png" data-i18n-src="img.panel3" data-i18n-alt="alt.panel3" alt="The panel in the GitHub build: six interfaces, latency probe and Wi-Fi details" loading="lazy">
+          <figcaption data-i18n="p4_cap3">The GitHub build with every section at once.</figcaption>
+        </figure>
       </div>
     </section>
 
-    <!-- Section 4: Real User Value Showcase — "See why your connection feels slow" -->
-    <section class="sec-spotlight" id="diagnosis" aria-labelledby="spotlight-heading">
-      <div class="spotlight-plate">
-        <div class="spotlight-head">
-          <h2 class="plate-title ts-title" id="spotlight-heading" data-i18n="p4_title">Know why your internet feels slow in one click.</h2>
-          <p data-i18n="p4_context">A raw speed number only tells half the story. Open NetIsland to see speed trends over the last minute, whether your VPN is full or split-tunnel, and which app is using your connection right now.</p>
-        </div>
-
-        <div class="spotlight-rows">
-          <div class="spot-item">
-            <strong data-i18n="sp1_t">60-second upload &amp; download trends</strong>
-            <p data-i18n="sp1_d">Watch download and upload speeds side by side with peak scale, so you can tell right away if a video call is choking on upload saturation or a temporary drop.</p>
-          </div>
-          <div class="spot-item">
-            <strong data-i18n="sp2_t">Full VPN, split tunnel, or 5G hotspot</strong>
-            <p data-i18n="sp2_d">See whether all traffic is going through your VPN (100%), split between proxy and direct, or running on a metered personal hotspot before a large download burns through your data.</p>
-          </div>
-          <div class="spot-item">
-            <strong data-i18n="sp3_t">Top apps, domains &amp; protocols</strong>
-            <p data-i18n="sp3_d">Spot a runaway cloud sync, browser tab, or background update in seconds, with no Activity Monitor or terminal commands needed.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Section 5: Clean Feature & Privacy Spec Rail (user-friendly language, zero internal API jargon) -->
-    <section class="sec-telemetry" id="features" aria-labelledby="telemetry-heading">
+    <!-- Section 5: Features, one definition list from the README -->
+    <section class="sec-telemetry" id="features" aria-labelledby="features-heading">
       <div class="rail-head">
-        <h2 class="sec-heading ts-title" id="telemetry-heading" data-i18n="p5_heading">Built for your network. Nothing else.</h2>
+        <h2 class="sec-heading ts-title" id="features-heading" data-i18n="p5_heading">Built for your network. Nothing else.</h2>
         <p class="rail-lead" data-i18n="p5_lead">No CPU thermometers, RAM dials, or fan widgets. Every feature stays focused on your connection.</p>
       </div>
 
       <dl class="spec-list">
         <div class="spec-row">
-          <dt data-i18n="s_lat_t">Speed history, ping &amp; connections</dt>
-          <dd data-i18n="s_lat_d">Full-width 60-second download and upload graph in KB/s, MB/s, or Mbps, paired with the active connection count, and with ping latency once you choose a probe target.</dd>
+          <dt data-i18n="f_capsule_t">The capsule</dt>
+          <dd data-i18n="f_capsule_d">Live upload and download in automatic units with tabular figures, fixed width. Offline while the network is down. After a network change it says the news for three seconds: Recovered, the new network's kind (Wi-Fi, Ethernet, or an orange Hotspot on a metered one), VPN Dropped, or a Wi-Fi network's new name.</dd>
         </div>
         <div class="spec-row">
-          <dt data-i18n="s_cad_t">A readout that holds still</dt>
-          <dd data-i18n="s_cad_d">On the Dynamic Island a speed waits 3 s between changes, while going offline or a jump from KB/s to MB/s shows at once. The other display styles follow the interval you pick: 1, 3, or 5 s.</dd>
+          <dt data-i18n="f_panel_t">The panel</dt>
+          <dd data-i18n="f_panel_d">Click the capsule: download and upload with the minute's peak, the network and its region, the 60-second chart, and a row per interface with its address and what it carries. It also shows this session's traffic with a reset, today's, this week's and this month's usage, your IPv4, IPv6, public and MAC addresses (click one to copy), and the Wi-Fi signal when it is on.</dd>
         </div>
         <div class="spec-row">
-          <dt data-i18n="s_vpn_t">VPN routing status</dt>
-          <dd data-i18n="s_vpn_d">Clearly labels Full VPN (100%), Split tunnel (exact VPN vs. direct share for Clash, Surge, Tailscale, or WireGuard), or Direct.</dd>
+          <dt data-i18n="f_stays_t">It stays</dt>
+          <dd data-i18n="f_stays_d">The capsule is replaced a quarter of an hour before the system's eight-hour limit ends it, and comes back when the system loses it. After sleep it is asked for again the moment you return. Remove it twice in a row and it stays away until Settings &gt; Display brings it back. Sampling pauses while a fullscreen app covers the capsule's display, and after a sleep.</dd>
         </div>
         <div class="spec-row">
-          <dt data-i18n="s_bearer_t">Wi-Fi, Ethernet &amp; 5G hotspot alerts</dt>
-          <dd data-i18n="s_bearer_d">Automatically recognizes your active connection type and flags metered personal hotspots.</dd>
+          <dt data-i18n="f_settings_t">Settings</dt>
+          <dd data-i18n="f_settings_d">Speed unit, refresh interval (1, 3, or 5 s), which changes the capsule announces, accent and appearance, launch at login, local notifications, and the optional network services.</dd>
         </div>
         <div class="spec-row">
-          <dt data-i18n="s_lens_t">Traffic breakdown tabs</dt>
-          <dd data-i18n="s_lens_d">Switch with one click between <strong>Route / Geo</strong>, <strong>Apps</strong>, <strong>Domains</strong>, and <strong>Protocols</strong> (HTTP/3, TLS, DNS). The breakdown is sampled locally on your Mac.</dd>
-        </div>
-        <div class="spec-row">
-          <dt data-i18n="s_totals_t">Session totals &amp; safe reset</dt>
-          <dd data-i18n="s_totals_d">Tracks cumulative download and upload since boot, with an inline confirmation step so a stray click never wipes your totals.</dd>
-        </div>
-        <div class="spec-row">
-          <dt data-i18n="s_usage_t">Usage history &amp; billing cycle</dt>
-          <dd data-i18n="s_usage_d">Daily, weekly, and monthly download and upload totals, kept in one small file on your Mac, with the month starting on the day you choose.</dd>
-        </div>
-        <div class="spec-row">
-          <dt data-i18n="s_alert_t">Local alerts</dt>
-          <dd data-i18n="s_alert_d">Turn on a notification for a dropped connection, a VPN that disconnects, or a public IP change (only when that feature is on). macOS shows it from your Mac. Nothing is pushed from a server.</dd>
-        </div>
-        <div class="spec-row">
-          <dt data-i18n="s_peek_t">Peek before you click</dt>
-          <dd data-i18n="s_peek_d">Rest the pointer on the notch to see one line: your download speed, and your region when that feature is on. Click to open the card. Move away and it retracts.</dd>
-        </div>
-        <div class="spec-row">
-          <dt data-i18n="s_ip_t">Public IP &amp; region (optional)</dt>
-          <dd data-i18n="s_ip_d">Off by default. Turn it on to fetch your public IPv4/IPv6 and region over HTTPS from an endpoint you configure. Results stay in memory only, never written to disk, with click-to-copy.</dd>
+          <dt data-i18n="f_privacy_t">Private by default</dt>
+          <dd data-i18n="f_privacy_d">Zero third-party requests by default, no account, no analytics. Accessibility is never requested. Location Services is asked for only if you turn on the Wi-Fi network name; the app never reads your location. Usage history is one local file with one row per day.</dd>
         </div>
         <div class="spec-row is-excluded">
-          <dt data-i18n="s_out_t">Private by default</dt>
-          <dd data-i18n="s_out_d">Zero third-party network requests by default: live speeds, totals, VPN split, and per-app breakdown stay on your Mac. Optional lookups stay off until enabled: bring your own <code>.mmdb</code> file or HTTPS endpoint.</dd>
+          <dt data-i18n="f_editions_t">Two editions</dt>
+          <dd data-i18n="f_editions_d">The Mac App Store build is sandboxed and updates from the App Store; it has no self-updater and no network diagnostics sampler. The GitHub release is a Developer ID signed, Apple notarized zip: it adds the breakdowns (a local nettop sample) and the optional services, public IP and region, peer IP country, reverse DNS, and a latency probe, all off by default. Its self-updater checks at most once a day, and every update is verified against an Ed25519 signature compiled into the app.</dd>
         </div>
       </dl>
     </section>
 
-    <!-- Section 6: Everyday macOS behavior (plain user scenarios, zero OS internals) -->
-    <section class="sec-resilience" id="resilience" aria-labelledby="resilience-heading">
+    <!-- Section 6: Everyday macOS behavior -->
+    <section class="sec-resilience" id="everyday" aria-labelledby="resilience-heading">
       <div class="rail-head">
-        <h2 class="sec-heading ts-title" id="resilience-heading" data-i18n="p6_heading">Polite to your Mac and battery</h2>
-        <p class="rail-lead" data-i18n="p6_intro">See how NetIsland behaves during everyday macOS moments:</p>
+        <h2 class="sec-heading ts-title" id="resilience-heading" data-i18n="p6_heading">Everyday macOS behavior</h2>
+        <p class="rail-lead" data-i18n="p6_intro">What NetIsland does during everyday macOS moments:</p>
         <div class="edge-tabs" role="tablist" aria-label="Everyday macOS scenarios">
           <button type="button" class="edge-tab is-active" role="tab" aria-selected="true" data-edge="fullscreen" data-i18n="e_full_t">Fullscreen video</button>
           <button type="button" class="edge-tab" role="tab" aria-selected="false" data-edge="crowded" data-i18n="e_crowd_t">Crowded menu bar</button>
-          <button type="button" class="edge-tab" role="tab" aria-selected="false" data-edge="sleep" data-i18n="e_sleep_t">Sleep &amp; wake</button>
+          <button type="button" class="edge-tab" role="tab" aria-selected="false" data-edge="sleep" data-i18n="e_sleep_t">Sleep and wake</button>
           <button type="button" class="edge-tab" role="tab" aria-selected="false" data-edge="offline" data-i18n="e_off_t">Going offline</button>
         </div>
       </div>
@@ -377,14 +276,14 @@
       <div class="edge-panel" id="edge-panel" aria-live="polite"></div>
     </section>
 
-    <!-- Section 7: Full-bleed Interactive Popover Workbench (clean, zero distorted screenshots) -->
-    <section class="sec-workbench" id="workbench" aria-label="Interactive network popover demo">
+    <!-- Section 7: Live demo -->
+    <section class="sec-workbench" id="demo" aria-label="Interactive capsule demo">
       <div class="full-band">
         <div class="workbench-shell">
           <div class="wb-controls">
             <div class="wb-intro">
-              <h2 class="plate-title ts-title" data-i18n="wb_title">Try the popover live</h2>
-              <p class="wb-sub" data-i18n="wb_sub">Switch between common network situations to see how the capsule, 60-second chart, and VPN badge respond.</p>
+              <h2 class="plate-title ts-title" data-i18n="wb_title">Try the capsule live</h2>
+              <p class="wb-sub" data-i18n="wb_sub">Pick a common network situation to see the capsule and the expanded card respond.</p>
             </div>
 
             <div class="wb-group">
@@ -392,38 +291,44 @@
               <div class="wb-btn-row" role="group" aria-label="Network scenario">
                 <button type="button" class="wb-btn is-active" data-scenario="wifi" aria-pressed="true" data-i18n="sc_wifi">Wi-Fi browsing</button>
                 <button type="button" class="wb-btn" data-scenario="vpn" aria-pressed="false" data-i18n="sc_vpn">Full VPN download</button>
-                <button type="button" class="wb-btn" data-scenario="hotspot" aria-pressed="false" data-i18n="sc_5g">5G hotspot</button>
+                <button type="button" class="wb-btn" data-scenario="hotspot" aria-pressed="false" data-i18n="sc_hotspot">5G hotspot</button>
                 <button type="button" class="wb-btn" data-scenario="offline" aria-pressed="false" data-i18n="sc_off">Offline</button>
               </div>
             </div>
 
             <div class="wb-live-readout">
-              <span class="wb-label" data-i18n="wb_cap_label">Menu bar capsule</span>
-              <div class="sys-capsule is-demo" id="wb-capsule" aria-live="polite">
-                <span class="cap-dir"><span class="cap-arrow down">↓</span><span class="cap-num" id="wb-cap-down">18.6</span><span class="cap-unit" id="wb-cap-down-u">M</span></span>
-                <span class="cap-dir"><span class="cap-arrow up">↑</span><span class="cap-num" id="wb-cap-up">3.1</span><span class="cap-unit" id="wb-cap-up-u">K</span></span>
+              <span class="wb-label" data-i18n="wb_cap_label">The capsule (interactive sample)</span>
+              <div class="wb-capsule-row">
+                <span class="di-compact is-demo" id="wb-capsule" aria-live="polite">
+                  <span class="cap-dir" id="wb-cap-down-wrap"><span class="cap-arrow down">↓</span><span class="cap-num" id="wb-cap-down">18.6</span><span class="cap-unit" id="wb-cap-down-u">M</span></span>
+                  <span class="cap-dir" id="wb-cap-up-wrap"><span class="cap-arrow up">↑</span><span class="cap-num" id="wb-cap-up">3.1</span><span class="cap-unit" id="wb-cap-up-u">K</span></span>
+                  <span class="di-word" id="wb-cap-word" hidden>Offline</span>
+                </span>
+                <span class="notice-pill is-demo" id="wb-word" hidden><span class="notice-word is-warn">Hotspot</span></span>
               </div>
-              <p class="wb-meta-note" id="wb-cadence-note"></p>
+              <p class="wb-meta-note" id="wb-note" aria-live="polite"></p>
             </div>
           </div>
 
-          <div class="wb-popover" id="wb-popover">
-            <div class="pop-header">
-              <div class="pop-speed-col">
-                <span class="pop-speed-val"><span class="down-ink">↓</span> <span id="wb-down">18.6</span> <span class="pop-unit" id="wb-down-u">MB/s</span></span>
-                <span class="pop-sub" id="wb-iface">en0 · 192.168.1.24</span>
-              </div>
-              <div class="pop-speed-col">
-                <span class="pop-speed-val"><span class="up-ink">↑</span> <span id="wb-up">3.1</span> <span class="pop-unit" id="wb-up-u">KB/s</span></span>
-                <span class="pop-sub" id="wb-ip">Public 203.0.113.42 · DE</span>
-              </div>
-              <div class="pop-bearer">
-                <span class="bearer-pill" id="wb-bearer">Wi-Fi</span>
-                <span class="vpn-pill" id="wb-vpn">Split · 38% VPN</span>
-              </div>
+          <div class="di-card is-demo" id="wb-card">
+            <div class="di-top">
+              <span class="di-cluster">
+                <span class="di-speed is-down"><span class="di-arrow">↓</span><span class="di-num" id="wb-down">18.6</span><span class="di-unit" id="wb-down-u">MB/s</span></span>
+                <span class="di-cap" data-i18n="card_down">Download</span>
+              </span>
+              <span class="di-camera is-large" aria-hidden="true"></span>
+              <span class="di-cluster is-right">
+                <span class="di-speed is-up"><span class="di-arrow">↑</span><span class="di-num" id="wb-up">3.1</span><span class="di-unit" id="wb-up-u">KB/s</span></span>
+                <span class="di-cap" data-i18n="card_up">Upload</span>
+              </span>
             </div>
 
-            <div class="pop-chart-wrap">
+            <div class="di-pills" id="wb-pills">
+              <span class="mock-pill" id="wb-bearer">Wi-Fi · Example-WiFi</span>
+              <span class="mock-pill" id="wb-region">Springfield · US</span>
+            </div>
+
+            <div class="di-chart">
               <div class="chart-head">
                 <span class="chart-legend">
                   <span class="lg-item"><span class="lg-swatch is-down"></span><span data-i18n="lg_down">Down</span></span>
@@ -431,10 +336,10 @@
                 </span>
                 <span class="chart-peak" id="wb-peak">Peak 24.0 MB/s</span>
               </div>
-              <svg class="pop-spark" viewBox="0 0 308 72" preserveAspectRatio="none" aria-hidden="true">
-                <line class="spark-grid" x1="0" y1="18" x2="308" y2="18"/>
-                <line class="spark-grid" x1="0" y1="36" x2="308" y2="36"/>
-                <line class="spark-grid" x1="0" y1="54" x2="308" y2="54"/>
+              <svg class="pop-spark" viewBox="0 0 308 76" preserveAspectRatio="none" aria-hidden="true">
+                <line class="spark-grid" x1="0" y1="19" x2="308" y2="19"/>
+                <line class="spark-grid" x1="0" y1="38" x2="308" y2="38"/>
+                <line class="spark-grid" x1="0" y1="57" x2="308" y2="57"/>
                 <path class="spark-fill-down" id="wb-fill-down" d=""/>
                 <path class="spark-line-down" id="wb-line-down" d=""/>
                 <path class="spark-fill-up" id="wb-fill-up" d=""/>
@@ -445,59 +350,45 @@
                 <span>-30 s</span>
                 <span data-i18n="axis_now">Now</span>
               </div>
-              <div class="pop-metrics-row">
-                <span><span class="dim">RTT</span> <span id="wb-rtt">18 ms</span></span>
-                <span><span class="dim" data-i18n="pop_conns_k">Connections</span> <span id="wb-conns">42</span></span>
-                <span class="dim" id="wb-state-text">38% utun · 62% direct</span>
-              </div>
             </div>
 
-            <div class="pop-lens-bar" role="tablist" aria-label="Workbench traffic breakdown">
-              <button type="button" class="lens-tab is-active" role="tab" aria-selected="true" data-wb-lens="geo" data-i18n="lens_geo">Route / Geo</button>
-              <button type="button" class="lens-tab" role="tab" aria-selected="false" data-wb-lens="apps" data-i18n="lens_apps">Apps</button>
-              <button type="button" class="lens-tab" role="tab" aria-selected="false" data-wb-lens="domains" data-i18n="lens_domains">Domains</button>
-              <button type="button" class="lens-tab" role="tab" aria-selected="false" data-wb-lens="protocols" data-i18n="lens_protocols">Protocols</button>
+            <div class="di-meta">
+              <span><span class="dim" data-i18n="card_session">This session</span> <span class="di-totals nowrap" id="wb-totals">↓ 2.4 GB · ↑ 860 MB</span></span>
+              <span class="reset-inline" id="wb-reset-box"></span>
             </div>
-
-            <ul class="pop-shares" id="wb-shares" aria-live="polite"></ul>
-
-            <div class="pop-footer is-wb-footer">
-              <span id="wb-totals"><span class="dim">Since boot</span> <span class="nowrap">↓ 4.8 GB</span> · <span class="nowrap">↑ 612 MB</span></span>
-              <div class="reset-inline" id="wb-reset-box">
-                <button type="button" class="inline-action" id="wb-reset-btn" data-i18n="reset_btn">Reset totals</button>
-              </div>
+            <div class="di-route" id="wb-route-row">
+              <span class="route-chip" id="wb-route">Direct</span>
+              <span class="route-chip is-bearer" id="wb-wifichip">Wi-Fi · 5 GHz</span>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Section 8: Download & Install -->
-    <section class="sec-install" id="install" aria-labelledby="install-heading">
-      <div class="chosen-card" id="chosen-summary">
-        <span class="chosen-k" data-i18n="p8_chosen_k">Selected display style</span>
-        <strong class="chosen-name" id="chosen-mode-name">Dynamic Island</strong>
-        <p class="chosen-detail" id="chosen-mode-req">macOS 27.3+ · Global shortcut ⌥⌘N</p>
-        <a href="#modes" class="chosen-change" data-i18n="p8_change">Change display style</a>
-      </div>
-
+    <!-- Section 8: Download -->
+    <section class="sec-install" id="download" aria-labelledby="install-heading">
       <div class="install-body">
-        <h2 class="sec-heading ts-title" id="install-heading" data-i18n="p8_heading">Download free, or build from source</h2>
-        <p data-i18n="p8_p1">
-          Releases ship a Developer ID signed, Apple notarized zip (<code>NetIsland-&lt;version&gt;.zip</code>). Unzip it, drag <strong>NetIsland.app</strong> into <strong>Applications</strong>, and open it directly with no Gatekeeper workaround.
-        </p>
-        <div class="cmd-row">
-          <pre class="cmd-box"><code id="xattr-cmd">./build.sh --open</code></pre>
-          <button type="button" class="cmd-copy" id="copy-cmd-btn" data-i18n="copy_cmd">Copy</button>
-        </div>
-        <p class="install-note" data-i18n="p8_p2">
-          Prefer building locally? Clone the repo and run <code>./build.sh --open</code>. Accessibility is optional and never requested at launch: menu bar icon dodging (on by default) and overflow hiding use it to read icon positions. Grant it from Settings, or switch those features off.
-        </p>
+        <h2 class="sec-heading ts-title" id="install-heading" data-i18n="p8_heading">Download NetIsland</h2>
 
         <div class="install-actions">
-          <a class="ts-button" href="https://github.com/ohwald/NetIsland/releases/latest" rel="noopener" data-i18n="p8_download">Download latest .zip</a>
-          <a class="text-link" href="https://github.com/ohwald/NetIsland" rel="noopener" data-i18n="p8_github">Source on GitHub</a>
+          <a class="ts-button" href="https://apps.apple.com/app/id6852593112" rel="noopener" data-i18n="hero_cta">Download on the Mac App Store</a>
         </div>
+        <p data-i18n="p8_store_note">The Mac App Store edition is the primary download: free, sandboxed, and updated through the App Store.</p>
+
+        <h3 data-i18n="p8_gh_h">GitHub release</h3>
+        <p data-i18n="p8_gh_p">A Developer ID signed, Apple notarized zip that opens with no Gatekeeper workaround. It adds a self-updater, checked at most once a day or with Check for Updates (⌘U); every update is verified against an Ed25519 signature compiled into the app. It also adds the traffic breakdowns by route, app, domain and protocol, and the optional network services: public IP and region, peer IP country, reverse DNS, and a latency probe, all off by default.</p>
+        <div class="install-actions">
+          <a class="text-link" href="https://github.com/ohwald/NetIsland/releases/latest" rel="noopener" data-i18n="p8_download">Download latest .zip</a>
+        </div>
+
+        <h3 data-i18n="p8_build_h">Build from source</h3>
+        <p data-i18n="p8_build_p">Clone the repository and run <code>./build.sh</code>; it builds, signs, and installs <code>NetIsland.app</code> into <code>~/Applications</code>.</p>
+        <div class="cmd-row">
+          <pre class="cmd-box"><code id="build-cmd">./build.sh</code></pre>
+          <button type="button" class="cmd-copy" id="copy-cmd-btn" data-i18n="copy_cmd">Copy</button>
+        </div>
+
+        <p class="install-note" data-i18n="p8_editions">Both editions show the same capsule and panel. The store build is sandboxed with no self-updater and no network diagnostics sampler; the GitHub build adds the breakdowns and the optional services, all off by default.</p>
       </div>
     </section>
 
@@ -505,8 +396,8 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <span>NetIsland · Free &amp; Open Source (MIT) · macOS 27.3+</span>
-      <span>Public Sans (SIL OFL) · <a href="https://github.com/ohwald/NetIsland" rel="noopener">github.com/ohwald/NetIsland</a></span>
+      <span>NetIsland · Free on the Mac App Store · Open source (MIT) · macOS 27.3 or later</span>
+      <span>Public Sans (SIL OFL) · <a href="privacy.html" data-i18n="footer_privacy">Privacy</a> · <a href="https://github.com/ohwald/NetIsland" rel="noopener">github.com/ohwald/NetIsland</a></span>
     </div>
   </footer>
 </body>

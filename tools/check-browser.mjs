@@ -175,9 +175,9 @@ for (const [width, height] of SIZES) {
 
     await evalJs(`document.getElementById('lang-toggle').click()`);
     await sleep(80);
-    const zhText = await evalJs(`document.querySelector('[data-i18n="nav_modes"]').textContent`);
-    check(`${label} zh: toggle switches to Chinese`, zhText === '显示样式', zhText);
-    const zhInstall = await evalJs(`document.querySelector('[data-i18n="p8_p1"]').textContent`);
+    const zhText = await evalJs(`document.querySelector('[data-i18n="nav_features"]').textContent`);
+    check(`${label} zh: toggle switches to Chinese`, zhText === '功能', zhText);
+    const zhInstall = await evalJs(`document.querySelector('[data-i18n="p8_gh_p"]').textContent`);
     check(`${label} zh: install copy describes the notarized zip`, /Apple 公证/.test(zhInstall) && !/暂未做/.test(zhInstall), zhInstall.slice(0, 48));
     const zhDownload = await evalJs(`document.querySelector('[data-i18n="p8_download"]').textContent`);
     check(`${label} zh: download button names a zip`, /\.zip/.test(zhDownload) && !/DMG/i.test(zhDownload), zhDownload);
