@@ -1,455 +1,21 @@
 (() => {
   'use strict';
 
-  const HERO_LENSES = {
-    en: {
-      geo: [
-        ['Frankfurt DE · utun4', 38, false],
-        ['Direct · Local ISP', 47, true],
-        ['Amsterdam NL · CDN', 15, false],
-      ],
-      apps: [
-        ['Xcode / swiftpm', 54, false],
-        ['Safari', 28, true],
-        ['Tailscale / utun', 18, false],
-      ],
-      domains: [
-        ['objects.githubusercontent.com', 52, false],
-        ['swcdn.apple.com', 31, true],
-        ['1.1.1.1 · DoH', 17, false],
-      ],
-      protocols: [
-        ['HTTPS / TLS 1.3 · H2', 64, false],
-        ['QUIC / HTTP/3', 29, true],
-        ['DNS / DoH', 7, false],
-      ],
-    },
-    zh: {
-      geo: [
-        ['法兰克福 DE · utun4', 38, false],
-        ['直连 · 本地运营商', 47, true],
-        ['阿姆斯特丹 NL · CDN', 15, false],
-      ],
-      apps: [
-        ['Xcode / swiftpm', 54, false],
-        ['Safari', 28, true],
-        ['Tailscale / utun', 18, false],
-      ],
-      domains: [
-        ['objects.githubusercontent.com', 52, false],
-        ['swcdn.apple.com', 31, true],
-        ['1.1.1.1 · DoH', 17, false],
-      ],
-      protocols: [
-        ['HTTPS / TLS 1.3 · H2', 64, false],
-        ['QUIC / HTTP/3', 29, true],
-        ['DNS / DoH', 7, false],
-      ],
-    },
-  };
-
-  const MODES = {
-    en: {
-      systemPill: {
-        name: 'Dynamic Island',
-        silenced: 'Default on macOS 27.3+ — native capsule in the menu bar with live dropdown. Other styles stay off.',
-        req: 'Requires macOS 27.3+ · Shortcut ⌥⌘N',
-      },
-      leftOfNotch: {
-        name: 'Left of notch',
-        silenced: 'Places both speeds on the left side of the camera notch so crowded status icons stay untouched.',
-        req: 'MacBooks with a notch · Shortcut ⌥⌘N',
-      },
-      notchFlanks: {
-        name: 'Notch flanks',
-        silenced: 'Download on the left of the notch, upload on the right. Automatically switches to a compact top pill on external displays.',
-        req: 'MacBooks with a notch and external displays · Shortcut ⌥⌘N',
-      },
-      menuBarIcons: {
-        name: 'Menu bar icon',
-        silenced: 'Compact two-line readout sitting neatly beside Wi-Fi and Battery—ideal if you prefer the classic status bar.',
-        req: 'Any Mac · Shortcut ⌥⌘N',
-      },
-    },
-    zh: {
-      systemPill: {
-        name: '灵动岛胶囊',
-        silenced: 'macOS 27.3+ 默认样式，原生胶囊配合下拉网络面板，其他样式自动关闭不重复。',
-        req: '需要 macOS 27.3+ · 快捷键 ⌥⌘N',
-      },
-      leftOfNotch: {
-        name: '刘海左侧',
-        silenced: '把上传和下载集中在刘海左边，右侧图标再多也不会互相遮挡。',
-        req: '刘海屏 MacBook · 快捷键 ⌥⌘N',
-      },
-      notchFlanks: {
-        name: '刘海左右',
-        silenced: '下载在左、上传在右，自动适配 14″ 和 16″ 刘海；外接显示器自动改用贴顶小胶囊。',
-        req: '刘海屏 MacBook 与外接屏 · 快捷键 ⌥⌘N',
-      },
-      menuBarIcons: {
-        name: '菜单栏图标',
-        silenced: '排在 Wi-Fi 和电池旁的紧凑双行读数，适合习惯传统菜单栏风格的用户。',
-        req: '全系 Mac · 快捷键 ⌥⌘N',
-      },
-    },
-  };
-
-  const EDGES = {
-    en: {
-      fullscreen: [
-        'When watching fullscreen video or presenting',
-        'NetIsland pauses sampling automatically to save battery and resumes as soon as you exit fullscreen or dismiss a screenshot overlay.',
-      ],
-      crowded: [
-        'When your menu bar is packed with icons',
-        'Speeds automatically tuck clear of overflowing status icons and long app menus like Xcode so nothing gets covered.',
-      ],
-      sleep: [
-        'When you close the lid or leave your Mac overnight',
-        'NetIsland never blocks Mac sleep. When you wake your Mac, live speeds and the Dynamic Island capsule come right back.',
-      ],
-      offline: [
-        'When Wi-Fi drops or you switch networks',
-        'Shows Offline right away instead of freezing old speeds on screen, and picks up immediately once you reconnect.',
-      ],
-    },
-    zh: {
-      fullscreen: [
-        '全屏看视频或放演示文稿时',
-        '自动暂停后台采样省电；退出全屏或收起截图工具后立刻恢复实时网速。',
-      ],
-      crowded: [
-        '菜单栏图标挤满或当前应用菜单很长时',
-        '自动避开右侧图标与长菜单（如 Xcode），不遮挡任何菜单选项。',
-      ],
-      sleep: [
-        '合盖休眠或过夜唤醒时',
-        '绝不阻止 Mac 正常休眠；打开盖子唤醒后，实时网速与灵动岛胶囊自动恢复。',
-      ],
-      offline: [
-        '断网或切换网络时',
-        '立刻显示“已离线”，不会把旧网速冻在屏幕上误导判断，重新联网后秒级恢复。',
-      ],
-    },
-  };
-
-  const SCENARIOS = {
-    wifi: {
-      capDown: '18.6', capDownU: 'M', capUp: '3.1', capUpU: 'K',
-      down: '18.6', downU: 'MB/s', up: '3.1', upU: 'KB/s',
-      iface: { en: 'en0 · 192.168.1.24', zh: 'en0 · 192.168.1.24' },
-      ip: { en: 'Public 203.0.113.42 · DE', zh: '公网 203.0.113.42 · DE' },
-      bearer: { en: 'Wi-Fi', zh: 'Wi-Fi' },
-      vpn: { en: 'Split · 38% VPN', zh: '分流 · VPN 38%' }, vpnWarn: false,
-      peak: { en: 'Peak 24.0 MB/s', zh: '峰值 24.0 MB/s' },
-      downPath: 'M0 64 L24 54 L48 48 L72 52 L96 34 L120 26 L144 32 L168 18 L192 22 L216 14 L240 20 L264 11 L288 16 L308 13',
-      upPath: 'M0 69 L24 66 L48 68 L72 60 L96 63 L120 55 L144 59 L168 51 L192 56 L216 49 L240 53 L264 47 L288 51 L308 49',
-      rtt: '18 ms', conns: '42',
-      state: { en: '38% utun · 62% direct', zh: '38% 走隧道 · 62% 直连' },
-      note: {
-        en: 'Calm 3-second updates with separate units for download (M) and upload (K).',
-        zh: '每 3 秒平稳更新，下载（M）与上传（K）各自显示单位。',
-      },
-      totals: { down: '4.8 GB', up: '612 MB' },
-      lenses: {
-        en: {
-          geo: [['Frankfurt DE · utun4', 38, false], ['Direct · Local ISP', 47, true], ['Amsterdam NL · CDN', 15, false]],
-          apps: [['Xcode / swiftpm', 54, false], ['Safari', 28, true], ['Tailscale', 18, false]],
-          domains: [['objects.githubusercontent.com', 52, false], ['swcdn.apple.com', 31, true], ['1.1.1.1 · DoH', 17, false]],
-          protocols: [['HTTPS / TLS 1.3 · H2', 64, false], ['QUIC / HTTP/3', 29, true], ['DNS / DoH', 7, false]],
-        },
-        zh: {
-          geo: [['法兰克福 DE · utun4', 38, false], ['直连 · 本地运营商', 47, true], ['阿姆斯特丹 NL · CDN', 15, false]],
-          apps: [['Xcode / swiftpm', 54, false], ['Safari', 28, true], ['Tailscale', 18, false]],
-          domains: [['objects.githubusercontent.com', 52, false], ['swcdn.apple.com', 31, true], ['1.1.1.1 · DoH', 17, false]],
-          protocols: [['HTTPS / TLS 1.3 · H2', 64, false], ['QUIC / HTTP/3', 29, true], ['DNS / DoH', 7, false]],
-        },
-      },
-    },
-    vpn: {
-      capDown: '64', capDownU: 'M', capUp: '4.2', capUpU: 'M',
-      down: '64.3', downU: 'MB/s', up: '4.2', upU: 'MB/s',
-      iface: { en: 'utun4 · 10.8.0.12', zh: 'utun4 · 10.8.0.12' },
-      ip: { en: 'Public 198.51.100.7 · NL', zh: '公网 198.51.100.7 · NL' },
-      bearer: { en: 'Ethernet', zh: '有线以太网' },
-      vpn: { en: 'Full VPN · 100%', zh: '全局 VPN · 100%' }, vpnWarn: false,
-      peak: { en: 'Peak 72.5 MB/s', zh: '峰值 72.5 MB/s' },
-      downPath: 'M0 46 L24 30 L48 16 L72 14 L96 11 L120 15 L144 9 L168 12 L192 8 L216 11 L240 10 L264 13 L288 9 L308 11',
-      upPath: 'M0 64 L24 58 L48 52 L72 54 L96 47 L120 49 L144 45 L168 48 L192 43 L216 46 L240 44 L264 47 L288 42 L308 45',
-      rtt: '41 ms', conns: '68',
-      state: { en: '100% via utun4', zh: '100% 经 utun4 隧道' },
-      note: {
-        en: 'Full VPN download: capsule stays compact at 64 M while the popover shows 64.3 MB/s and 100% VPN routing.',
-        zh: '全局 VPN 下载：顶部胶囊保持简洁显示 64 M，展开面板可看 64.3 MB/s 与 100% 隧道路由。',
-      },
-      totals: { down: '18.2 GB', up: '2.4 GB' },
-      lenses: {
-        en: {
-          geo: [['Amsterdam NL · utun4', 100, false]],
-          apps: [['Docker / pull', 66, false], ['Git / ssh', 21, true], ['Browser', 13, false]],
-          domains: [['registry-1.docker.io', 66, false], ['github.com', 21, true], ['pypi.org', 13, false]],
-          protocols: [['HTTPS / TLS 1.3 · H2', 71, false], ['WireGuard / UDP', 22, true], ['SSH', 7, false]],
-        },
-        zh: {
-          geo: [['阿姆斯特丹 NL · utun4', 100, false]],
-          apps: [['Docker / pull', 66, false], ['Git / ssh', 21, true], ['Browser', 13, false]],
-          domains: [['registry-1.docker.io', 66, false], ['github.com', 21, true], ['pypi.org', 13, false]],
-          protocols: [['HTTPS / TLS 1.3 · H2', 71, false], ['WireGuard / UDP', 22, true], ['SSH', 7, false]],
-        },
-      },
-    },
-    hotspot: {
-      capDown: '6.8', capDownU: 'M', capUp: '820', capUpU: 'K',
-      down: '6.8', downU: 'MB/s', up: '820.4', upU: 'KB/s',
-      iface: { en: 'en0 · iPhone 5G', zh: 'en0 · iPhone 5G' },
-      ip: { en: 'Public 192.0.2.91 · US', zh: '公网 192.0.2.91 · US' },
-      bearer: { en: '5G Hotspot · Metered', zh: '5G 热点 · 计费' },
-      vpn: { en: 'Direct', zh: '直连' }, vpnWarn: true,
-      peak: { en: 'Peak 9.4 MB/s', zh: '峰值 9.4 MB/s' },
-      downPath: 'M0 58 L24 50 L48 44 L72 56 L96 36 L120 42 L144 30 L168 38 L192 26 L216 33 L240 28 L264 35 L288 24 L308 29',
-      upPath: 'M0 66 L24 62 L48 59 L72 64 L96 54 L120 58 L144 50 L168 55 L192 48 L216 53 L240 50 L264 56 L288 49 L308 52',
-      rtt: '34 ms', conns: '19',
-      state: { en: 'Metered · Direct', zh: '计费热点 · 直连' },
-      note: {
-        en: 'Spots your iPhone 5G hotspot automatically so background downloads do not surprise your data plan.',
-        zh: '自动识别 iPhone 5G 个人热点并标出计费提醒，防止后台跑流量。',
-      },
-      totals: { down: '312 MB', up: '48 MB' },
-      lenses: {
-        en: {
-          geo: [['Direct · 5G Cellular', 100, true]],
-          apps: [['Slack / Mail', 44, false], ['Terminal / ssh', 35, true], ['Safari', 21, false]],
-          domains: [['slack-edge.com', 44, false], ['api.github.com', 35, true], ['apple.com', 21, false]],
-          protocols: [['QUIC / HTTP/3', 51, true], ['HTTPS / TLS 1.3', 42, false], ['DNS', 7, false]],
-        },
-        zh: {
-          geo: [['直连 · 5G 蜂窝', 100, true]],
-          apps: [['Slack / Mail', 44, false], ['Terminal / ssh', 35, true], ['Safari', 21, false]],
-          domains: [['slack-edge.com', 44, false], ['api.github.com', 35, true], ['apple.com', 21, false]],
-          protocols: [['QUIC / HTTP/3', 51, true], ['HTTPS / TLS 1.3', 42, false], ['DNS', 7, false]],
-        },
-      },
-    },
-    offline: {
-      capDown: '0', capDownU: 'K', capUp: '0', capUpU: 'K',
-      down: '0.0', downU: 'KB/s', up: '0.0', upU: 'KB/s',
-      iface: { en: 'No active interface', zh: '无活跃接口' },
-      ip: { en: 'Public —', zh: '公网 —' },
-      bearer: { en: 'Offline', zh: '已离线' },
-      vpn: { en: 'No route', zh: '无路由' }, vpnWarn: true,
-      peak: { en: 'Peak 0.0 KB/s', zh: '峰值 0.0 KB/s' },
-      downPath: 'M0 70 L308 70',
-      upPath: 'M0 71 L308 71',
-      rtt: '—', conns: '0',
-      state: { en: 'Offline', zh: '网络断开' },
-      note: {
-        en: 'Marks Offline immediately when the connection drops instead of freezing old speeds.',
-        zh: '断网立刻提示已离线，不会停留在断开前的旧数字上。',
-      },
-      totals: { down: '4.8 GB', up: '612 MB' },
-      lenses: {
-        en: {
-          geo: [['No active route', 0, false]],
-          apps: [['Waiting for network', 0, false]],
-          domains: [['No active DNS lookups', 0, false]],
-          protocols: [['No active sockets', 0, false]],
-        },
-        zh: {
-          geo: [['无活跃路由', 0, false]],
-          apps: [['等待网络恢复', 0, false]],
-          domains: [['无活跃解析', 0, false]],
-          protocols: [['无活跃连接', 0, false]],
-        },
-      },
-    },
-  };
-
   // Page copy lives in i18n.js, which also owns the language toggle and runs
-  // before this script. The demos below only read the language.
+  // before this script. The drawn demos below read the demo and edge tables
+  // (NI_COPY) from there and carry no copy of their own.
+  const COPY = (typeof NI_COPY !== 'undefined' && NI_COPY)
+    ? NI_COPY
+    : { demo: { en: {}, zh: {} }, edges: { en: {}, zh: {} } };
+  const $ = (id) => document.getElementById(id);
+  const setNum = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  const setPath = (id, d) => { const el = $(id); if (el) el.setAttribute('d', d); };
+
   let lang = document.documentElement.lang === 'zh-CN' ? 'zh' : 'en';
-  let currentHeroLens = 'geo';
-  let currentMode = 'systemPill';
-  let currentEdge = 'fullscreen';
-  let currentScenario = 'wifi';
-  let currentWbLens = 'geo';
-  let totalsZeroed = false;
 
-  function renderShares(ul, rows) {
-    ul.innerHTML = rows
-      .map(([name, pct, alt]) => {
-        const w = Math.max(0, Math.min(100, pct));
-        return `<li>
-          <span class="share-name">${name}</span>
-          <span class="share-track"><span class="share-bar${alt ? ' is-alt' : ''}" style="width:${w}%"></span></span>
-          <span class="share-pct">${pct}%</span>
-        </li>`;
-      })
-      .join('');
-  }
-
-  function renderHeroLens() {
-    const rows = HERO_LENSES[lang][currentHeroLens];
-    renderShares(document.getElementById('hero-shares'), rows);
-    document.querySelectorAll('[data-hero-lens]').forEach((btn) => {
-      const on = btn.dataset.heroLens === currentHeroLens;
-      btn.classList.toggle('is-active', on);
-      btn.setAttribute('aria-selected', String(on));
-    });
-  }
-
-  function renderMode() {
-    const stage = document.getElementById('mode-stage');
-    stage.dataset.mode = currentMode;
-    const info = MODES[lang][currentMode];
-    document.getElementById('mode-active-name').textContent = info.name;
-    document.getElementById('mode-silenced-note').textContent = info.silenced;
-    document.getElementById('chosen-mode-name').textContent = info.name;
-    document.getElementById('chosen-mode-req').textContent = info.req;
-    document.querySelectorAll('[data-pick-mode]').forEach((btn) => {
-      const on = btn.dataset.pickMode === currentMode;
-      btn.classList.toggle('is-selected', on);
-      btn.setAttribute('aria-pressed', String(on));
-    });
-  }
-
-  function renderEdge() {
-    const [title, desc] = EDGES[lang][currentEdge];
-    const panel = document.getElementById('edge-panel');
-    panel.innerHTML = `<p class="edge-cause"><strong>${title}</strong></p>
-      <p class="edge-fix">${desc}</p>`;
-    document.querySelectorAll('[data-edge]').forEach((btn) => {
-      const on = btn.dataset.edge === currentEdge;
-      btn.classList.toggle('is-active', on);
-      btn.setAttribute('aria-selected', String(on));
-    });
-  }
-
-  function renderResetBox(confirming) {
-    const box = document.getElementById('wb-reset-box');
-    if (!confirming) {
-      box.innerHTML = `<button type="button" class="inline-action" id="wb-reset-btn">${lang === 'en' ? 'Reset totals' : '重置累计'}</button>`;
-      document.getElementById('wb-reset-btn').addEventListener('click', () => renderResetBox(true));
-      return;
-    }
-    box.innerHTML = `
-      <button type="button" class="inline-action is-danger" id="wb-confirm-reset">${lang === 'en' ? 'Confirm' : '确认清零'}</button>
-      <button type="button" class="inline-action" id="wb-cancel-reset">${lang === 'en' ? 'Cancel' : '取消'}</button>
-    `;
-    document.getElementById('wb-confirm-reset').addEventListener('click', () => {
-      totalsZeroed = true;
-      renderWorkbench();
-      renderResetBox(false);
-    });
-    document.getElementById('wb-cancel-reset').addEventListener('click', () => renderResetBox(false));
-  }
-
-  function renderWorkbench() {
-    const s = SCENARIOS[currentScenario];
-    document.getElementById('wb-cap-down').textContent = s.capDown;
-    document.getElementById('wb-cap-down-u').textContent = s.capDownU;
-    document.getElementById('wb-cap-up').textContent = s.capUp;
-    document.getElementById('wb-cap-up-u').textContent = s.capUpU;
-
-    document.getElementById('wb-down').textContent = s.down;
-    document.getElementById('wb-down-u').textContent = s.downU;
-    document.getElementById('wb-up').textContent = s.up;
-    document.getElementById('wb-up-u').textContent = s.upU;
-    document.getElementById('wb-iface').textContent = s.iface[lang];
-    document.getElementById('wb-ip').textContent = s.ip[lang];
-    document.getElementById('wb-bearer').textContent = s.bearer[lang];
-    const vpnEl = document.getElementById('wb-vpn');
-    vpnEl.textContent = s.vpn[lang];
-    vpnEl.classList.toggle('is-warn', s.vpnWarn);
-
-    document.getElementById('wb-peak').textContent = s.peak[lang];
-    document.getElementById('wb-line-down').setAttribute('d', s.downPath);
-    document.getElementById('wb-fill-down').setAttribute('d', `${s.downPath} L308 72 L0 72 Z`);
-    document.getElementById('wb-line-up').setAttribute('d', s.upPath);
-    document.getElementById('wb-fill-up').setAttribute('d', `${s.upPath} L308 72 L0 72 Z`);
-
-    document.getElementById('wb-rtt').textContent = s.rtt;
-    document.getElementById('wb-conns').textContent = s.conns;
-    document.getElementById('wb-state-text').textContent = s.state[lang];
-    document.getElementById('wb-cadence-note').textContent = s.note[lang];
-
-    const bootLabel = lang === 'en' ? 'Since boot' : '本次开机';
-    const dTotal = totalsZeroed ? '0.0 KB' : s.totals.down;
-    const uTotal = totalsZeroed ? '0.0 KB' : s.totals.up;
-    document.getElementById('wb-totals').innerHTML = `<span class="dim">${bootLabel}</span> <span class="nowrap">↓ ${dTotal}</span> · <span class="nowrap">↑ ${uTotal}</span>`;
-
-    renderShares(document.getElementById('wb-shares'), s.lenses[lang][currentWbLens]);
-
-    document.querySelectorAll('[data-scenario]').forEach((btn) => {
-      const on = btn.dataset.scenario === currentScenario;
-      btn.classList.toggle('is-active', on);
-      btn.setAttribute('aria-pressed', String(on));
-    });
-    document.querySelectorAll('[data-wb-lens]').forEach((btn) => {
-      const on = btn.dataset.wbLens === currentWbLens;
-      btn.classList.toggle('is-active', on);
-      btn.setAttribute('aria-selected', String(on));
-    });
-  }
-
-  function renderDemos() {
-    renderHeroLens();
-    renderMode();
-    renderEdge();
-    renderWorkbench();
-    renderResetBox(false);
-  }
-
-  document.querySelectorAll('[data-hero-lens]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      currentHeroLens = btn.dataset.heroLens;
-      renderHeroLens();
-    });
-  });
-
-  document.querySelectorAll('[data-pick-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      currentMode = btn.dataset.pickMode;
-      renderMode();
-    });
-  });
-
-  document.getElementById('mode-reset').addEventListener('click', () => {
-    currentMode = 'systemPill';
-    renderMode();
-  });
-
-  document.querySelectorAll('[data-edge]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      currentEdge = btn.dataset.edge;
-      renderEdge();
-    });
-  });
-
-  document.querySelectorAll('[data-scenario]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      currentScenario = btn.dataset.scenario;
-      totalsZeroed = false;
-      renderWorkbench();
-      renderResetBox(false);
-    });
-  });
-
-  document.querySelectorAll('[data-wb-lens]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      currentWbLens = btn.dataset.wbLens;
-      renderWorkbench();
-    });
-  });
-
-  document.getElementById('lang-toggle').addEventListener('click', () => {
-    // i18n.js switched the page first: its listener was added before this one.
-    lang = document.documentElement.lang === 'zh-CN' ? 'zh' : 'en';
-    renderDemos();
-    syncCadenceControl();
-  });
-
-  // Calm 3-second perpetual micro-interaction on the inline hero capsule & popover
+  // --- Hero: the drawn capsule and card tick through documentation values.
+  // The paths match the tick values; units follow SpeedFormat's automatic
+  // units (M/K compact, MB/s, KB/s expanded).
   const HERO_TICKS = [
     {
       down: '18.6', downU: 'M', fullDownU: 'MB/s',
@@ -470,74 +36,155 @@
       upPath: 'M0 71 L28 62 L56 65 L84 56 L112 61 L140 53 L168 58 L196 50 L224 55 L252 52 L280 47 L308 55',
     },
   ];
-  let heroTickIdx = 0;
-  let cadenceRunning = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let cadenceTimer = null;
 
-  function applyHeroTick(t) {
-    ['inline-down', 'stage-down', 'pop-down'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = t.down;
-    });
-    ['inline-down-u', 'stage-down-u'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = t.downU;
-    });
-    const pdu = document.getElementById('pop-down-u');
-    if (pdu) pdu.textContent = t.fullDownU;
-
-    ['inline-up', 'stage-up', 'pop-up'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = t.up;
-    });
-    ['inline-up-u', 'stage-up-u'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = t.upU;
-    });
-    const puu = document.getElementById('pop-up-u');
-    if (puu) puu.textContent = t.fullUpU;
-
-    const ld = document.getElementById('hero-line-down');
-    const fd = document.getElementById('hero-fill-down');
-    const lu = document.getElementById('hero-line-up');
-    const fu = document.getElementById('hero-fill-up');
-    if (ld) ld.setAttribute('d', t.downPath);
-    if (fd) fd.setAttribute('d', `${t.downPath} L308 76 L0 76 Z`);
-    if (lu) lu.setAttribute('d', t.upPath);
-    if (fu) fu.setAttribute('d', `${t.upPath} L308 76 L0 76 Z`);
+  let tick = 0;
+  function renderTick() {
+    const t = HERO_TICKS[tick % HERO_TICKS.length];
+    tick += 1;
+    setNum('inline-down', t.down); setNum('inline-down-u', t.downU);
+    setNum('inline-up', t.up); setNum('inline-up-u', t.upU);
+    setNum('stage-down', t.down); setNum('stage-down-u', t.downU);
+    setNum('stage-up', t.up); setNum('stage-up-u', t.upU);
+    setNum('pop-down', t.down); setNum('pop-down-u', t.fullDownU);
+    setNum('pop-up', t.up); setNum('pop-up-u', t.fullUpU);
+    setPath('hero-line-down', t.downPath);
+    setPath('hero-fill-down', `${t.downPath} L308 76 L0 76 Z`);
+    setPath('hero-line-up', t.upPath);
+    setPath('hero-fill-up', `${t.upPath} L308 76 L0 76 Z`);
   }
 
-  function syncCadenceControl() {
-    const btn = document.getElementById('cadence-toggle');
-    const pill = document.getElementById('inline-hero-pill');
-    if (pill) pill.classList.toggle('is-paused', !cadenceRunning);
-    if (btn) {
-      btn.setAttribute('aria-pressed', String(cadenceRunning));
-      btn.textContent = cadenceRunning
-        ? (lang === 'en' ? '3 s sample · Pause' : '3 秒示例 · 暂停')
-        : (lang === 'en' ? '3 s sample · Resume' : '3 秒示例 · 继续');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let heroTimer = null;
+  function syncHeroTicker() {
+    if (heroTimer) { clearInterval(heroTimer); heroTimer = null; }
+    if (reducedMotion.matches) return;  // hold one still frame
+    renderTick();
+    heroTimer = setInterval(renderTick, 3000);
+  }
+  reducedMotion.addEventListener?.('change', syncHeroTicker);
+
+  // --- Everyday macOS tabs
+  let currentEdge = 'fullscreen';
+  function renderEdge() {
+    const [title, desc] = COPY.edges[lang][currentEdge];
+    $('edge-panel').innerHTML = `<p class="edge-cause"><strong>${title}</strong></p>
+      <p class="edge-fix">${desc}</p>`;
+    document.querySelectorAll('[data-edge]').forEach((btn) => {
+      const on = btn.dataset.edge === currentEdge;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-selected', String(on));
+    });
+  }
+
+  // --- Live demo: scenario drives the capsule, the notice word, and the card
+  let currentScenario = 'wifi';
+  let totalsZeroed = false;
+
+  function renderResetBox(confirming) {
+    const box = $('wb-reset-box');
+    const labels = lang === 'en'
+      ? ['Reset totals', 'Confirm', 'Cancel']
+      : ['清零', '确认清零', '取消'];
+    if (!confirming) {
+      box.innerHTML = `<button type="button" class="inline-action" id="wb-reset-btn">${labels[0]}</button>`;
+      $('wb-reset-btn').addEventListener('click', () => renderResetBox(true));
+      return;
     }
-    if (cadenceTimer) { clearInterval(cadenceTimer); cadenceTimer = null; }
-    if (cadenceRunning) {
-      cadenceTimer = setInterval(() => {
-        heroTickIdx = (heroTickIdx + 1) % HERO_TICKS.length;
-        applyHeroTick(HERO_TICKS[heroTickIdx]);
-      }, 3000);
-    }
+    box.innerHTML = `
+      <button type="button" class="inline-action is-danger" id="wb-confirm-reset">${labels[1]}</button>
+      <button type="button" class="inline-action" id="wb-cancel-reset">${labels[2]}</button>
+    `;
+    $('wb-confirm-reset').addEventListener('click', () => {
+      totalsZeroed = true;
+      renderWorkbench();
+      renderResetBox(false);
+    });
+    $('wb-cancel-reset').addEventListener('click', () => renderResetBox(false));
   }
 
-  const cadenceBtn = document.getElementById('cadence-toggle');
-  if (cadenceBtn) {
-    cadenceBtn.addEventListener('click', () => {
-      cadenceRunning = !cadenceRunning;
-      syncCadenceControl();
+  function renderWorkbench() {
+    const s = COPY.demo[lang][currentScenario];
+
+    // The capsule: speeds, or the Offline word.
+    const hasSpeeds = !!s.cap;
+    $('wb-cap-down-wrap').hidden = !hasSpeeds;
+    $('wb-cap-up-wrap').hidden = !hasSpeeds;
+    const wordEl = $('wb-cap-word');
+    wordEl.hidden = !s.word;
+    if (s.word) wordEl.textContent = s.word;
+    if (hasSpeeds) {
+      setNum('wb-cap-down', s.cap[0]); setNum('wb-cap-down-u', s.cap[1]);
+      setNum('wb-cap-up', s.cap[2]); setNum('wb-cap-up-u', s.cap[3]);
+    }
+
+    // The notice word beside the capsule (hotspot).
+    const noticeEl = $('wb-word');
+    noticeEl.hidden = !s.notice;
+    if (s.notice) noticeEl.querySelector('.notice-word').textContent = s.notice;
+
+    // The card.
+    setNum('wb-down', s.down[0]); setNum('wb-down-u', s.down[1]);
+    setNum('wb-up', s.up[0]); setNum('wb-up-u', s.up[1]);
+    $('wb-bearer').textContent = s.bearer;
+    $('wb-region').hidden = !s.region;
+    if (s.region) $('wb-region').textContent = s.region;
+    $('wb-bearer').classList.toggle('is-warn', currentScenario === 'hotspot');
+    $('wb-peak').textContent = s.peak;
+    setPath('wb-line-down', s.downPath);
+    setPath('wb-fill-down', `${s.downPath} L308 76 L0 76 Z`);
+    setPath('wb-line-up', s.upPath);
+    setPath('wb-fill-up', `${s.upPath} L308 76 L0 76 Z`);
+
+    const totals = totalsZeroed
+      ? (lang === 'en' ? '↓ 0.0 KB · ↑ 0.0 KB' : '↓ 0.0 KB · ↑ 0.0 KB')
+      : s.totals;
+    $('wb-totals').textContent = totals;
+
+    $('wb-route').textContent = s.route || '';
+    $('wb-wifichip').textContent = s.chip || '';
+    $('wb-route-row').hidden = !s.route;
+
+    $('wb-note').textContent = s.note;
+
+    document.querySelectorAll('[data-scenario]').forEach((btn) => {
+      const on = btn.dataset.scenario === currentScenario;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', String(on));
     });
   }
 
-  const copyBtn = document.getElementById('copy-cmd-btn');
+  function renderDemos() {
+    renderEdge();
+    renderWorkbench();
+    renderResetBox(false);
+  }
+
+  document.querySelectorAll('[data-edge]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      currentEdge = btn.dataset.edge;
+      renderEdge();
+    });
+  });
+
+  document.querySelectorAll('[data-scenario]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      currentScenario = btn.dataset.scenario;
+      totalsZeroed = false;
+      renderWorkbench();
+      renderResetBox(false);
+    });
+  });
+
+  $('lang-toggle').addEventListener('click', () => {
+    // i18n.js switched the page first: its listener was added before this one.
+    lang = document.documentElement.lang === 'zh-CN' ? 'zh' : 'en';
+    renderDemos();
+  });
+
+  const copyBtn = $('copy-cmd-btn');
   if (copyBtn) {
     copyBtn.addEventListener('click', () => {
-      const cmd = document.getElementById('xattr-cmd').textContent;
+      const cmd = $('build-cmd').textContent;
       navigator.clipboard?.writeText(cmd).catch(() => {});
       copyBtn.textContent = lang === 'en' ? 'Copied' : '已复制';
       setTimeout(() => {
@@ -546,10 +193,6 @@
     });
   }
 
-  renderHeroLens();
-  renderMode();
-  renderEdge();
-  renderWorkbench();
-  renderResetBox(false);
-  syncCadenceControl();
+  syncHeroTicker();
+  renderDemos();
 })();
