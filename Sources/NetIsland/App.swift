@@ -3,10 +3,11 @@ import NetIslandKit
 import os
 import SwiftUI
 
-// NetIsland — the island panel is an NSPanel (IslandWindow.swift), not a
-// SwiftUI scene; the only scene is Settings (Command-Comma).
-//   APP_SNAPSHOT=<dir> NetIsland          save PNGs of island and Settings, light and dark, then quit
-//   APP_SNAPSHOT_PAGES=island,settings    limit the pages
+// NetIsland — the speed readout is the system's Live Activity capsule in the
+// menu bar (macOS 27.3+); the only window the app owns is Settings
+// (Command-Comma), which the capsule's panel opens.
+//   APP_SNAPSHOT=<dir> NetIsland          save PNGs of Settings, light and dark, then quit
+//   APP_SNAPSHOT_PAGES=settings           limit the pages
 //   NetIsland --selftest                  run the self-test and quit 0 or 1 (tools/selftest.sh)
 //   APP_ACCENT=<id> NetIsland             run with another accent from Theme.all (UI/Theme.swift)
 //   APP_GRID=1 NetIsland                  draw the 8 pt grid and layout probes
@@ -46,20 +47,18 @@ struct NetIslandApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Menu-bar agent: no Dock icon (LSUIElement + accessory policy, so
-        // launching never steals focus from the frontmost app). Automation
-        // keeps .regular — snapshot and self-test windows must behave like
-        // ordinary app windows.
-        if Snapshot.isActive || SelfTest.requested {
+        // launching never steals focus from the frontmost app). A capture
+        // run keeps .regular — its windows must behave like ordinary app
+        // windows. The self-test opens no window and stays out of sight.
+        if Snapshot.isActive {
             NSApp.setActivationPolicy(.regular)
             NSApp.activate()
         } else {
             NSApp.setActivationPolicy(.accessory)
         }
         UserDefaults.standard.register(defaults: [
-            "dodgeIcons": true,
             "checkForUpdatesAutomatically": true,
             "localNettopEnabled": true,
-            "nettopOnlyWhenExpanded": true,
             "reverseDNSEnabled": false,
             "latencyProbeEnabled": false,
             "publicIPEnabled": false,
@@ -70,8 +69,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             "notifyConnectionChange": false,
             "notifyPublicIPChange": false,
             "notifyVPNDrop": false,
-            "flankWidthTier": FlankWidthTier.medium.rawValue,
-            "notchPosition": NotchPositionPreference.auto.rawValue,
             "usageBillingStartDay": 1,
         ])
         // A self-test that died before its end left its Settings writes in
@@ -81,18 +78,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Logger(subsystem: "com.nux.netisland", category: "settings")
                 .notice("Restored Settings left behind by an interrupted self-test: \(restored.sorted().joined(separator: ", "), privacy: .public)")
         }
-        // ActivityKit overlay (Xcode 27.3+): installs the seam closures; the
-        // single DisplayMode decides whether to activate it (strictly mutually
-        // exclusive with NSPanel flanks and the menu bar icon readout).
+        // The capsule is a macOS 27.3 Live Activity. Launch Services already
+        // refuses to start the app on an older system (LSMinimumSystemVersion);
+        // this covers a binary started by hand, and a build whose SDK lacked
+        // Mac Live Activities.
         NetIslandActivityOverlay.install()
-        IslandWindowController.shared.show()
-        let model = IslandWindowController.shared.model
-        if ProcessInfo.processInfo.environment["APP_MENUBAR_ITEM"] == "1" {
-            model.setDisplayMode(.menuBarIcons, persist: false)
-        } else {
-            model.applyDisplayMode()
+        guard #available(macOS 27.3, *), SystemIslandHook.isInstalled else {
+            refuseToRun()
+            return
         }
-        HotKey.register()
+        // A self-test or a capture run must not put a second capsule in the
+        // menu bar, beside the person's own: from here on the seam goes
+        // nowhere, and the self-test counts anything that asks for one.
+        if SelfTest.requested || Snapshot.isActive {
+            SystemIslandHook.activate = { SelfTest.noteCapsuleRequest() }
+            SystemIslandHook.deactivate = {}
+            SystemIslandHook.update = { _, _ in }
+            SystemIslandHook.refresh = {}
+            SystemIslandHook.showAgain = {}
+            SystemIslandHook.retryNow = {}
+        } else {
+            SystemIslandHook.activate?()
+        }
+        // What the capsule's driver reports back, for Settings to explain.
+        SystemIslandHook.hiddenChanged = { IslandModel.shared.noteCapsuleHidden($0) }
+        SystemIslandHook.enabledChanged = { IslandModel.shared.noteLiveActivitiesAllowed($0) }
+        SettingsOpener.installHost()
+        let model = IslandModel.shared
+        model.onQuitRequested = { NSApp.terminate(nil) }
+        model.start()
         Snapshot.runIfRequested()
         SelfTest.runIfRequested()
         // Auto-check for updates, at most once a day; snapshot/selftest runs
@@ -109,45 +123,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The island panel hiding itself (fullscreen, M4) must not quit the app.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
-    /// Handles deep links from the system Live Activity (`netisland://card`,
-    /// `netisland://lens/next`, `netisland://reset/prompt|confirm|cancel`).
+    /// Opening NetIsland again (Finder, Spotlight) opens its only window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        SettingsOpener.shared.openIfPossible()
+        return false
+    }
+
+    /// Handles the URLs the capsule's panel opens (`netisland://settings`,
+    /// `netisland://lens/next`, `netisland://reset/confirm`, `netisland://quit`).
+    /// The model decides what a URL may do: quit and copy need the token the
+    /// app put in the capsule.
     func application(_ application: NSApplication, open urls: [URL]) {
-        let model = IslandWindowController.shared.model
-        for url in urls where url.scheme == "netisland" {
-            switch (url.host, url.path) {
-            case ("card", _):
-                // Only expand the NSPanel card when an NSPanel surface owns
-                // the display mode; clicking inside the system capsule popover
-                // must never spawn a clipped legacy notch card.
-                if model.displayMode.showsNSPanelFlanks {
-                    model.setExpanded(true)
-                }
-            case ("lens", "/next"), ("lens", ""):
-                model.cycleIslandLens()
-            case ("lens", let path):
-                let trimmed = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-                if let idx = Int(trimmed) {
-                    model.setIslandLens(idx)
-                } else {
-                    model.cycleIslandLens()
-                }
-            case ("reset", "/prompt"), ("reset", ""):
-                model.requestResetConfirmation()
-            case ("reset", "/confirm"):
-                model.confirmResetTotals()
-            case ("reset", "/cancel"):
-                model.cancelResetConfirmation()
-            default:
-                break
-            }
+        for url in urls where url.scheme == CapsuleAction.scheme {
+            IslandModel.shared.handle(url)
         }
     }
 
     /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {
-        IslandWindowController.shared.model.flushUsageLedger()
+        IslandModel.shared.flushUsageLedger()
         if !SelfTest.requested && !Snapshot.isActive { DiagnosticsSupport.markCleanExit() }
         SystemIslandHook.deactivate?()
         if SelfTest.requested { exit(SelfTest.exitCode) }
+    }
+
+    /// Says why the app cannot run, then quits. Only reachable when something
+    /// other than Launch Services started the binary.
+    private func refuseToRun() {
+        let log = Logger(subsystem: "com.nux.netisland", category: "launch")
+        if #available(macOS 27.3, *) {
+            log.fault("this build has no Live Activity overlay (ActivityKit/); refusing to run without a surface")
+        } else {
+            log.error("NetIsland needs macOS 27.3 or later")
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = String(localized: "NetIsland needs macOS 27.3 or later")
+            alert.informativeText = String(localized: "The speed capsule in the menu bar is a Live Activity, which macOS introduced in version 27.3.")
+            alert.alertStyle = .informational
+            alert.runModal()
+        }
+        NSApp.terminate(nil)
     }
 }

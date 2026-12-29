@@ -216,6 +216,12 @@ public struct VPNSplitTracker: Sendable, Equatable {
                 physicalBytes += delta
             }
         }
+        // A tunnel that is no longer in the interface list has hung up.
+        // Without this the name stuck for the rest of the session, and no
+        // "VPN disconnected" could ever fire outside unit tests.
+        if let tunnel = activeTunnel, !now.contains(where: { $0.name == tunnel }) {
+            activeTunnel = nil
+        }
         if let bestTunnel {
             activeTunnel = bestTunnel.name
         }

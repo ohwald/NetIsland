@@ -2,19 +2,22 @@ import Foundation
 
 /// Crash safety for the self-test's Settings writes.
 ///
-/// The self-test changes real Settings values and puts them back when each
-/// block ends. A run that dies first (a crash, a `pkill`) would leave its
-/// values in place: a network feature switched on, a display mode changed.
-/// So the original values are journalled before the first write, and the
-/// next launch restores what the finished run would have restored.
+/// The self-test changes Settings values and puts them back when each block
+/// ends. A run that dies first (a crash, a `pkill`) would leave its values in
+/// place: a network feature switched on. So the original values are
+/// journalled before the first write, and the next launch restores what the
+/// finished run would have restored.
 ///
-/// The journal lives beside the usage ledger, so a test run with a
-/// redirected home (tools/selftest.sh) journals there and never touches the
-/// real one.
+/// tools/selftest.sh runs a copy with a Settings domain of its own, so it has
+/// nothing to restore and journals to `APP_SETTINGS_JOURNAL` instead, out of
+/// the real app's folder.
 enum SettingsJournal {
     private static let fileName = "selftest-restore.plist"
 
     static func fileURL() -> URL? {
+        if let override = ProcessInfo.processInfo.environment["APP_SETTINGS_JOURNAL"], !override.isEmpty {
+            return URL(fileURLWithPath: override)
+        }
         guard let base = FileManager.default.urls(for: .applicationSupportDirectory,
                                                   in: .userDomainMask).first else { return nil }
         return base.appendingPathComponent("NetIsland", isDirectory: true)

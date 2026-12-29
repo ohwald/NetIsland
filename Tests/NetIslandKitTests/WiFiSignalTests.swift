@@ -64,6 +64,12 @@ struct WiFiSignalTests {
         #expect(WiFiSignalInfo(rssi: -50, transmitRateMbps: 2880).transmitRateText == "2.9 Gbps")
     }
 
+    @Test("Panel detail is two lines, with one minus sign before the strength")
+    func panelDetail() {
+        let info = WiFiSignalInfo(rssi: -52, channel: 149, band: .ghz5, channelWidthMHz: 80, transmitRateMbps: 866)
+        #expect(info.panelDetail(quality: "良好") == "-52 dBm · 良好 · 866 Mbps\nCh 149 · 5 GHz · 80 MHz")
+    }
+
     @Test("Info is Equatable and Sendable")
     func equality() {
         let a = WiFiSignalInfo(ssid: "Home", rssi: -55, noise: -90, channel: 36, band: .ghz5, channelWidthMHz: 80, transmitRateMbps: 866)

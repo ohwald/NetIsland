@@ -48,7 +48,6 @@ struct NetworkServicesSettings: View {
 
     #if !APP_STORE
     @AppStorage("localNettopEnabled") private var localNettopEnabled = true
-    @AppStorage("nettopOnlyWhenExpanded") private var nettopOnlyWhenExpanded = true
     @AppStorage("reverseDNSEnabled") private var reverseDNSEnabled = false
     @AppStorage("latencyProbeEnabled") private var latencyProbeEnabled = false
     @AppStorage("latencyTarget") private var latencyTarget = ""
@@ -64,14 +63,14 @@ struct NetworkServicesSettings: View {
             // No endpoint is suggested: which service sees your public IP is
             // your choice, and the app names no vendor.
             .onChange(of: publicIPEnabled) { _, _ in
-                IslandWindowController.shared.model.reloadPublicIPSettings()
+                IslandModel.shared.reloadPublicIPSettings()
             }
         if publicIPEnabled {
             TextField("HTTPS endpoint", text: $publicIPEndpoint,
                       prompt: Text(verbatim: "https://example.com/json"))
                 .textFieldStyle(.roundedBorder)
                 .onChange(of: publicIPEndpoint) { _, _ in
-                    IslandWindowController.shared.model.reloadPublicIPSettings()
+                    IslandModel.shared.reloadPublicIPSettings()
                 }
             if publicIPEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text("Enter the HTTPS URL of a service that returns your public IP as JSON.")
@@ -89,9 +88,9 @@ struct NetworkServicesSettings: View {
         }
 
         Toggle("Wi-Fi signal details", isOn: $wifiSignalEnabled)
-            .help("Off by default. Shows RSSI, channel, and link rate in the card using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name.")
+            .help("Off by default. Shows RSSI, channel, and link rate in the capsule's panel using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name.")
             .onChange(of: wifiSignalEnabled) { _, newValue in
-                IslandWindowController.shared.model.setWifiSignalEnabled(newValue)
+                IslandModel.shared.setWifiSignalEnabled(newValue)
                 if newValue {
                     wifiLocationGranted = WiFiSignalMonitor.shared.locationAuthorized
                 }
@@ -101,7 +100,7 @@ struct NetworkServicesSettings: View {
                 Button("Allow Location Access…") {
                     WiFiSignalMonitor.shared.onAuthorizationChange = {
                         wifiLocationGranted = WiFiSignalMonitor.shared.locationAuthorized
-                        IslandWindowController.shared.model.refreshWifiSignal()
+                        IslandModel.shared.refreshWifiSignal()
                     }
                     WiFiSignalMonitor.shared.requestLocationForSSID()
                 }
@@ -113,35 +112,28 @@ struct NetworkServicesSettings: View {
 
         #if !APP_STORE
         Toggle("Local traffic breakdown (nettop)", isOn: $localNettopEnabled)
-            .help("Runs local nettop for per-app and protocol shares. Makes no network requests.")
+            .help("Runs local nettop for per-app and protocol shares for a minute after you tap a breakdown in the capsule's panel. Makes no network requests.")
             .onChange(of: localNettopEnabled) { _, _ in
-                IslandWindowController.shared.model.reloadTelemetrySettings()
+                IslandModel.shared.reloadTelemetrySettings()
             }
-        if localNettopEnabled {
-            Toggle("Collect only while panel is open", isOn: $nettopOnlyWhenExpanded)
-                .help("Saves battery by pausing nettop while collapsed; only local sysctl counters run in the background.")
-                .onChange(of: nettopOnlyWhenExpanded) { _, _ in
-                    IslandWindowController.shared.model.reloadTelemetrySettings()
-                }
-        }
 
         Toggle("Reverse DNS for domains", isOn: $reverseDNSEnabled)
             .help("Off by default. Queries your system DNS server (PTR) to label peer IPs in the Domains tab.")
             .onChange(of: reverseDNSEnabled) { _, _ in
-                IslandWindowController.shared.model.reloadTelemetrySettings()
+                IslandModel.shared.reloadTelemetrySettings()
             }
 
         Toggle("Latency probe (RTT)", isOn: $latencyProbeEnabled)
             .help("Off by default. Measures TCP handshake latency to a host:port you specify.")
             .onChange(of: latencyProbeEnabled) { _, _ in
-                IslandWindowController.shared.model.reloadTelemetrySettings()
+                IslandModel.shared.reloadTelemetrySettings()
             }
         if latencyProbeEnabled {
             TextField("Target host:port", text: $latencyTarget,
                       prompt: Text("host:443"))
                 .textFieldStyle(.roundedBorder)
                 .onChange(of: latencyTarget) { _, _ in
-                    IslandWindowController.shared.model.reloadTelemetrySettings()
+                    IslandModel.shared.reloadTelemetrySettings()
                 }
             if !latencyTarget.isEmpty && LatencyTarget.parse(latencyTarget) == nil {
                 Text("Enter host or host:port (for example, gateway.local:443).")
@@ -157,7 +149,7 @@ struct NetworkServicesSettings: View {
         }
         .onChange(of: peerGeoSourceRaw) { _, _ in
             refreshMMDBStatus()
-            IslandWindowController.shared.model.reloadTelemetrySettings()
+            IslandModel.shared.reloadTelemetrySettings()
         }
 
         switch PeerGeoSource.resolved(peerGeoSourceRaw) {
@@ -177,7 +169,7 @@ struct NetworkServicesSettings: View {
                         Button("Clear") {
                             peerGeoMMDBPath = ""
                             mmdbStatus = nil
-                            IslandWindowController.shared.model.reloadTelemetrySettings()
+                            IslandModel.shared.reloadTelemetrySettings()
                         }
                     }
                 }
@@ -192,7 +184,7 @@ struct NetworkServicesSettings: View {
                       prompt: Text("https://example.com/{ip}"))
                 .textFieldStyle(.roundedBorder)
                 .onChange(of: peerGeoEndpointTemplate) { _, _ in
-                    IslandWindowController.shared.model.reloadTelemetrySettings()
+                    IslandModel.shared.reloadTelemetrySettings()
                 }
             if !peerGeoEndpointTemplate.isEmpty
                 && EndpointValidation.peerGeoURL(template: peerGeoEndpointTemplate, ip: "1.1.1.1") == nil {
@@ -226,7 +218,7 @@ struct NetworkServicesSettings: View {
         if panel.runModal() == .OK, let url = panel.url {
             peerGeoMMDBPath = url.path
             refreshMMDBStatus()
-            IslandWindowController.shared.model.reloadTelemetrySettings()
+            IslandModel.shared.reloadTelemetrySettings()
         }
     }
 

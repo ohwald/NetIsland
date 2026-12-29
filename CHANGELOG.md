@@ -5,28 +5,73 @@ All notable changes to NetIsland are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-- The collapsed speed readout no longer grows memory for as long as the app
-  stays open. Digits update in place, and a sample whose download, upload,
-  or totals did not change no longer redraws the island.
-- `--selftest` no longer crashes on macOS before 27.3 when the app is not
-  yet trusted for Accessibility. The scoped per-app trust check runs only
-  on macOS 27.3 or later; earlier releases use the process-level verdict.
-- On a Mac without a notch, a display-parameter change no longer drops the
-  collapsed capsule and paints the speeds as notch flanks.
-- The first speed reading after sleep or after leaving a fullscreen space
-  no longer divides traffic by the pause duration.
+NetIsland is now the Live Activity capsule in the menu bar and nothing else.
+The notch flanks, the floating pill, the menu-bar icon readout and the
+expanded detail card are gone; what they showed moved into the panel that
+opens under the capsule. macOS 27.3 or later is required.
+
+### Added
+- **The capsule's panel.** Click the capsule: download and upload with the
+  minute's peak, the network and its region, the 60-second curve, the
+  traffic breakdowns, a row per interface with its address and speed, this
+  session's traffic with a reset, today's / this week's / this month's
+  usage, and the IPv4, IPv6, public and MAC addresses (click one to copy).
+  At the bottom, Settings and Quit — the capsule has no menu of its own.
+  Without the traffic sampler (the App Store build, or the nettop option
+  off) there is no tab bar, so no tab is a dead end.
+- **Capsule notices.** For three seconds after the network changes, the
+  capsule says what changed instead of the speeds: "Recovered", the new
+  network's kind, an orange "Hotspot" on a metered one, a dropped VPN, a
+  Wi-Fi network's new name. Recovery and network change are on by default;
+  VPN and Wi-Fi name are off (Settings > Display > Capsule notices). The
+  Wi-Fi name notice needs Location permission, which its switch asks for.
+- The capsule is replaced a quarter of an hour before the system's
+  eight-hour limit would end it, and comes back when the system loses it.
+  macOS refuses a capsule asked for while the Mac is asleep, so it is
+  asked for again the moment the screen is unlocked or turned on. The
+  renewal's minute check keeps its minute while you are away.
+  Removed twice in a row, it stays away until Settings > Display says
+  "Show Again".
+- While macOS has Live Activities off for NetIsland, nothing is asked for,
+  and Settings says so with a button to System Settings.
+- Opening NetIsland again in Finder or Spotlight opens Settings.
+- `tools/selftest.sh` and `tools/snap.sh` run a hermetic copy
+  (`tools/hermetic-copy.sh`) that shares nothing with the NetIsland in the
+  menu bar and never asks for a capsule. `NI_SANDBOX=1` tests a store build
+  inside the sandbox. `APP_SNAPSHOT_PAGES=panel tools/snap.sh` draws the
+  panel's states off screen. `tools/check-strings.sh` checks that both
+  catalogs carry the same keys.
+- `tools/capsule-test-copy.sh` puts a build beside the installed NetIsland
+  with an identity of its own, to try its capsule on the real menu bar;
+  `tools/capsule-tree.swift` reads the capsule and its panel from the
+  Accessibility tree.
+- The store build carries the Location entitlement, so a sandboxed install
+  can be asked for the Wi-Fi network name.
 
 ### Changed
-- NetIsland is presented as a Dynamic Island app for macOS 27.3 or later:
-  the README, the site, and the repository description say so. The build is
-  unchanged and still starts on macOS 26 with the notch and menu bar styles.
+- macOS 27.3 or later is required (`LSMinimumSystemVersion`). A binary
+  started by hand on an older system says what it needs and quits.
+- Settings loses the display mode, notch layout, dodging and Accessibility
+  controls and "Collect only while panel is open".
+- The capsule reads "Offline" instead of "Off" while the network is down.
+- The app never asks for Accessibility.
+- On a Dynamic Island the expanded layout follows Apple's 160 pt: speeds
+  either side of the network, the curve with a line of figures, and the
+  breakdown tabs.
+
+### Removed
+- The notch island with its collapsed and expanded states, the floating
+  capsule for displays without a notch, the menu-bar speed readout, the
+  expanded detail card, the `⌥⌘N` hotkey, and the menu-bar icon dodging and
+  overflow hiding.
 
 ### Fixed
-- The expanded card is as tall as its content. It was a fixed height, so a
-  card with many interfaces (VPN tunnels) overflowed and showed a
-  scrollbar; the panel now follows the measured content and stops above
-  the Dock, scrolling only past that.
+- "VPN tunnel disconnected" could never fire on a real Mac: the split
+  tracker never forgot a tunnel once it had carried traffic. A tunnel that
+  leaves the interface list is now gone; one that stays, idle, is still
+  connected.
+- The first speed reading after sleep or after leaving a fullscreen space
+  no longer divides traffic by the pause duration.
 
 ## [0.6] - 2026-12-26
 

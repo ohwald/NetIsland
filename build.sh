@@ -10,6 +10,9 @@
 #        BUILD=1.2.1           build number of a store build (default: the version)
 #        UPDATE_FEED_URL=<https url>   enable online updates (docs/RELEASE.md)
 #        NI_APP_DIR=<dir>     build the bundle into <dir> instead of ~/Applications
+#        NI_SCRATCH=<dir>     keep build products in <dir> instead of the shared
+#                             ~/Library/Developer/NetIsland/build — for a second
+#                             checkout (a worktree) building at the same time
 set -euo pipefail
 here=${0:A:h}
 name="NetIsland"
@@ -17,7 +20,7 @@ name="NetIsland"
 # Swift compilation conditions, so they must not share incremental products.
 variant=""
 [[ "${APP_STORE:-0}" == "1" ]] && variant="-appstore"
-scratch="$HOME/Library/Developer/$name/build$variant"
+scratch="${NI_SCRATCH:-$HOME/Library/Developer/$name/build$variant}"
 config=release
 [[ " $* " == *" --debug "* ]] && config=debug
 
@@ -149,13 +152,19 @@ if [[ -d "$activity_src" ]]; then
   appex="$app/Contents/PlugIns/NetIslandActivity.appex"
   objdir=$(mktemp -d)
   ok=1
-  # Compile the shared pure-Foundation payload from NetIslandKit directly into
-  # the widget extension alongside NetSpeedActivityWidget.swift — one wire
-  # format, zero hand-synced struct copies.
-  payload_src="$here/Sources/NetIslandKit/ActivityPayload.swift"
+  # Compile what the extension shares with the app, straight from their
+  # sources: the wire format and the URLs its buttons open (NetIslandKit),
+  # and the panel's views (Sources/NetIsland/ActivityPanel — the app renders
+  # them in a window too, for snapshots). One source, zero hand-synced copies.
+  # Bare swiftc runs in Swift 5 mode here, so shared code must be warning-free
+  # there as well as in the package's Swift 6 build.
+  typeset -a shared
+  shared=("$here/Sources/NetIslandKit/ActivityPayload.swift"
+          "$here/Sources/NetIslandKit/CapsuleActions.swift"
+          "$here"/Sources/NetIsland/ActivityPanel/*.swift)
   widget_out="$objdir/NetSpeedActivityWidget.o"
   swiftc -parse-as-library -emit-object \
-    "$payload_src" "$activity_dir/NetSpeedActivityWidget.swift" \
+    "${shared[@]}" "$activity_dir/NetSpeedActivityWidget.swift" \
     -module-name NetIslandActivity -whole-module-optimization \
     -o "$widget_out" \
     -framework SwiftUI -framework WidgetKit -framework ActivityKit 2>&1 | grep -E "error:|warning:" || true
@@ -192,10 +201,12 @@ if [[ -d "$activity_src" ]]; then
   if (( ok )); then
     # Fixed version, not a timestamp: chronod caches descriptors per version
     # and a churning number keeps the extension in a refetch loop. Bump by
-    # hand whenever the appex's Info.plist content changes — chronod keys
-    # its record on the version and re-reads nothing on a same-version
-    # rebuild (seen live 27.3: stale record answered plist checks).
-    sed -e "s/__BUILD__/2/" "$activity_dir/NetIslandActivity-Info.plist" \
+    # hand whenever the extension's views or Info.plist change: chronod keys
+    # its record on the version, re-reads nothing on a same-version rebuild
+    # (seen live 27.3: stale record answered plist checks), and the system
+    # may keep showing what it rendered for that version. 3: the capsule's
+    # panel.
+    sed -e "s/__BUILD__/3/" "$activity_dir/NetIslandActivity-Info.plist" \
       > "$appex/Contents/Info.plist"
     # The store requires the extension to carry the app's version and build
     # numbers (altool 90473).

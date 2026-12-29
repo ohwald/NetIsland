@@ -69,4 +69,12 @@ public struct WiFiSignalInfo: Sendable, Equatable {
         }
         return "\(Int(transmitRateMbps.rounded())) Mbps"
     }
+
+    /// What the capsule's panel shows for this link, on two fixed lines:
+    /// strength, quality and rate, then the channel. The panel is 360 pt
+    /// wide and one line cannot hold it all. `quality` comes in translated:
+    /// the Kit has no strings table.
+    public func panelDetail(quality: String) -> String {
+        "\(rssi) dBm · \(quality) · \(transmitRateText)\n\(channelSummary)"
+    }
 }

@@ -33,7 +33,11 @@ public struct InterfaceSpeed: Sendable, Equatable {
         name.hasPrefix("lo") || name.hasPrefix("awdl") || name.hasPrefix("llw")
     }
 
-    public var isVPN: Bool {
+    public var isVPN: Bool { Self.isVPN(named: name) }
+
+    /// VPN tunnel interface name prefixes. `tun` and `tap` are not utun:
+    /// they cover third-party tunnel drivers.
+    public static func isVPN(named name: String) -> Bool {
         name.hasPrefix("utun") || name.hasPrefix("ipsec") || name.hasPrefix("ppp")
             || name.hasPrefix("tun") || name.hasPrefix("tap")
     }
@@ -254,9 +258,6 @@ public enum Traffic {
     /// session (encapsulated on both interfaces) sits well above.
     static let tunnelDominance: Double = 0.5
 
-    /// Below this combined speed the flanks dim their digits (idle).
-    public static let idleFloor: Double = 1024
-
     /// Interface IP addresses via `getifaddrs`: name → ip strings
     /// (IPv4 first, then IPv6). Link-layer entries are skipped.
     public static func addresses() -> [String: [String]] {
@@ -342,14 +343,12 @@ public enum Traffic {
         public var interfaces: [InterfaceSpeed]
         /// Updated set of ever-active interface names.
         public var everActive: Set<String>
-        /// Top two non-hidden interfaces by current speed (for split flanks).
-        public var flankRows: [InterfaceSpeed]
         /// VPN-aware raw cumulative totals across counted interfaces.
         public var rawTotalsIn: Double
         public var rawTotalsOut: Double
         /// Busiest tunnel-aware interface (nil when all interfaces are idle).
         public var active: InterfaceSpeed?
-        /// Headline speed for the chosen mode (`followActive` vs total).
+        /// Headline speed: the total across counted interfaces.
         public var headline: InterfaceSpeed?
         /// Sum of positive per-interface byte deltas across counted
         /// interfaces this tick. Counter wraps and reboots never subtract;
@@ -358,14 +357,13 @@ public enum Traffic {
         public var deltaOut: Double
     }
 
-    /// Computes one tick's stable row list, VPN-aware totals, split flanks,
-    /// and headline from two counter snapshots.
+    /// Computes one tick's stable row list, VPN-aware totals and headline
+    /// from two counter snapshots.
     public static func tick(
         previous: [InterfaceCounters],
         now: [InterfaceCounters],
         elapsed: TimeInterval,
         everActive previousActive: Set<String>,
-        followActive: Bool,
         rowCap: Int = 8
     ) -> Tick {
         let speeds = Self.speeds(from: previous, to: now, elapsed: elapsed)
@@ -398,25 +396,13 @@ public enum Traffic {
                 }
             }
         }
-        let flankRows = Array(speeds
-            .filter { !InterfaceSpeed.hidden($0.name) }
-            .sorted { a, b in
-                a.totalPerSecond != b.totalPerSecond
-                    ? a.totalPerSecond > b.totalPerSecond
-                    : a.name < b.name
-            }
-            .prefix(2))
         let active = Self.active(in: speeds)
-        let headline: InterfaceSpeed?
-        if let active {
-            headline = followActive ? active : (Self.total(in: speeds) ?? active)
-        } else {
-            headline = nil
-        }
+        // The headline is the total across counted interfaces; the busiest
+        // interface only names it.
+        let headline = active == nil ? nil : (Self.total(in: speeds) ?? active)
         return Tick(
             interfaces: interfaces,
             everActive: everActive,
-            flankRows: flankRows,
             rawTotalsIn: rawTotalsIn,
             rawTotalsOut: rawTotalsOut,
             active: active,

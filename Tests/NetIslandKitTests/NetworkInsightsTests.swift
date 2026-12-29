@@ -110,6 +110,37 @@ struct NetworkInsightsTests {
         #expect(vpn.vpnPercent == 0)
     }
 
+    @Test("A tunnel that leaves the interface list is no longer active")
+    func vpnTunnelClearsWhenItDisappears() {
+        var vpn = VPNSplitTracker()
+        let before = [
+            InterfaceCounters(name: "en0", bytesIn: 1000, bytesOut: 0),
+            InterfaceCounters(name: "utun4", bytesIn: 500, bytesOut: 0),
+        ]
+        let moving = [
+            InterfaceCounters(name: "en0", bytesIn: 2000, bytesOut: 0),
+            InterfaceCounters(name: "utun4", bytesIn: 1500, bytesOut: 0),
+        ]
+        vpn.record(previous: before, now: moving)
+        #expect(vpn.activeTunnel == "utun4")
+
+        // Idle, but still connected: the tunnel stays the active one.
+        let idle = [
+            InterfaceCounters(name: "en0", bytesIn: 3000, bytesOut: 0),
+            InterfaceCounters(name: "utun4", bytesIn: 1500, bytesOut: 0),
+        ]
+        vpn.record(previous: moving, now: idle)
+        #expect(vpn.activeTunnel == "utun4")
+
+        // Gone from the list: the VPN hung up. What the tunnel carried
+        // this session is still counted.
+        let gone = [InterfaceCounters(name: "en0", bytesIn: 4000, bytesOut: 0)]
+        vpn.record(previous: idle, now: gone)
+        #expect(vpn.activeTunnel == nil)
+        #expect(vpn.vpnBytes == 1000)
+        #expect(vpn.vpnPercent == 33)
+    }
+
     @Test func nettopParserAndSessionDeltas() {
         let sample1 = """
         ,bytes_in,bytes_out,
@@ -176,29 +207,6 @@ struct NetworkInsightsTests {
         #expect(NettopParser.isPrivateOrFakeIP("198.18.18.6"))
         #expect(NettopParser.isPrivateOrFakeIP("192.168.1.42"))
         #expect(!NettopParser.isPrivateOrFakeIP("140.82.114.4"))
-    }
-
-    @Test func displayModesAreStrictlyMutuallyExclusive() {
-        // Every mode activates EXACTLY ONE readout surface — never two or zero.
-        for mode in DisplayMode.allCases {
-            let activeSurfaces = [
-                mode.showsSystemPill,
-                mode.showsMenuBarItem,
-                mode.showsNSPanelFlanks,
-            ].filter { $0 }.count
-            #expect(activeSurfaces == 1)
-        }
-        // Hero default on 27.3+ is systemPill; older macOS (< 27.3) or non-overlay
-        // builds omit systemPill and fall back cleanly to notchFlanks.
-        #expect(DisplayMode.resolved(nil, supportsSystemPill: true) == .systemPill)
-        #expect(DisplayMode.resolved(nil, supportsSystemPill: false) == .notchFlanks)
-        #expect(DisplayMode.resolved("systemPill", supportsSystemPill: false) == .notchFlanks)
-        #expect(DisplayMode.resolved("notchLeft", supportsSystemPill: false) == .notchLeft)
-        #expect(DisplayMode.resolved("menuBarIcons", supportsSystemPill: false) == .menuBarIcons)
-        #expect(DisplayMode.resolved("garbage", supportsSystemPill: true) == .systemPill)
-        #expect(DisplayMode.resolved("garbage", supportsSystemPill: false) == .notchFlanks)
-        #expect(DisplayMode.available(supportsSystemPill: true) == [.systemPill, .notchLeft, .notchFlanks, .menuBarIcons])
-        #expect(DisplayMode.available(supportsSystemPill: false) == [.notchLeft, .notchFlanks, .menuBarIcons])
     }
 
     @Test func vpnRoutingStatusDistinguishesDirectSplitAndFull() {

@@ -37,11 +37,25 @@ enum SystemIslandHook {
     static var update: ((LiveActivityState, Int) -> Void)?
     /// Tear the activity down (quit, user toggle off).
     static var deactivate: (() -> Void)?
+    /// Push the current content again, changed or not. A capsule just asked
+    /// for starts out empty.
+    static var refresh: (() -> Void)?
+    /// Bring the capsule back after a person hid it.
+    static var showAgain: (() -> Void)?
+    /// Ask for a capsule the system still owes now. macOS refuses a request
+    /// made while the Mac slept, so the person coming back is the moment to
+    /// try again.
+    static var retryNow: (() -> Void)?
+    /// The driver reports: the person hid the capsule (true) or it is back.
+    static var hiddenChanged: ((Bool) -> Void)?
+    /// The driver reports whether macOS lets NetIsland show a capsule.
+    static var enabledChanged: ((Bool) -> Void)?
 
     /// True only when the macOS 27.3+ ActivityKit overlay was compiled into
     /// this binary AND installed its closures at launch. A binary built with
-    /// an older SDK (`< 27.3`) keeps this `false` even when run on macOS 27.3+,
-    /// so `DisplayMode` never picks an unbacked `.systemPill` surface.
+    /// an older SDK (`< 27.3`) keeps this `false` even when run on macOS 27.3+;
+    /// the app refuses to start without it, since the capsule is its only
+    /// surface.
     static var isInstalled: Bool {
         activate != nil && update != nil
     }

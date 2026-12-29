@@ -1,42 +1,40 @@
 # NetIsland on the Mac App Store
 
-Status as of 2026-12-27. The direct (Developer ID, notarized) release keeps
+Status as of 2026-12-28. The direct (Developer ID, notarized) release keeps
 self-updating through GitHub Releases. The App Store edition is the same app
 with the sandbox on and the few features the sandbox forbids removed.
 
 ## What the App Sandbox does to this app — measured, not assumed
 
-Each row was run on this Mac (macOS 27.3, Developer ID signed store build)
-with `com.apple.security.app-sandbox` plus the two optional-feature
-entitlements. The build used is the one `tools/build_store.sh` produces.
+Each row was run on this Mac (macOS 27.3) with `com.apple.security.app-sandbox`
+plus the store build's entitlements: network client, user-selected files, and
+(since 2026-12-28) Location, which a sandboxed app needs even to be asked
+for the Wi-Fi network name. The build used is the one `tools/build_store.sh`
+produces; the self-test rows are from `NI_SANDBOX=1 tools/selftest.sh`.
 
 | Area | In the sandbox | Evidence |
 | --- | --- | --- |
 | Interface byte counters (`sysctl`) | Works | `counters carry traffic` passes in the self-test |
 | Window list (`CGWindowListCopyWindowInfo`) | **Works** — other apps' windows, bounds, layer, and owner names are returned. Fullscreen detection is unaffected. | A bundled probe: `CGWindowList: 12 on-screen windows, own = 0, layer0 = 6` including Chrome and Window Server |
-| **Accessibility reads of other apps** | **Blocked.** `AXUIElementCopyAttributeValue` returns `-25204` (`cannotComplete`) although `AXIsProcessTrusted()` is `true`, for the frontmost app and for MenuBarAgent, in two different bundle locations. | Self-test emits `frontmost Snipaste AXTitle status=-25204; MenuBarAgent AXWindows status=-25204`, where the non-sandboxed build gets `0` |
-| External tool that needs a daemon (`ipconfig`) | Blocked: exits 1 with no output | Same probe |
+| Accessibility reads of other apps | **Blocked.** `AXUIElementCopyAttributeValue` returns `-25204` (`cannotComplete`) although `AXIsProcessTrusted()` is `true`. | Measured 2026-12-27. Nothing uses it any more: the notch window and the menu-bar dodging that needed it are gone. |
+| External tool that needs a daemon (`ipconfig`) | Blocked: exits 1 with no output | The self-test skips the `ipconfig` cross-check in the sandbox and says so |
 | External tool that only transforms files (`ditto`) | Works | The diagnostics zip is written in the sandboxed self-test |
 | `~/Library/Logs/DiagnosticReports` | **Denied** in both the container and the real home path | Probe: `list …: DENIED` |
 | CoreWLAN (RSSI, noise, channel, Tx rate) | **Works** | Probe: `rssi: -49, noise: -90, txRate: 648.0, channel: 36` |
-| Wi-Fi SSID | `nil` unless Location is granted; same outside the sandbox | Probe: `ssid: nil` |
+| Wi-Fi SSID | `nil` unless Location is granted; same outside the sandbox | Probe: `ssid: nil`. With the Location entitlement and a grant, not yet measured on a real install. |
 | `/tmp` read and write | Denied; the app's home is its container | Probe: `list /tmp: DENIED`, `write /tmp: DENIED` |
-| Live Activities (Dynamic Island) | `ActivityAuthorizationInfo().areActivitiesEnabled == true` | Self-test emit in the sandboxed run |
-| Settings, usage ledger, card, notifications, launch at login, global hotkey | Self-test passes | 124 of 127 checks passed before the sandbox-aware checks were added; the remaining three failures were exactly the AX and `ipconfig` cases below |
+| Live Activities | `ActivityAuthorizationInfo().areActivitiesEnabled == true` | Self-test emit in the sandboxed run |
+| Settings, usage ledger, the capsule's payload and notices, notifications, launch at login | Self-test passes | 101 of 101 checks in the sandboxed self-test (2026-12-28). The direct build has 105: two are the updater's, one cycles the breakdown tabs that the store build pins to Route, and one is the `ipconfig` cross-check the sandbox skips. |
 
 No sandbox denial is recorded in the unified log in this environment; the
 rows above come from return values, not from log messages.
 
 ## What the store edition therefore does not offer
 
-- **Icon dodging and overflow hiding.** Both depend on Accessibility reads
-  of other apps, which the sandbox refuses. The toggles are replaced by a
-  note in Settings (`StoreSandboxNote`), so there is no control that does
-  nothing. The island keeps its safe layout, and the Dynamic Island capsule
-  is unaffected because the system renders it.
-- **Per-app, per-domain, and per-protocol traffic breakdown.** Already
-  compiled out by `APP_STORE=1`: `nettop` needs process information the
-  sandbox denies. The Route/Geo lens stays.
+- **Per-app, per-domain, and per-protocol traffic breakdown.** Compiled out
+  by `APP_STORE=1`: `nettop` needs process information the sandbox denies.
+  The Route breakdown stays; the capsule's panel shows no tab bar without
+  the others, so no tab is a dead end.
 - **Self-update.** Forbidden by guideline 2.4.5(vii). `APP_STORE=1` compiles
   out `UpdateCenter` and never writes a feed URL; updates come from the App
   Store.
@@ -45,8 +43,8 @@ rows above come from return values, not from log messages.
   no crashes.
 
 Everything else is unchanged: counters, window-list fullscreen detection,
-the card, usage history, units, local notifications, launch at login, the
-global hotkey, and the Dynamic Island capsule.
+the capsule and its panel, usage history, units, local notifications, launch
+at login, and the Wi-Fi details.
 
 ## Building
 
@@ -66,29 +64,44 @@ tools/build_store.sh --pkg
 - `MAS_SIGN_IDENTITY=…` overrides the app signing identity.
 - `MAS_INSTALLER_IDENTITY=…` overrides the package signing identity.
 
-The script verifies the entitlements are present, the privacy manifest is in
-the bundle, there is no update feed URL and no updater code, and the
-signature is valid.
+The script verifies the entitlements are present (App Sandbox, network
+client, user-selected files, Location), the privacy manifest is in the
+bundle, there is no update feed URL and no updater code, and the signature
+is valid.
+
+`NetIsland-entitlements.plist` carries Location since 2026-12-28: a sandboxed
+app is asked for Location permission only with that entitlement, and macOS
+hands out no Wi-Fi network name without the permission. Location is in the
+class of unrestricted entitlements, so the profile did not change; App Store
+Connect's validation at upload is the final word.
 
 ### Testing the sandboxed build
 
-`tools/selftest.sh` supports `NI_APP=<bundle>` and `NI_RESULT=<file>`. A
-sandboxed app cannot write its result file to `/tmp`, so sign a **test copy**
-with a temporary exception for that one path, then run it:
-
 ```sh
-codesign --force --options runtime \
-  --entitlements /tmp/test-entitlements.plist \
-  --sign "Developer ID Application: …" .build/store/NetIsland.app
-NI_APP="$PWD/.build/store/NetIsland.app" tools/selftest.sh
+NI_SANDBOX=1 NI_APP="$PWD/.build/store/NetIsland.app" tools/selftest.sh
 ```
 
-The test entitlements are `NetIsland-entitlements.plist` plus
-`com.apple.security.temporary-exception.files.absolute-path.read-write` with
-`/tmp/NetIsland-selftest-result.txt` and
-`/private/tmp/NetIsland-selftest-result.txt`. Ship the store entitlements
-only, never the exception. The self-test skips the `ipconfig` cross-check in
-the sandbox and asserts the AX reads stay empty instead of answering.
+`NI_SANDBOX=1` makes the run test the sandbox as the sandbox has it. The
+script copies the bundle to a hermetic copy (`tools/hermetic-copy.sh`: its own
+bundle identifier, `com.nux.netisland.automation`, so its own container and
+Settings domain) and signs that copy ad hoc with `NetIsland-entitlements.plist`
+plus one temporary exception, for the result file alone (both spellings of
+its path). macOS creates the copy's container, `~/Library/Containers/
+com.nux.netisland.automation`, on the first run. Without `NI_SANDBOX=1` the
+copy is signed with no entitlements at all and runs outside the sandbox,
+whatever the build was signed with — that is right for a direct build and
+proves nothing about a store build.
+
+Ship the store entitlements only, never the exception. In the sandbox the
+self-test skips the `ipconfig` cross-check and says so. To confirm a run was
+sandboxed, look for that `SKIP` line in the result file.
+
+Reading the Wi-Fi network name with Location granted has not been measured
+inside the sandbox: it needs a real install of the store build and a person
+answering the prompt. Nor has the capsule being asked for again when the
+screen is unlocked: the self-test calls `notePersonReturned()` itself, and
+whether the sandbox delivers the two workspace notifications that trigger
+it is only seen by a real install.
 
 ### Uploading
 
@@ -164,14 +177,15 @@ either.
 3. **Metadata**: description, subtitle (≤ 30), keywords (≤ 100 bytes),
    promotional text (≤ 170), at least one 16:10 screenshot (1280×800,
    1440×900, 2560×1600, or 2880×1800, no alpha), in English and Chinese.
-4. **Questionnaires**: app privacy (no data collected), age rating, export
-   compliance (`ITSAppUsesNonExemptEncryption` is already `false` in
-   `Info.plist.in`).
-5. **Notes for Review** (guideline 2.3.1(a)): the Dynamic Island capsule and
-   the notch window, the optional Location prompt used only to show the Wi-Fi
-   network name, the optional HTTPS endpoint the user types in, and that the
-   store build omits icon avoidance and the traffic breakdown because of the
-   sandbox.
+4. **Questionnaires**: app privacy (no data collected; the app asks for
+   Location permission but never reads the location — decide before the next
+   upload whether the label must say so), age rating, export compliance
+   (`ITSAppUsesNonExemptEncryption` is already `false` in `Info.plist.in`).
+5. **Notes for Review** (guideline 2.3.1(a)): the Live Activity capsule in
+   the menu bar and the panel under it, the optional Location prompt used
+   only to show the Wi-Fi network name, the optional HTTPS endpoint the user
+   types in, and that the store build omits the per-app traffic breakdown
+   because of the sandbox.
 6. **TestFlight first** (the plan in `docs/ROADMAP.md`): internal testers
    need no Beta review; the first external build goes through Beta App
    Review. Builds expire after 90 days.
@@ -240,3 +254,135 @@ reason codes (TN3183), "Creating distribution-signed code for the Mac" and
 `3rd Party Mac Developer Installer`), App Store Connect Help on agreements
 (a free app needs no Paid Apps Agreement, banking, or tax), TestFlight, and
 the EU DSA trader requirement (developer.apple.com/support/upcoming-requirements/requirement-20250217a).
+
+
+## 0.7 (capsule-only): preparing the submission (2026-12-29)
+
+Version 0.6 was rejected on 2026-12-29 with an automated questionnaire:
+"An automated analysis indicates the app contains VPN functionality" and
+three questions (what user information is collected using VPN, for what
+purposes, whether it is shared). No guideline number was given. Facts
+checked on this Mac before answering: the app does not link
+NetworkExtension and carries no VPN entitlement, so it cannot implement a
+VPN; it only reads the system's interface list (as `ifconfig` does), and
+the utun tunnels a person set up with other software appear there as
+interfaces the app displays.
+
+Decision (the developer, 2026-12-29): submit the capsule-only build as
+0.7, reply to Apple that NetIsland only views the system's VPN status and
+has no VPN capability, and keep the description's VPN wording — features
+stated positively, nothing removed.
+
+### The reply, to paste into Resolution Center for the 0.7 submission
+
+> NetIsland has no VPN capability and cannot act as a VPN: it does not
+> link the NetworkExtension framework and carries no VPN entitlement
+> (com.apple.developer.networkextension is absent), which an App Store
+> app would require to implement one. The app only reads the system's
+> list of network interfaces — the same information `ifconfig` shows —
+> and displays their status. Where the person has set up a VPN with
+> other software, those tunnels (utun interfaces) appear in that list,
+> and the app shows their names, addresses and speeds. The app creates
+> no tunnel, routes no traffic, collects no information through a VPN,
+> and shares nothing with third parties; nothing leaves the device
+> except optional, person-enabled public-IP and region lookups made
+> directly to the endpoint the person chose. The word "VPN" in the
+> description states exactly this read-only view.
+
+The same two sentences go into App Review Information > Notes:
+
+> NetIsland has no VPN capability: no NetworkExtension, no VPN
+> entitlement, no tunnel. It only displays the system's existing network
+> interfaces; interfaces shown as "VPN" belong to VPNs the person set up
+> with other software. No data leaves the device except optional,
+> person-enabled public-IP/region lookups.
+
+### Description for 0.7 (both locales; keywords and the "vpn" keyword stay as they are)
+
+en-US:
+
+> NetIsland is a live network monitor that lives in the menu bar as a
+> system Live Activity capsule: download and upload speeds at a glance,
+> and a click opens the full picture. macOS 27.3 or later.
+>
+> CLICK THE CAPSULE
+> One click opens a panel with a 60-second speed graph and the minute's
+> peak, per-interface speeds and addresses (Wi-Fi, Ethernet, VPN
+> tunnels), today's/week's/month's usage, the public IP with region, and
+> addresses that copy on click — with Settings and Quit at its bottom,
+> because the capsule has no menu of its own.
+>
+> BUILT FOR PRIVACY
+> No account, no telemetry, no analytics, no third-party services. Your
+> usage history stays on your Mac. Network speeds come from the system;
+> nothing about your traffic leaves the machine. Public IP lookup is off
+> by default and talks only to the endpoint you choose.
+>
+> FEATURES
+> • Live speeds in a system Live Activity capsule (macOS 27.3+)
+> • 60-second speed graph with the minute's peak
+> • Capsule notices: recovered, network changed, hotspot metered, VPN
+>   dropped, Wi-Fi renamed — each optional
+> • Daily / weekly / monthly usage with billing-cycle reset
+> • Session traffic with a one-tap reset
+> • Speed units: auto, fixed, or Mbps bit-rates
+> • VPN-aware totals — no double counting
+> • Wi-Fi signal details (RSSI, channel, tx rate) — opt-in
+> • Sanitize-and-export diagnostics when reporting a problem
+> • The capsule replaces itself before the system's eight-hour limit and
+>   returns on its own; hidden twice, it waits for Settings > Show Again
+>
+> THE APP STORE EDITION
+> This edition runs fully sandboxed and updates through the App Store.
+> Per-app traffic breakdowns are not available in this edition. English
+> and Simplified Chinese.
+
+zh-Hans:
+
+> NetIsland 是住在菜单栏里的实时网速监视器：一颗系统实时活动胶囊，常显
+> 上下行速度，点开即看完整状态。需要 macOS 27.3 或更高版本。
+>
+> 点开胶囊
+> 一键展开面板：60 秒速度曲线与分钟峰值、各接口实时速度与地址
+> （Wi-Fi、以太网、VPN 隧道）、今日/本周/本月用量、公网 IP 与归属地，
+> 地址点击即拷贝；底部是设置与退出——胶囊自己没有菜单。
+>
+> 隐私优先
+> 无账号、无遥测、无统计、不接入任何第三方服务。用量记录只保存在你的
+> Mac 上，关于流量的任何信息都不会离开这台电脑。公网 IP 查询默认关闭，
+> 只访问你自选的服务端点。
+>
+> 功能
+> • 系统实时活动胶囊实时网速（macOS 27.3+）
+> • 60 秒速度曲线与分钟峰值
+> • 胶囊提醒：已恢复、网络切换、热点计费、VPN 掉线、Wi-Fi 改名（均可开关）
+> • 按日/周/月用量统计，支持账单周期重置
+> • 本次流量一键清零
+> • 速度单位：自动、固定或 Mbps 位速率
+> • VPN 总量不重复计数
+> • Wi-Fi 信号详情（信号强度、信道、链路速率）——默认关闭
+> • 反馈问题时一键导出脱敏诊断包
+> • 胶囊会在系统 8 小时上限前自动换新；被隐藏两次后，在设置的"重新显示"
+>   里找回
+>
+> App Store 版本
+> 本版本完全沙盒化，通过 App Store 更新。按应用的流量拆解在本版本中
+> 不可用。支持简体中文与英文。
+
+Promotional text: "A live network monitor in the menu bar, as a system
+Live Activity capsule." / “菜单栏里的实时网速胶囊，点开即看全部。”
+
+### Checklist for the 0.7 submission
+
+1. Merge the capsule-only pull request into main (branch
+   `feat/dynamic-island-only`, PR #9).
+2. `NI_APP_DIR=<dir> BUILD=0.7 tools/build_store.sh`, then
+   `NI_SANDBOX=1 NI_APP=<dir>/NetIsland.app tools/selftest.sh`.
+3. Upload the pkg (the doc's Uploading section), create version 0.7.
+4. Web only (the API key cannot): App Privacy — declare the Location
+   permission the entitlement asks for; paste the reply above into
+   Resolution Center; paste the note into App Review Information > Notes;
+   new screenshots showing the capsule and the panel (the 0.6 ones show
+   the deleted surfaces; off-screen panel renders are usable material).
+5. Old surfaces are gone from the app: every screenshot, the
+   description and the promo must describe only what 0.7 does.

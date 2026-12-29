@@ -130,7 +130,7 @@ final class ThemeStore {
     var themeID: String {
         didSet {
             UserDefaults.standard.set(themeID, forKey: "appearance.accent")
-            IslandWindowController.shared.model.publishSystemIsland(force: true)
+            IslandModel.shared.publishSystemIsland(force: true)
         }
     }
 
