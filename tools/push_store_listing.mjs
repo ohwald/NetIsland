@@ -28,7 +28,7 @@ const shotsDir = resolve(root, option('--shots') || '.release/store/shots');
 const withShots = !args.includes('--no-shots') && !dryRun;
 
 // App Store Connect's limits. Keywords are bytes: a Chinese character is three.
-const CHARACTERS = { name: 30, subtitle: 30, promotionalText: 170, description: 4000 };
+const CHARACTERS = { name: 30, subtitle: 30, promotionalText: 170, whatsNew: 4000, description: 4000 };
 const KEYWORD_BYTES = 100;
 const EDITABLE = ['PREPARE_FOR_SUBMISSION', 'WAITING_FOR_REVIEW', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY'];
 
@@ -36,7 +36,13 @@ const EDITABLE = ['PREPARE_FOR_SUBMISSION', 'WAITING_FOR_REVIEW', 'DEVELOPER_REJ
 function asc(method, route, body) {
   const argv = [join(root, 'tools/asc.mjs'), method, route];
   if (body !== undefined) argv.push(JSON.stringify(body));
-  const out = execFileSync(process.execPath, argv, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 16 << 20 });
+  let out;
+  try {
+    out = execFileSync(process.execPath, argv, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 16 << 20 });
+  } catch (error) {
+    process.stderr.write(error.stderr ?? ''); // what Apple said
+    throw error;
+  }
   return out.trim() === '' ? null : JSON.parse(out); // 204 No Content
 }
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -73,13 +79,22 @@ function localization(collection, locale, parentType, parentId) {
   }).data;
 }
 
-// Writes one field at a time so a refusal names the field.
+// Writes one field at a time so a refusal names the field, and keeps going:
+// a version takes some fields while it waits for review and not others.
+const refused = [];
 function patch(type, id, attributes, current, dry) {
   for (const [field, value] of Object.entries(attributes)) {
     const before = current?.[field] ?? null;
     if (before === value) { console.log(`  ${field}: unchanged`); continue; }
     console.log(`  ${field}: ${quote(before)} -> ${quote(value)}`);
-    if (!dry) asc('PATCH', `/v1/${type}/${id}`, { data: { type, id, attributes: { [field]: value } } });
+    if (dry) continue;
+    try {
+      asc('PATCH', `/v1/${type}/${id}`, { data: { type, id, attributes: { [field]: value } } });
+    } catch (error) {
+      const detail = error.stderr?.toString().match(/"detail":\s*"([^"]+)"/)?.[1];
+      console.log(`  ${field}: refused${detail ? ` — ${detail}` : ''}`);
+      refused.push(`${id} ${field}`);
+    }
   }
 }
 
@@ -184,7 +199,7 @@ async function main() {
   for (const [locale, l] of Object.entries(listing.locales)) {
     console.log(`\n${locale}`);
     const versionLocalization = localization(asc('GET', `/v1/appStoreVersions/${version.id}/appStoreVersionLocalizations`).data, locale, 'appStoreVersion', version.id);
-    patch('appStoreVersionLocalizations', versionLocalization.id, { description: l.description.join('\n'), keywords: l.keywords, promotionalText: l.promotionalText }, versionLocalization.attributes, dryRun);
+    patch('appStoreVersionLocalizations', versionLocalization.id, { description: l.description.join('\n'), keywords: l.keywords, promotionalText: l.promotionalText, whatsNew: l.whatsNew }, versionLocalization.attributes, dryRun);
     const appInfoLocalization = localization(asc('GET', `/v1/appInfos/${appInfo.id}/appInfoLocalizations`).data, locale, 'appInfo', appInfo.id);
     patch('appInfoLocalizations', appInfoLocalization.id, { name: l.name, subtitle: l.subtitle }, appInfoLocalization.attributes, dryRun);
     if (dryRun || !withShots) {
@@ -195,6 +210,7 @@ async function main() {
       await screenshots(locale, versionLocalization.id);
     }
   }
+  if (refused.length > 0) throw new Error(`${refused.length} field(s) refused by App Store Connect: ${refused.join(', ')}`);
   if (!dryRun) console.log('\nDone. The product page shows the new copy and screenshots once App Store Connect has processed them.');
 }
 

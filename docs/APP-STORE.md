@@ -246,8 +246,8 @@ on 2026-12-30 (next section).
 ## The store listing (2026-12-30)
 
 The listing is code. `tools/store_listing.json` holds the name, subtitle,
-promotional text, keywords and description of both locales, so a change to
-the copy is a pull request; `tools/make_store_shots.mjs` renders the three
+promotional text, What's New, keywords and description of both locales, so a
+change to the copy is a pull request; `tools/make_store_shots.mjs` renders the three
 screenshots per locale (2880×1800, no alpha; headless Chrome over CDP, no
 dependencies) and `tools/push_store_listing.mjs` pushes both:
 
@@ -274,15 +274,21 @@ Measured against App Store Connect on 2026-12-30, while version 0.6 was
 `WAITING_FOR_REVIEW`:
 
 - The limits: 30 characters for the name and the subtitle, 170 for the
-  promotional text, 4000 for the description, and 100 **bytes** for keywords
-  (a Chinese character is three). The pusher checks the copy before it
-  touches the API.
+  promotional text, 4000 for the description and for What's New, and 100
+  **bytes** for keywords (a Chinese character is three). The pusher checks
+  the copy before it touches the API.
 - The copy took a PATCH in that state; a screenshot did not (`409 Can't
   Create Screenshot while Waiting For Review`). Withdrawn with `PATCH
   reviewSubmissions/{id}` and `{"canceled": true}` — removing the item is
   refused (`Cannot remove item because of state of reviewSubmission`) — the
   version became `DEVELOPER_REJECTED` with its build still attached. After
   the push it went back with the submission flow above.
+- What's New took no PATCH in that state either (`Attribute 'whatsNew' cannot
+  be edited at this time`), so version 0.6's zh-Hans What's New still carries
+  its first draft; the field is not shown for a first version (App Store
+  Connect Help, "Platform version information") and the file holds the text
+  for the next one. The pusher keeps going past a refused field and names it
+  at the end.
 - `appScreenshotSets` takes no update (CREATE, DELETE and GET_INSTANCE
   only); the order is written through `PATCH
   appScreenshotSets/{id}/relationships/appScreenshots`.

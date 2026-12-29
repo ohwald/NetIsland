@@ -4,6 +4,7 @@
     "en-US": {
       "name": "NetIsland: Network Speed",
       "subtitle": "Dynamic Island Live Activities",
+      "whatsNew": "The first App Store edition: NetIsland lives in the system's Live Activity capsule — in the Dynamic Island on the new MacBook Pro, in the menu bar on every other Mac — with the 60-second graph, usage and addresses a click away.",
       "promotionalText": "Native to the MacBook Dynamic Island and macOS Live Activities. Glanceable speeds, 60-second trends, and instant network notices—in the island or the menu bar.",
       "keywords": "monitor,usage,bandwidth,traffic,wifi,vpn,menu,bar,capsule,meter,upload,download,oled,macbook,ip",
       "description": [
@@ -31,6 +32,7 @@
     "zh-Hans": {
       "name": "NetIsland - 灵动岛网速",
       "subtitle": "原生实时活动 · 菜单栏胶囊与流量",
+      "whatsNew": "首个 App Store 版本：NetIsland 以系统实时活动胶囊常驻——新款 MacBook Pro 的灵动岛、其他 Mac 的菜单栏——轻点即见 60 秒曲线、用量与地址。",
       "promotionalText": "原生适配 MacBook 灵动岛与 macOS 实时活动。在灵动岛或菜单栏一眼查看上下行网速、60 秒曲线与网络状态提醒。",
       "keywords": "测速,上传,下载,带宽,监控,网络,公网ip,以太网,热点,vpn,wifi,macbook,oled,mbps,5g",
       "description": [
