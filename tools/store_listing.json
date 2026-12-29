@@ -1,0 +1,59 @@
+{
+  "bundleId": "com.nux.netisland",
+  "locales": {
+    "en-US": {
+      "name": "NetIsland: Network Speed",
+      "subtitle": "Dynamic Island Live Activities",
+      "promotionalText": "Native to the MacBook Dynamic Island and macOS Live Activities. Glanceable speeds, 60-second trends, and instant network notices—in the island or the menu bar.",
+      "keywords": "monitor,usage,bandwidth,traffic,wifi,vpn,menu,bar,capsule,meter,upload,download,oled,macbook,ip",
+      "description": [
+        "NetIsland is a native network speed monitor built specifically for macOS 27.3 Dynamic Island and system Live Activities. No overlay windows, no jittering menu bar numbers—just calm, glanceable speeds that belong on your Mac.",
+        "",
+        "OPTIMIZED FOR macOS 27.3 — ON EVERY MAC",
+        "• MacBook Dynamic Island: Compact download and upload speeds sit beside the camera in fixed-width tabular figures; expand for a live 60-second speed graph and peak readout.",
+        "• Non-Island Macs & External Displays: Renders as a native macOS 27.3 menu bar Live Activity capsule, renewed automatically so it stays all day.",
+        "• Truly Native: Rendered and managed by macOS. No Accessibility or Screen Recording permissions, no menu bar icon, no floating window.",
+        "",
+        "THREE CORE CAPABILITIES, BUILT FOR YOUR NETWORK",
+        "1. Calm Live Speeds & Instant Capsule Notices",
+        "Fixed-width digits hold steady while you work and respond the moment traffic changes. Optional short notices in the capsule tell you when your connection recovers, a VPN drops, or you switch to a metered hotspot.",
+        "2. One Click for the Full Network Panel",
+        "Open the capsule for a 60-second dual speed chart with the minute's peak, per-interface speeds and addresses (Wi-Fi, Ethernet, VPN tunnels without double counting), and click-to-copy IPv4, IPv6, and public IP addresses.",
+        "3. Usage Ledger & Flexible Readouts",
+        "Track today's, this week's, and this month's totals with a custom billing cycle and one-tap session reset. Switch between auto units, fixed units, or Mbps, plus optional Wi-Fi signal details (RSSI, channel, tx rate).",
+        "",
+        "PRIVATE BY DESIGN · APP STORE EDITION",
+        "• No account, no telemetry, no analytics, no third-party tracking.",
+        "• Speeds come from the system and usage stays on your Mac. Optional public IP lookup is off by default and only contacts the HTTPS endpoint you choose.",
+        "• Fully sandboxed and updated through the Mac App Store. Requires macOS 27.3 or later. Available in English and Simplified Chinese."
+      ]
+    },
+    "zh-Hans": {
+      "name": "NetIsland - 灵动岛网速",
+      "subtitle": "原生实时活动 · 菜单栏胶囊与流量",
+      "promotionalText": "原生适配 MacBook 灵动岛与 macOS 实时活动。在灵动岛或菜单栏一眼查看上下行网速、60 秒曲线与网络状态提醒。",
+      "keywords": "测速,上传,下载,带宽,监控,网络,公网ip,以太网,热点,vpn,wifi,macbook,oled,mbps,5g",
+      "description": [
+        "NetIsland 是专为 macOS 27.3 灵动岛与系统实时活动（Live Activities）打造的原生网速监控。没有遮挡窗口的浮层，也没有不停跳动的菜单栏数字，实时网速自然融入你的 Mac。",
+        "",
+        "专为 macOS 27.3 原生优化与双形态兼容",
+        "• 新款 MacBook 灵动岛：紧凑态在摄像头两侧以固定等宽字体常显上下行速度，不抖动、不挤压菜单栏；展开态即时呈现 60 秒实时速度曲线与峰值。",
+        "• 非灵动岛 Mac 与外接显示器：自动以 macOS 27.3 原生菜单栏实时活动胶囊运行，同样原生顺滑，全天候自动续期常驻。",
+        "• 系统级融合：由 macOS 渲染与管理，无需辅助功能或录屏权限，不占菜单栏图标位，也没有悬浮窗。",
+        "",
+        "三个核心能力，专注你的网络",
+        "1. 一瞥读懂实时状态与瞬时提醒",
+        "固定等宽数字与稳定更新节奏，空闲安静、飙速即显；当网络恢复、切换至计费热点、VPN 掉线或 Wi-Fi 变更时，胶囊会第一时间给出简短提示（均可按需开关）。",
+        "2. 点开即看完整网络面板",
+        "一键展开 60 秒上下行双曲线与分钟峰值、Wi-Fi / 以太网 / VPN 各接口实时速率与地址（VPN 流量智能去重、不重复计数），以及 IPv4 / IPv6 / 公网 IP 点击即拷贝。",
+        "3. 清晰的流量账本与可控单位",
+        "按今日 / 本周 / 本月统计上下行总量，支持自定义账单周期与本次流量一键清零；自由切换自动单位、固定单位或 Mbps 速率，可选查看 Wi-Fi 信号强度、信道与链路速率。",
+        "",
+        "100% 隐私优先 · App Store 纯净沙盒版",
+        "• 零账号、零遥测、零广告、不接入任何第三方统计服务。",
+        "• 实时速度由系统本地读取，用量记录只保存在你的 Mac 上；公网 IP 与归属地查询默认关闭，仅在开启后访问你自行配置的端点。",
+        "• 完全符合 Mac App Store 沙盒规范并通过 App Store 自动更新。系统要求：macOS 27.3 或更高版本。支持简体中文与英文。"
+      ]
+    }
+  }
+}

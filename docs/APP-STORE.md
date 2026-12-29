@@ -1,6 +1,6 @@
 # NetIsland on the Mac App Store
 
-Status as of 2026-12-28. The direct (Developer ID, notarized) release keeps
+Status as of 2026-12-30. The direct (Developer ID, notarized) release keeps
 self-updating through GitHub Releases. The App Store edition is the same app
 with the sandbox on and the few features the sandbox forbids removed.
 
@@ -240,9 +240,56 @@ Everything else went through the API (`tools/asc.mjs`, paths may now be
   parser that only looks for an `errors` key will silently treat array
   errors as success (this produced three false "OK"s during the run).
 
-Store listing: name "NetIsland: Dynamic Island", subtitle
-"Live network speed & usage" (en-US); zh-Hans subtitle 灵动岛网速与流量统计.
-Version 0.6 entered `WAITING_FOR_REVIEW` on 2026-12-27.
+Version 0.6 entered `WAITING_FOR_REVIEW` on 2026-12-27; its listing changed
+on 2026-12-30 (next section).
+
+## The store listing (2026-12-30)
+
+The listing is code. `tools/store_listing.json` holds the name, subtitle,
+promotional text, keywords and description of both locales, so a change to
+the copy is a pull request; `tools/make_store_shots.mjs` renders the three
+screenshots per locale (2880×1800, no alpha; headless Chrome over CDP, no
+dependencies) and `tools/push_store_listing.mjs` pushes both:
+
+```sh
+node tools/make_store_shots.mjs               # .release/store/shots/<locale>/
+open .release/store/shots                     # look at them before pushing
+node tools/push_store_listing.mjs --dry-run   # the lengths, the version it would write to
+node tools/push_store_listing.mjs             # the copy, then the screenshots
+```
+
+The captures show only what the sandboxed edition has — no Apps, Domains
+or Protocols tabs, no RTT; the panel's Route band is left out — with RFC
+5737 / 3849 addresses and a placeholder Wi-Fi name and region.
+
+The words follow Apple's. "Dynamic Island" is the hardware (MacBook Pro
+with the PROLED XDR display) and "Live Activities" the system feature, which
+appear in the island there and in the menu bar on every other Mac (Apple
+Support 120684, Tech Talk 111467): the name carries one, the subtitle the
+other, and the description opens with both. Name "NetIsland: Network Speed"
+/ "NetIsland - 灵动岛网速", subtitle "Dynamic Island Live Activities" /
+"原生实时活动 · 菜单栏胶囊与流量".
+
+Measured against App Store Connect on 2026-12-30, while version 0.6 was
+`WAITING_FOR_REVIEW`:
+
+- The limits: 30 characters for the name and the subtitle, 170 for the
+  promotional text, 4000 for the description, and 100 **bytes** for keywords
+  (a Chinese character is three). The pusher checks the copy before it
+  touches the API.
+- The copy took a PATCH in that state; a screenshot did not (`409 Can't
+  Create Screenshot while Waiting For Review`). Withdrawn with `PATCH
+  reviewSubmissions/{id}` and `{"canceled": true}` — removing the item is
+  refused (`Cannot remove item because of state of reviewSubmission`) — the
+  version became `DEVELOPER_REJECTED` with its build still attached. After
+  the push it went back with the submission flow above.
+- `appScreenshotSets` takes no update (CREATE, DELETE and GET_INSTANCE
+  only); the order is written through `PATCH
+  appScreenshotSets/{id}/relationships/appScreenshots`.
+- A chunk's headers arrive as name/value pairs (`headers`), not an object. A
+  reservation that does not finish stays in the set as `AWAITING_UPLOAD`;
+  the pusher deletes it, and skips a file whose name and MD5 match a finished
+  screenshot, so it can be re-run.
 
 ## Sources
 
@@ -297,80 +344,14 @@ The same two sentences go into App Review Information > Notes:
 > with other software. No data leaves the device except optional,
 > person-enabled public-IP/region lookups.
 
-### Description for 0.7 (both locales; keywords and the "vpn" keyword stay as they are)
+### The listing for the capsule-only build
 
-en-US:
-
-> NetIsland is a live network monitor that lives in the menu bar as a
-> system Live Activity capsule: download and upload speeds at a glance,
-> and a click opens the full picture. macOS 27.3 or later.
->
-> CLICK THE CAPSULE
-> One click opens a panel with a 60-second speed graph and the minute's
-> peak, per-interface speeds and addresses (Wi-Fi, Ethernet, VPN
-> tunnels), today's/week's/month's usage, the public IP with region, and
-> addresses that copy on click — with Settings and Quit at its bottom,
-> because the capsule has no menu of its own.
->
-> BUILT FOR PRIVACY
-> No account, no telemetry, no analytics, no third-party services. Your
-> usage history stays on your Mac. Network speeds come from the system;
-> nothing about your traffic leaves the machine. Public IP lookup is off
-> by default and talks only to the endpoint you choose.
->
-> FEATURES
-> • Live speeds in a system Live Activity capsule (macOS 27.3+)
-> • 60-second speed graph with the minute's peak
-> • Capsule notices: recovered, network changed, hotspot metered, VPN
->   dropped, Wi-Fi renamed — each optional
-> • Daily / weekly / monthly usage with billing-cycle reset
-> • Session traffic with a one-tap reset
-> • Speed units: auto, fixed, or Mbps bit-rates
-> • VPN-aware totals — no double counting
-> • Wi-Fi signal details (RSSI, channel, tx rate) — opt-in
-> • Sanitize-and-export diagnostics when reporting a problem
-> • The capsule replaces itself before the system's eight-hour limit and
->   returns on its own; hidden twice, it waits for Settings > Show Again
->
-> THE APP STORE EDITION
-> This edition runs fully sandboxed and updates through the App Store.
-> Per-app traffic breakdowns are not available in this edition. English
-> and Simplified Chinese.
-
-zh-Hans:
-
-> NetIsland 是住在菜单栏里的实时网速监视器：一颗系统实时活动胶囊，常显
-> 上下行速度，点开即看完整状态。需要 macOS 27.3 或更高版本。
->
-> 点开胶囊
-> 一键展开面板：60 秒速度曲线与分钟峰值、各接口实时速度与地址
-> （Wi-Fi、以太网、VPN 隧道）、今日/本周/本月用量、公网 IP 与归属地，
-> 地址点击即拷贝；底部是设置与退出——胶囊自己没有菜单。
->
-> 隐私优先
-> 无账号、无遥测、无统计、不接入任何第三方服务。用量记录只保存在你的
-> Mac 上，关于流量的任何信息都不会离开这台电脑。公网 IP 查询默认关闭，
-> 只访问你自选的服务端点。
->
-> 功能
-> • 系统实时活动胶囊实时网速（macOS 27.3+）
-> • 60 秒速度曲线与分钟峰值
-> • 胶囊提醒：已恢复、网络切换、热点计费、VPN 掉线、Wi-Fi 改名（均可开关）
-> • 按日/周/月用量统计，支持账单周期重置
-> • 本次流量一键清零
-> • 速度单位：自动、固定或 Mbps 位速率
-> • VPN 总量不重复计数
-> • Wi-Fi 信号详情（信号强度、信道、链路速率）——默认关闭
-> • 反馈问题时一键导出脱敏诊断包
-> • 胶囊会在系统 8 小时上限前自动换新；被隐藏两次后，在设置的"重新显示"
->   里找回
->
-> App Store 版本
-> 本版本完全沙盒化，通过 App Store 更新。按应用的流量拆解在本版本中
-> 不可用。支持简体中文与英文。
-
-Promotional text: "A live network monitor in the menu bar, as a system
-Live Activity capsule." / “菜单栏里的实时网速胶囊，点开即看全部。”
+The description, promotional text, keywords, names and screenshots are in
+the repository (The store listing, above) and were pushed on 2026-12-30.
+The VPN wording stays, as decided: features stated positively, nothing
+removed, and the "vpn" keyword with them. The capsule-only build went back
+as version 0.6 with build 0.6.1 on 2026-12-29 — a build 0.7 was uploaded
+as well and is unused — so that is the version carrying the listing.
 
 ### Checklist for the 0.7 submission
 
@@ -381,8 +362,8 @@ Live Activity capsule." / “菜单栏里的实时网速胶囊，点开即看全
 3. Upload the pkg (the doc's Uploading section), create version 0.7.
 4. Web only (the API key cannot): App Privacy — declare the Location
    permission the entitlement asks for; paste the reply above into
-   Resolution Center; paste the note into App Review Information > Notes;
-   new screenshots showing the capsule and the panel (the 0.6 ones show
-   the deleted surfaces; off-screen panel renders are usable material).
+   Resolution Center; paste the note into App Review Information > Notes.
 5. Old surfaces are gone from the app: every screenshot, the
-   description and the promo must describe only what 0.7 does.
+   description and the promo must describe only what the capsule-only
+   build does. `tools/store_listing.json` and `tools/make_store_shots.mjs`
+   hold them (pushed 2026-12-30).
