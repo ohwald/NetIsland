@@ -8,8 +8,8 @@ All notable changes to NetIsland are documented here. The format follows
 ### Changed
 - README, the site, the string catalogs, the bug-report form, and
   `docs/APP-STORE.md` now describe the 0.6.1 capsule, its panel, and
-  macOS 27.3. Settings screenshots and Dynamic Island spec drawings that
-  still showed the old notch surfaces are no longer published as current.
+  macOS 27.3. Unused Settings screenshots and Dynamic Island spec drawings
+  that still showed the old notch surfaces are removed from `site/shots/`.
 
 ## [0.6.1] - 2026-12-30
 
