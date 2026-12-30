@@ -227,7 +227,7 @@ main { max-width: var(--max); margin: 0 auto; padding: 0 1.5rem; }
 
 .hint { color: var(--muted); font-size: .84rem; margin: 1.1rem 0 0; }
 
-/* --- Product illustration: a MacBook screen with a notch island --- */
+/* --- Product illustration: a MacBook screen with the Dynamic Island capsule --- */
 .hero-visual { min-width: 0; }
 
 .screen {

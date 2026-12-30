@@ -131,7 +131,7 @@
 "Enter the HTTPS URL of a service that returns your public IP as JSON." = "请输入一个以 JSON 返回你公网 IP 的服务的 HTTPS 地址。";
 "Enter a valid https:// URL." = "请输入有效的 https:// 地址。";
 "Local traffic breakdown (nettop)" = "本地流量细分（nettop）";
-"Runs local nettop for per-app and protocol shares. Makes no network requests." = "在你点按胶囊面板里的流量分类后，在本机运行一分钟 nettop 统计应用与协议占比，不产生任何网络请求。";
+"Runs local nettop for per-app and protocol shares for a minute after you tap a breakdown in the capsule's panel. Makes no network requests." = "在你点按胶囊面板里的流量分类后，在本机运行一分钟 nettop 统计应用与协议占比，不产生任何网络请求。";
 "Reverse DNS for domains" = "反向 DNS 解析域名";
 "Off by default. Queries your system DNS server (PTR) to label peer IPs in the Domains tab." = "默认关闭。向当前系统 DNS 发起 PTR 反向查询以显示域名占比。";
 "Latency probe (RTT)" = "延迟探测（RTT）";
@@ -193,7 +193,7 @@
 
 /* Wi-Fi 信号详情 */
 "Wi-Fi signal details" = "Wi-Fi 信号详情";
-"Off by default. Shows RSSI, channel, and link rate in the card using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name." = "默认关闭。通过 CoreWLAN 在胶囊面板中显示信号强度、信道与协商速率；仅当你手动允许时才请求定位权限以显示 Wi-Fi 名称。";
+"Off by default. Shows RSSI, channel, and link rate in the capsule's panel using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name." = "默认关闭。通过 CoreWLAN 在胶囊面板中显示信号强度、信道与协商速率；仅当你手动允许时才请求定位权限以显示 Wi-Fi 名称。";
 "Wi-Fi network name (SSID)" = "Wi-Fi 名称（SSID）";
 "Allow Location Access…" = "允许定位以显示名称…";
 "macOS requires Location permission to read the SSID. RSSI, channel, and link rate work without it." = "macOS 要求授予位置权限才能读取 Wi-Fi 名称；不授权也可正常显示信号、信道与速率。";

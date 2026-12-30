@@ -8,19 +8,11 @@
 
 截图使用 RFC 5737 / 3849 文档保留地址，不含任何真实 IP、MAC 或位置。
 
-#### 灵动岛 · compact 态
+#### 胶囊
 
-![灵动岛 compact 态：纯黑胶囊中速度分列摄像头开孔两侧](site/shots/zh/island-compact.png)
+![macOS 27.3 菜单栏实拍：NetIsland 黑色胶囊显示 ↓ 21 K ↑ 42 K，位于系统图标旁](site/assets/live-13pt-pill.png)
 
-#### 灵动岛 · 展开态
-
-![灵动岛展开态：黑色卡片显示应用名、地区与实时曲线](site/shots/zh/island-expanded.png)
-
-#### 没有灵动岛的 Mac · 菜单栏实时活动
-
-![普通 Mac 菜单栏：右侧的深色实时活动小胶囊](site/shots/zh/menubar-activity.png)
-
-> 以上三张为规格示意图，依据 Apple 支持文档与 macOS 27.3 灵动岛视觉规格（Tech Talk 111467、HIG）绘制，并非系统实拍。胶囊为纯黑无描边、与屏幕居中、顶部留间隙；摄像头开孔偏右，菜单栏保持连续，展开态带柔和投影。速度、地区与地址均为示例数据。
+> macOS 27.3 菜单栏胶囊的实拍。带灵动岛的 MacBook 上，同一项实时活动出现在灵动岛里：紧凑态速度分列摄像头两侧，展开后显示 60 秒曲线。点击胶囊打开下面的面板。
 
 #### 胶囊面板
 
@@ -29,12 +21,6 @@
 | ![胶囊面板：速度、曲线、接口、用量、地址](site/shots/zh/panel.png) | ![胶囊面板：没有流量拆解页签](site/shots/zh/panel-route.png) | ![胶囊面板：六个接口、延迟与 Wi-Fi 详情](site/shots/zh/panel-full.png) |
 
 > 由应用按固定的示例状态自行绘制。面板是系统自己的弹出层，任何应用都无法截取，真实表面由系统绘制。左图是一台连着 Wi-Fi 的 Mac 平时看到的样子，高 690 pt；中图是 App Store 版，没有按应用的流量拆解，也就没有页签；右图是六个接口、公网地址、延迟、连接数和 Wi-Fi 详情同时出现的样子。想自己画一遍：`SNAPSHOT_LANG=zh-Hans APP_SNAPSHOT_PAGES=panel tools/snap.sh`。
-
-#### 设置（浅色 / 深色）
-
-| 浅色 | 深色 |
-| :---: | :---: |
-| ![浅色设置](site/shots/settings-light.png) | ![深色设置](site/shots/settings-dark.png) |
 
 ## 系统要求
 

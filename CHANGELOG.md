@@ -5,6 +5,14 @@ All notable changes to NetIsland are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- README, the site, the string catalogs, the bug-report form, and
+  `docs/APP-STORE.md` now describe the 0.6.1 capsule, its panel, and
+  macOS 27.3. Settings screenshots and Dynamic Island spec drawings that
+  still showed the old notch surfaces are no longer published as current.
+
+## [0.6.1] - 2026-12-30
+
 NetIsland is now the Live Activity capsule in the menu bar and nothing else.
 The notch flanks, the floating pill, the menu-bar icon readout and the
 expanded detail card are gone; what they showed moved into the panel that
@@ -199,7 +207,8 @@ opens under the capsule. macOS 27.3 or later is required.
 - Initial public release: notch flanks, expanded detail card, menu bar
   readout.
 
-[Unreleased]: https://github.com/ohwald/NetIsland/compare/v0.6...HEAD
+[Unreleased]: https://github.com/ohwald/NetIsland/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/ohwald/NetIsland/compare/v0.6...v0.6.1
 [0.6]: https://github.com/ohwald/NetIsland/compare/v0.5...v0.6
 [0.5]: https://github.com/ohwald/NetIsland/compare/v0.4...v0.5
 [0.4]: https://github.com/ohwald/NetIsland/compare/v0.3...v0.4

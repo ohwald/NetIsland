@@ -166,4 +166,4 @@ ActivityKit/ (macOS 27.3+ SDK only, compiled via build.sh)
 Design rules live in code: spacing and ink for the capsule in
 `ActivityPanel/PanelTokens.swift` (fixed dark, both appearances), spacing
 and accent for Settings in `UI/Grid.swift` and `UI/Theme.swift`, radii in
-`UI/Radius.swift`. Design rules for people are in `design/DESIGN-SYSTEM.md`.
+`UI/Radius.swift`.

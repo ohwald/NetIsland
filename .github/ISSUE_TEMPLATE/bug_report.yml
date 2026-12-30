@@ -19,8 +19,8 @@ body:
     id: macos-version
     attributes:
       label: macOS version
-      description: For example "26.1".
-      placeholder: "26.1"
+      description: For example "27.3". NetIsland needs macOS 27.3 or later.
+      placeholder: "27.3"
     validations:
       required: true
   - type: dropdown
@@ -35,19 +35,6 @@ body:
         - Mac Studio
         - Mac Pro
         - Other
-    validations:
-      required: false
-  - type: dropdown
-    id: display-mode
-    attributes:
-      label: Display mode in use
-      description: The mode you had selected in Settings under "Show speeds in".
-      options:
-        - System capsule (Dynamic Island)
-        - Left of notch
-        - Notch flanks (left & right)
-        - Menu bar icons
-        - Not sure
     validations:
       required: false
   - type: textarea
@@ -77,7 +64,7 @@ body:
       value: |
         ### Attaching diagnostics
 
-        Menu bar > **Export Diagnostics…** saves a zip with your app version, macOS version and recent crash reports. Local user names and device identifiers are removed before the zip is written. Please still check attached files for anything personal, such as IP addresses, Wi-Fi network names or file paths, before uploading.
+        The app menu > **Export Diagnostics…** (⌥⌘R) saves a zip with your app version, macOS version and recent crash reports. Local user names and device identifiers are removed before the zip is written. Please still check attached files for anything personal, such as IP addresses, Wi-Fi network names or file paths, before uploading.
   - type: checkboxes
     id: privacy-check
     attributes:

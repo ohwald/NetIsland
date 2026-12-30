@@ -8,19 +8,11 @@ A small macOS app that shows upload and download speeds in the menu bar, as a Li
 
 The captures use RFC 5737 / 3849 documentation addresses. No real IP, MAC address or location appears in them.
 
-#### Dynamic Island · compact
+#### The capsule
 
-![Compact Dynamic Island: speeds flanking the camera hole](site/shots/island-compact.png)
+![Live macOS 27.3 menu bar screenshot showing NetIsland's black capsule reading ↓ 21 K ↑ 42 K beside system controls](site/assets/live-13pt-pill.png)
 
-#### Dynamic Island · expanded
-
-![Expanded Dynamic Island: black card with app name, region and graph](site/shots/island-expanded.png)
-
-#### Macs without a Dynamic Island
-
-![Menu bar Live Activity pill on a Mac without a Dynamic Island](site/shots/menubar-activity.png)
-
-> These three are spec illustrations, not system captures. They follow Apple's support documentation and the macOS 27.3 Dynamic Island visual spec (Tech Talk 111467, HIG). The capsule is pure black with no stroke, centred on the display, with a gap below the top edge; the camera hole sits off centre, the menu bar stays continuous, and the expanded card gets a soft shadow. Speeds, region and addresses are examples.
+> Live capture of the menu-bar capsule on macOS 27.3. On a MacBook with a Dynamic Island the same Live Activity sits in the island: compact speeds sit either side of the camera, and expanding it shows the 60-second graph. Clicking the capsule opens the panel below.
 
 #### The capsule's panel
 
@@ -29,12 +21,6 @@ The captures use RFC 5737 / 3849 documentation addresses. No real IP, MAC addres
 | ![The capsule's panel: speeds, chart, interfaces, usage, addresses](site/shots/panel.png) | ![The capsule's panel without the breakdown tabs](site/shots/panel-route.png) | ![The capsule's panel with six interfaces, latency, and Wi-Fi details](site/shots/panel-full.png) |
 
 > Drawn by the app from fixed example states. The panel is the system's own popover, which no app can capture, and the system draws it on its own material. The left one is what a Mac on Wi-Fi shows, 690 pt tall; the middle one is the App Store build, which has no per-app traffic breakdown and so no tabs; the right one has six interfaces, the public address, latency, connections and Wi-Fi details all at once. To draw them yourself: `SNAPSHOT_LANG=en APP_SNAPSHOT_PAGES=panel tools/snap.sh`.
-
-#### Settings (light / dark)
-
-| Light | Dark |
-| :---: | :---: |
-| ![Settings in light mode](site/shots/settings-light.png) | ![Settings in dark mode](site/shots/settings-dark.png) |
 
 ## Requirements
 

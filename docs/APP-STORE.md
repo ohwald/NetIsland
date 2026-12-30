@@ -56,8 +56,8 @@ tools/build_store.sh
 tools/build_store.sh --pkg
 ```
 
-- `VERSION=0.7` sets the marketing version.
-- `BUILD=0.7.1` sets the build number of a store build. The default is the
+- `VERSION=0.6.1` sets the marketing version.
+- `BUILD=0.6.1` sets the build number of a store build. The default is the
   version itself, and the extension carries the same version and build
   numbers as the app; App Store Connect warns otherwise (altool 90473).
 - `NI_APP_DIR=…` puts the bundle somewhere else than `.build/store`.
@@ -186,9 +186,8 @@ either.
    only to show the Wi-Fi network name, the optional HTTPS endpoint the user
    types in, and that the store build omits the per-app traffic breakdown
    because of the sandbox.
-6. **TestFlight first** (the plan in `docs/ROADMAP.md`): internal testers
-   need no Beta review; the first external build goes through Beta App
-   Review. Builds expire after 90 days.
+6. **TestFlight first**: internal testers need no Beta review; the first
+   external build goes through Beta App Review. Builds expire after 90 days.
 
 The live TestFlight state (created 2026-12-27 with `tools/asc.mjs`, the API
 key in `~/.netisland`): app id `6852593112`; build `0.6` uploaded with
@@ -309,7 +308,7 @@ reason codes (TN3183), "Creating distribution-signed code for the Mac" and
 the EU DSA trader requirement (developer.apple.com/support/upcoming-requirements/requirement-20250217a).
 
 
-## 0.7 (capsule-only): preparing the submission (2026-12-29)
+## Capsule-only submission (2026-12-29)
 
 Version 0.6 was rejected on 2026-12-29 with an automated questionnaire:
 "An automated analysis indicates the app contains VPN functionality" and
@@ -321,12 +320,13 @@ VPN; it only reads the system's interface list (as `ifconfig` does), and
 the utun tunnels a person set up with other software appear there as
 interfaces the app displays.
 
-Decision (the developer, 2026-12-29): submit the capsule-only build as
-0.7, reply to Apple that NetIsland only views the system's VPN status and
+Decision (the developer, 2026-12-29): submit the capsule-only build,
+reply to Apple that NetIsland only views the system's VPN status and
 has no VPN capability, and keep the description's VPN wording — features
-stated positively, nothing removed.
+stated positively, nothing removed. The plan named 0.7; the listing that
+went back is version 0.6 with build 0.6.1, matching the GitHub release.
 
-### The reply, to paste into Resolution Center for the 0.7 submission
+### The reply, to paste into Resolution Center for the capsule-only submission
 
 > NetIsland has no VPN capability and cannot act as a VPN: it does not
 > link the NetworkExtension framework and carries no VPN entitlement
@@ -359,13 +359,15 @@ removed, and the "vpn" keyword with them. The capsule-only build went back
 as version 0.6 with build 0.6.1 on 2026-12-29 — a build 0.7 was uploaded
 as well and is unused — so that is the version carrying the listing.
 
-### Checklist for the 0.7 submission
+### Checklist for the capsule-only submission
 
 1. Merge the capsule-only pull request into main (branch
-   `feat/dynamic-island-only`, PR #9).
-2. `NI_APP_DIR=<dir> BUILD=0.7 tools/build_store.sh`, then
+   `feat/dynamic-island-only`, PR #9). Done.
+2. `NI_APP_DIR=<dir> VERSION=0.6.1 BUILD=0.6.1 tools/build_store.sh`, then
    `NI_SANDBOX=1 NI_APP=<dir>/NetIsland.app tools/selftest.sh`.
-3. Upload the pkg (the doc's Uploading section), create version 0.7.
+3. Upload the pkg (the doc's Uploading section). The App Store version
+   carrying the listing is 0.6 with build 0.6.1; a build numbered 0.7 was
+   uploaded as well and is unused.
 4. Web only (the API key cannot): App Privacy — declare the Location
    permission the entitlement asks for; paste the reply above into
    Resolution Center; paste the note into App Review Information > Notes.

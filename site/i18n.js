@@ -54,7 +54,7 @@
     'n_desc_vpn': 'The VPN tunnel went away.',
     'n2_defaults': 'Recovered and Hotspot are on by default; VPN Dropped is off by default. A Wi-Fi network name change is its own notice, also off by default.',
     'n2_menubar': 'On a Mac without a Dynamic Island, the same capsule runs as a Live Activity in the menu bar.',
-    'alt.menubar': 'Menu bar on a Mac without a Dynamic Island: a black Live Activity capsule reading ↓ 4.6 MB/s beside the system icons',
+    'alt.menubar': 'Live macOS 27.3 menu bar screenshot showing NetIsland\'s black capsule reading ↓ 21 K ↑ 42 K beside system controls',
 
     'c_n1k': 'Every second',
     'c_n1': 'Decimals flicker nonstop',
@@ -104,7 +104,7 @@
     'e_off_t': 'Going offline',
 
     'wb_title': 'Try the capsule live',
-    'wb_sub': 'Pick a common network situation to see the capsule and the expanded card respond.',
+    'wb_sub': 'Pick a common network situation to see the capsule and the expanded island respond.',
     'wb_scene_label': 'Network scenario (interactive sample)',
     'sc_wifi': 'Wi-Fi browsing',
     'sc_vpn': 'Full VPN download',
@@ -167,7 +167,7 @@
     'n_desc_vpn': 'VPN 隧道断开了。',
     'n2_defaults': '「已恢复」与「5G 热点」默认开启；「VPN 已断开」默认关闭。Wi-Fi 网络名称变更是另一条提醒，同样默认关闭。',
     'n2_menubar': '在没有灵动岛的 Mac 上，同一颗胶囊以菜单栏实时活动的形式运行。',
-    'alt.menubar': '没有灵动岛的 Mac 菜单栏：系统图标旁一颗显示 ↓ 4.6 MB/s 的黑色实时活动胶囊',
+    'alt.menubar': 'macOS 27.3 菜单栏实拍：NetIsland 黑色胶囊显示 ↓ 21 K ↑ 42 K，位于系统图标旁',
 
     'c_n1k': '每秒刷新',
     'c_n1': '小数位不停地跳动',
@@ -217,7 +217,7 @@
     'e_off_t': '离线',
 
     'wb_title': '实时体验胶囊',
-    'wb_sub': '切换常见网络场景，观察胶囊与展开卡片的响应。',
+    'wb_sub': '切换常见网络场景，观察胶囊与展开后的灵动岛如何变化。',
     'wb_scene_label': '网络场景（交互示例）',
     'sc_wifi': 'Wi-Fi 浏览',
     'sc_vpn': '全局 VPN 下载',
@@ -250,7 +250,7 @@
         route: 'Direct', chip: 'Wi-Fi · 5 GHz', notice: null, word: null,
         downPath: 'M0 68 L24 58 L48 50 L72 55 L96 36 L120 27 L144 33 L168 19 L192 23 L216 15 L240 21 L264 12 L288 17 L308 14',
         upPath: 'M0 73 L24 70 L48 72 L72 64 L96 67 L120 59 L144 63 L168 55 L192 60 L216 53 L240 57 L264 51 L288 55 L308 53',
-        note: 'Wi-Fi browsing: the capsule holds both speeds, and the card adds the minute\'s peak, the network and this session\'s totals.'
+        note: 'Wi-Fi browsing: the capsule holds both speeds, and the expanded island adds the minute\'s peak, the network and this session\'s totals.'
       },
       vpn: {
         cap: ['64', 'M', '4.2', 'M'],
@@ -292,7 +292,7 @@
         route: '直连', chip: 'Wi-Fi · 5 GHz', notice: null, word: null,
         downPath: 'M0 68 L24 58 L48 50 L72 55 L96 36 L120 27 L144 33 L168 19 L192 23 L216 15 L240 21 L264 12 L288 17 L308 14',
         upPath: 'M0 73 L24 70 L48 72 L72 64 L96 67 L120 59 L144 63 L168 55 L192 60 L216 53 L240 57 L264 51 L288 55 L308 53',
-        note: 'Wi-Fi 浏览：胶囊显示两个速度，展开卡片还有分钟峰值、网络与本次流量。'
+        note: 'Wi-Fi 浏览：胶囊显示两个速度，展开后的灵动岛还有分钟峰值、网络与本次流量。'
       },
       vpn: {
         cap: ['64', 'M', '4.2', 'M'],
@@ -370,13 +370,11 @@
   // page gets the Chinese variants (shots/zh/).
   var SRC = {
     en: {
-      'img.menubar': 'shots/menubar-activity.png',
       'img.panel1': 'shots/panel.png',
       'img.panel2': 'shots/panel-route.png',
       'img.panel3': 'shots/panel-full.png'
     },
     zh: {
-      'img.menubar': 'shots/zh/menubar-activity.png',
       'img.panel1': 'shots/zh/panel.png',
       'img.panel2': 'shots/zh/panel-route.png',
       'img.panel3': 'shots/zh/panel-full.png'
