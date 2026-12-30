@@ -257,7 +257,7 @@
         </div>
         <div class="spec-row is-excluded">
           <dt data-i18n="f_editions_t">Two editions</dt>
-          <dd data-i18n="f_editions_d">The Mac App Store build is sandboxed and updates from the App Store; it has no self-updater and no network diagnostics sampler. The GitHub release is a Developer ID signed, Apple notarized zip: it adds the breakdowns (a local nettop sample) and the optional services, public IP and region, peer IP country, reverse DNS, and a latency probe, all off by default. Its self-updater checks at most once a day, and every update is verified against an Ed25519 signature compiled into the app.</dd>
+          <dd data-i18n="f_editions_d">The Mac App Store build is sandboxed and updates from the App Store; it has no self-updater and no network diagnostics sampler. The GitHub release is a Developer ID signed, Apple notarized zip. It adds the breakdowns from a local nettop sample, which stay on by default. It also adds the optional services public IP and region, peer IP country, reverse DNS, and a latency probe, which are off by default. Its self-updater checks at most once a day, and every update is verified against an Ed25519 signature compiled into the app.</dd>
         </div>
       </dl>
     </section>
@@ -378,7 +378,7 @@
         <p data-i18n="p8_store_note">The Mac App Store edition is the primary download: free, sandboxed, and updated through the App Store.</p>
 
         <h3 data-i18n="p8_gh_h">GitHub release</h3>
-        <p data-i18n="p8_gh_p">A Developer ID signed, Apple notarized zip that opens with no Gatekeeper workaround. It adds a self-updater, checked at most once a day or with Check for Updates (⌘U); every update is verified against an Ed25519 signature compiled into the app. It also adds the traffic breakdowns by route, app, domain and protocol, and the optional network services: public IP and region, peer IP country, reverse DNS, and a latency probe, all off by default.</p>
+        <p data-i18n="p8_gh_p">A Developer ID signed, Apple notarized zip that opens with no Gatekeeper workaround. It adds a self-updater, checked at most once a day or with Check for Updates (⌘U); every update is verified against an Ed25519 signature compiled into the app. It also adds the traffic breakdowns by route, app, domain and protocol from a local nettop sample, which stay on by default, and the optional network services: public IP and region, peer IP country, reverse DNS, and a latency probe. Those optional services are off by default.</p>
         <div class="install-actions">
           <a class="text-link" href="https://github.com/ohwald/NetIsland/releases/latest" rel="noopener" data-i18n="p8_download">Download latest .zip</a>
         </div>
@@ -390,7 +390,7 @@
           <button type="button" class="cmd-copy" id="copy-cmd-btn" data-i18n="copy_cmd">Copy</button>
         </div>
 
-        <p class="install-note" data-i18n="p8_editions">Both editions show the same capsule and panel. The store build is sandboxed with no self-updater and no network diagnostics sampler; the GitHub build adds the breakdowns and the optional services, all off by default.</p>
+        <p class="install-note" data-i18n="p8_editions">Both editions show the same capsule and panel. The store build is sandboxed with no self-updater and no network diagnostics sampler; the GitHub build adds the breakdowns, which stay on by default, and the optional services, which are off by default.</p>
       </div>
     </section>
 

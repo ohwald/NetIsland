@@ -129,11 +129,13 @@ One line, in the imperative mood, that says what a user can now do:
 
 ## Diagnostics and crash reports
 
-Exporting diagnostics is the way to attach logs: the app menu >
-**Export Diagnostics…** saves a zip with the app version, macOS version,
-and recent crash reports. Scrubbing removes local user names and device
-identifiers before the zip is written. Even so, review anything you attach
-to a public issue for IP addresses, Wi-Fi network names, and file paths.
+Exporting diagnostics is the way to attach logs: **Settings > More >
+Updates > Export Diagnostics…** saves a zip with the app version, macOS
+version, and recent crash reports. The same command is in the app menu
+(⌥⌘R) when a NetIsland window is focused. Scrubbing removes local user
+names and device identifiers before the zip is written. Even so, review
+anything you attach to a public issue for IP addresses, Wi-Fi network
+names, and file paths.
 
 ## Releases
 

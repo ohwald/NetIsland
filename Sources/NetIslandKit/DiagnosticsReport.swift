@@ -192,12 +192,32 @@ public struct DiagnosticsContext: Sendable, Equatable {
         return compact.hasPrefix("-") ? -magnitude : magnitude
     }
 
+    /// Whether the user's preferred language is Chinese, so the pre-filled
+    /// issue can keep technical labels in English and still give readable
+    /// instructions.
+    public static func prefersChineseGuidance(
+        languages: [String] = Locale.preferredLanguages
+    ) -> Bool {
+        languages.first?.lowercased().hasPrefix("zh") == true
+    }
+
     /// Compact Markdown summary for the pre-filled GitHub issue body.
-    public func issueBody(maxLength: Int = 6000) -> String {
+    /// Environment labels stay in English so a maintainer can scan them;
+    /// the placeholder and the drag-in note follow the user's language.
+    public func issueBody(
+        maxLength: Int = 6000,
+        chineseGuidance: Bool = DiagnosticsContext.prefersChineseGuidance()
+    ) -> String {
         let crashes = crashFileNames.isEmpty
             ? "None found locally"
             : "\(crashFileNames.count) (\(crashFileNames.joined(separator: ", ")))"
         let cleanExit = lastExitUnexpected ? "No (crashed or force-quit)" : "Yes"
+        let placeholder = chineseGuidance
+            ? "<!-- 请描述你期望发生什么、实际发生了什么。如能复现，请写出步骤。 -->"
+            : "<!-- Describe what you expected and what happened. Steps to reproduce help a lot. -->"
+        let attachNote = chineseGuidance
+            ? "_如果已导出诊断压缩包，请把它拖进这条反馈。诊断报告保存在本机，不会自动上传。_"
+            : "_If you exported a diagnostics zip, drag it into this issue. Nothing is uploaded automatically._"
         let text = """
         ### Environment
         - App version: \(version) (\(build))
@@ -207,9 +227,9 @@ public struct DiagnosticsContext: Sendable, Equatable {
         - Local crash reports: \(crashes)
 
         ### What happened
-        <!-- Describe what you expected and what happened. Steps to reproduce help a lot. -->
+        \(placeholder)
 
-        _If you exported a diagnostics zip, drag it into this issue. Nothing is uploaded automatically._
+        \(attachNote)
         """
         if text.count <= maxLength { return text }
         let end = text.index(text.startIndex, offsetBy: maxLength)
