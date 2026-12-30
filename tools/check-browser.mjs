@@ -155,6 +155,14 @@ const TAP_JS = `(() => {
   }
   return bad;
 })()`;
+// menu.js sets the fold up only for a nav whose direct children are all links.
+const FOLD_JS = `(() => {
+  const nav = document.querySelector('nav[data-ts-menu]');
+  const trigger = nav.querySelector('.ts-fold');
+  if (!trigger) return { ran: false };
+  const visible = [...nav.querySelectorAll('a:not([rel~=home])')].filter((a) => a.getBoundingClientRect().width > 0).length;
+  return { ran: true, shown: !trigger.hidden, visible };
+})()`;
 
 let failed = 0;
 const fail = (name, detail) => { console.log(`FAIL ${name}${detail ? ' — ' + detail : ''}`); failed++; };
@@ -185,6 +193,11 @@ for (const [width, height] of SIZES) {
     check(`${label} zh: no horizontal overflow`, v.scroll <= v.inner, `scrollWidth ${v.scroll} > ${v.inner}`);
     tap = await evalJs(TAP_JS);
     check(`${label} zh: tap targets >= 24px`, tap.length === 0, tap.join(', '));
+    const fold = await evalJs(FOLD_JS);
+    const wantFold = width <= 480;
+    check(`${label} zh: nav ${wantFold ? 'links fold behind Menu' : 'links stay in the bar'}`,
+      fold.ran && fold.shown === wantFold && fold.visible === (wantFold ? 0 : 4),
+      fold.ran ? `Menu ${fold.shown ? 'shown' : 'hidden'}, ${fold.visible} links visible` : 'menu.js did not set the fold up');
   }
 }
 
