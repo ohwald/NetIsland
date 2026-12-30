@@ -258,6 +258,30 @@ actor NetworkTelemetrySampler {
 
     private static let nettopTimeoutSeconds: TimeInterval = 15
 
+    /// Thread-safe stdout accumulation for the `nettop` child process.
+    private final class NettopOutputCollector: @unchecked Sendable {
+        private let lock = OSAllocatedUnfairLock(initialState: (Data(), false))
+
+        func append(_ chunk: Data) {
+            lock.withLock { state in
+                state.0.append(chunk)
+                if state.0.count > NetworkByteLimit.nettopSample { state.1 = true }
+            }
+        }
+
+        func markFailed() {
+            lock.withLock { state in state.1 = true }
+        }
+
+        func failed() -> Bool {
+            lock.withLock { state in state.1 }
+        }
+
+        func snapshot() -> (Data, Bool) {
+            lock.withLock { state in state }
+        }
+    }
+
     private static func runNettop() -> String? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/nettop")
@@ -266,9 +290,7 @@ actor NetworkTelemetrySampler {
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
         let handle = pipe.fileHandleForReading
-        var collected = Data()
-        let readLock = NSLock()
-        var readError = false
+        let collector = NettopOutputCollector()
 
         do {
             try process.run()
@@ -276,19 +298,16 @@ actor NetworkTelemetrySampler {
             return nil
         }
 
+        let readerFinished = DispatchSemaphore(value: 0)
         let reader = Thread {
+            defer { readerFinished.signal() }
             while true {
                 let chunk: Data
                 do { chunk = try handle.read(upToCount: 65_536) ?? Data() }
-                catch { readLock.withLock { readError = true }; break }
+                catch { collector.markFailed(); break }
                 if chunk.isEmpty { break }
-                readLock.withLock {
-                    collected.append(chunk)
-                    if collected.count > NetworkByteLimit.nettopSample {
-                        readError = true
-                    }
-                }
-                if readError { break }
+                collector.append(chunk)
+                if collector.failed() { break }
             }
         }
         reader.start()
@@ -300,11 +319,12 @@ actor NetworkTelemetrySampler {
         if process.isRunning {
             process.terminate()
         }
-        reader.join()
+        _ = readerFinished.wait(timeout: .now() + 2)
         process.waitUntilExit()
         try? handle.close()
 
-        let tooBig = readLock.withLock { readError || collected.count > NetworkByteLimit.nettopSample }
+        let (collected, readFailed) = collector.snapshot()
+        let tooBig = readFailed || collected.count > NetworkByteLimit.nettopSample
         guard process.terminationStatus == 0, !tooBig else { return nil }
         return String(data: collected, encoding: .utf8)
     }
