@@ -131,7 +131,7 @@
 "Enter the HTTPS URL of a service that returns your public IP as JSON." = "Enter the HTTPS URL of a service that returns your public IP as JSON.";
 "Enter a valid https:// URL." = "Enter a valid https:// URL.";
 "Local traffic breakdown (nettop)" = "Local traffic breakdown (nettop)";
-"Runs local nettop for per-app and protocol shares. Makes no network requests." = "Runs local nettop for per-app and protocol shares for a minute after you tap a breakdown in the capsule's panel. Makes no network requests.";
+"Runs local nettop for per-app and protocol shares for a minute after you tap a breakdown in the capsule's panel. Makes no network requests." = "Runs local nettop for per-app and protocol shares for a minute after you tap a breakdown in the capsule's panel. Makes no network requests.";
 "Reverse DNS for domains" = "Reverse DNS for domains";
 "Off by default. Queries your system DNS server (PTR) to label peer IPs in the Domains tab." = "Off by default. Queries your system DNS server (PTR) to label peer IPs in the Domains tab.";
 "Latency probe (RTT)" = "Latency probe (RTT)";
@@ -180,7 +180,7 @@
 "Network disconnected or reconnected" = "Network disconnected or reconnected";
 "Notification permission" = "Notification permission";
 "Notifications" = "Notifications";
-"Off by default. Shows RSSI, channel, and link rate in the card using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name." = "Off by default. Shows RSSI, channel, and link rate in the capsule's panel using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name.";
+"Off by default. Shows RSSI, channel, and link rate in the capsule's panel using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name." = "Off by default. Shows RSSI, channel, and link rate in the capsule's panel using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name.";
 "Public IP Changed" = "Public IP Changed";
 "Public IP address changed" = "Public IP address changed";
 "Refresh interval" = "Refresh interval";

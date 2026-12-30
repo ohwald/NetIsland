@@ -9,7 +9,7 @@
 # carry PrivacyInfo.xcprivacy.
 #
 # Usage: tools/build_store.sh [--pkg]
-#   VERSION=0.7                 marketing version (default 0.1)
+#   VERSION=0.6.1               marketing version (default 0.1)
 #   NI_APP_DIR=…                bundle destination (default .build/store)
 #   MAS_SIGN_IDENTITY=…         app signing identity. Default: the first
 #                               "Apple Distribution" certificate in the

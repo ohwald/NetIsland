@@ -363,7 +363,7 @@ code {
 .di-camera.is-large { width: 14px; height: 14px; }
 .di-word { font-weight: 600; }
 
-/* The expanded island card: big speeds, pills, chart, session, route. */
+/* The expanded Dynamic Island: big speeds, pills, chart, session, route. */
 .di-card {
   width: min(376px, calc(100% - 2rem));
   margin: 1rem auto 0;
@@ -653,7 +653,9 @@ code {
 .notice-defaults { margin: 1rem 0 0; font-size: 0.9rem; color: var(--ink-muted); max-inline-size: 56ch; }
 .notices-menubar { margin: 0; display: grid; gap: 0.5rem; align-content: center; }
 .notices-menubar img {
-  width: 100%;
+  width: auto;
+  max-width: 100%;
+  height: auto;
   border-radius: 8px;
   border: 1px solid var(--hairline);
   background: var(--hw-bg);
