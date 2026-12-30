@@ -18,19 +18,24 @@ public struct UpdateManifest: Codable, Sendable, Equatable {
     public var sha256: String
     /// The zip's https URL; must sit on the feed's own host.
     public var url: String
-    /// Display-only release notes — deliberately outside the signature.
+    /// Release notes for the update UI. When `notesSignature` is present the
+    /// bytes are covered by a second Ed25519 signature; older published
+    /// manifests without that field stay valid (notes are best-effort).
     public var notes: String?
+    /// Optional base64 Ed25519 signature over `canonicalNotesPayload()`.
+    public var notesSignature: String?
     /// base64 Ed25519 signature over canonicalPayload().
     public var signature: String
 
     public init(format: Int, version: String, build: Int, sha256: String,
-                url: String, notes: String?, signature: String) {
+                url: String, notes: String?, notesSignature: String? = nil, signature: String) {
         self.format = format
         self.version = version
         self.build = build
         self.sha256 = sha256
         self.url = url
         self.notes = notes
+        self.notesSignature = notesSignature
         self.signature = signature
     }
 
@@ -40,6 +45,13 @@ public struct UpdateManifest: Codable, Sendable, Equatable {
     /// the same string with printf — keep both in lockstep.
     public func canonicalPayload() -> String {
         "netisland-update v1\nversion:\(version)\nbuild:\(build)\nsha256:\(sha256)\nurl:\(url)"
+    }
+
+    /// The exact bytes signed for release notes. Lockstep with
+    /// tools/sign_update.sh (`netisland-update-notes v1`).
+    public func canonicalNotesPayload() -> String? {
+        guard let notes else { return nil }
+        return "netisland-update-notes v1\n\(notes)"
     }
 
     // MARK: Verify
@@ -72,7 +84,23 @@ public struct UpdateManifest: Codable, Sendable, Equatable {
         guard keys.contains(where: { $0.isValidSignature(signature, for: payload) }) else {
             throw ManifestError.badSignature
         }
+        try verifyNotesSignature(manifest, keys: keys)
         return manifest
+    }
+
+    /// When a manifest ships `notesSignature`, the notes must match; legacy
+    /// manifests without it keep today's behavior.
+    private static func verifyNotesSignature(_ manifest: UpdateManifest,
+                                             keys: [Curve25519.Signing.PublicKey]) throws {
+        guard manifest.notes != nil else { return }
+        guard let notesSignature = manifest.notesSignature else { return }
+        guard let payload = manifest.canonicalNotesPayload(),
+              let signature = Data(base64Encoded: notesSignature), signature.count == 64 else {
+            throw ManifestError.badSignature
+        }
+        guard keys.contains(where: { $0.isValidSignature(signature, for: Data(payload.utf8)) }) else {
+            throw ManifestError.badSignature
+        }
     }
 
     private static func isValid(_ manifest: UpdateManifest) -> Bool {

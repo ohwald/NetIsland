@@ -3,6 +3,24 @@ import Testing
 @testable import NetIslandKit
 
 @Suite struct DiagnosticsReportTests {
+    @Test func scrubsUsernamesWithSpacesQuotesAndNonASCII() {
+        #expect(DiagnosticsContext.scrubPaths("/Users/John Smith/Library/Logs") == "~/Library/Logs")
+        #expect(DiagnosticsContext.scrubPaths("/Users/O'Brien/Desktop/x") == "~/Desktop/x")
+        #expect(DiagnosticsContext.scrubPaths("/Users/张三/Documents") == "~/Documents")
+        #expect(!DiagnosticsContext.scrubPaths("/Users/John Smith/x").contains("John"))
+        #expect(!DiagnosticsContext.scrubPaths("/Users/O'Brien/x").contains("Brien"))
+    }
+
+    @Test func scrubsVarRootStyleHomePaths() {
+        #expect(DiagnosticsContext.scrubPaths("/private/var/root/Applications/NetIsland.app")
+            == "~/Applications/NetIsland.app")
+        #expect(DiagnosticsContext.scrubPaths("/var/root/Library/Logs") == "~/Library/Logs")
+    }
+
+    @Test func scrubsPathsInJSONWithoutEatingClosingQuotes() {
+        #expect(DiagnosticsContext.scrubPaths(#""path":"/Users/bob""#) == #""path":"~""#)
+    }
+
     @Test func scrubsUserHomePathsWithoutTouchingSystemPaths() {
         let raw = #"{"thread":"/Users/alice/Library/App","other":"/usr/bin/ditto","json":"/Users/bob"}"#
         let scrubbed = DiagnosticsContext.scrubPaths(raw)

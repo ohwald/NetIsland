@@ -18,7 +18,14 @@ import Testing
                                       url: releaseURL, notes: "Faster island.", signature: "")
         let payload = Data(manifest.canonicalPayload().utf8)
         manifest.signature = try privateKey.signature(for: payload).base64EncodedString()
+        try signNotesIfPresent(&manifest)
         return manifest
+    }
+
+    private func signNotesIfPresent(_ manifest: inout UpdateManifest) throws {
+        guard let notesPayload = manifest.canonicalNotesPayload() else { return }
+        manifest.notesSignature = try privateKey.signature(
+            for: Data(notesPayload.utf8)).base64EncodedString()
     }
 
     private var selfKey: Curve25519.Signing.PublicKey {
@@ -52,10 +59,25 @@ import Testing
         #expect(throws: UpdateManifest.ManifestError.self) { try decode(manifest) }
     }
 
-    @Test func notesAreOutsideTheSignature() throws {
+    @Test func legacyManifestAllowsUnsignedNotes() throws {
         var manifest = try signedManifest()
+        manifest.notesSignature = nil
         manifest.notes = "Rewritten display-only notes."
         #expect(try decode(manifest).notes == "Rewritten display-only notes.")
+    }
+
+    @Test func signedNotesRejectTampering() throws {
+        var manifest = try signedManifest()
+        manifest.notes = "Malicious notes."
+        #expect(throws: UpdateManifest.ManifestError.self) { try decode(manifest) }
+    }
+
+    @Test func notesSignatureUsesTheShellFormat() throws {
+        var manifest = try signedManifest()
+        manifest.notesSignature = nil
+        #expect(manifest.canonicalNotesPayload() == "netisland-update-notes v1\nFaster island.")
+        try signNotesIfPresent(&manifest)
+        #expect(try decode(manifest).notes == "Faster island.")
     }
 
     @Test func foreignKeyIsRefused() throws {
@@ -255,7 +277,8 @@ import Testing
         let offer = UpdateOffer(version: "9.9.9", build: 202612239999, zipURL: fixture.zip,
                                 sha256: hash, notes: nil)
         await #expect(throws: UpdateError.self) {
-            _ = try await UpdateInstaller.install(offer, runningBundle: running, bundleID: fixture.bundleID)
+            _ = try await UpdateInstaller.install(offer, runningBundle: running, bundleID: fixture.bundleID,
+                                                  assessGatekeeper: { _ in })
         }
         #expect(!FileManager.default.fileExists(atPath: running.appendingPathComponent("Contents/Info.plist").path))
     }
@@ -281,7 +304,8 @@ import Testing
         let offer = UpdateOffer(version: "9.9.9", build: 202612230000, zipURL: fixture.zip,
                                 sha256: hash, notes: nil)
         let installed = try await UpdateInstaller.install(offer, runningBundle: running,
-                                                          bundleID: fixture.bundleID)
+                                                          bundleID: fixture.bundleID,
+                                                          assessGatekeeper: { _ in })
         #expect(installed.path == running.path)
         #expect(!FileManager.default.fileExists(atPath: running.appendingPathComponent("old-marker").path))
         #expect(FileManager.default.fileExists(atPath: installed.appendingPathComponent("Contents/Info.plist").path))
@@ -324,7 +348,8 @@ import Testing
         // This copy carries a team; the update claims another one.
         await #expect(throws: UpdateError.differentDeveloper) {
             _ = try await UpdateInstaller.install(offer, runningBundle: running, bundleID: fixture.bundleID,
-                                                  teamIdentifier: { $0 == running ? "TEAM1" : "TEAM2" })
+                                                  teamIdentifier: { $0 == running ? "TEAM1" : "TEAM2" },
+                                                  assessGatekeeper: { _ in })
         }
         #expect(FileManager.default.fileExists(atPath: running.appendingPathComponent("old-marker").path))
         // A staging failure must not leave litter beside the copy either.
@@ -336,7 +361,8 @@ import Testing
         // The same team on both sides installs.
         let installed = try await UpdateInstaller.install(offer, runningBundle: running,
                                                           bundleID: fixture.bundleID,
-                                                          teamIdentifier: { _ in "TEAM1" })
+                                                          teamIdentifier: { _ in "TEAM1" },
+                                                          assessGatekeeper: { _ in })
         #expect(!FileManager.default.fileExists(atPath: installed.appendingPathComponent("old-marker").path))
     }
 }

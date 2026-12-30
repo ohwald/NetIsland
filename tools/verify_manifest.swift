@@ -45,4 +45,13 @@ let payload = Data("netisland-update v1\nversion:\(version)\nbuild:\(build)\nsha
 guard signature.count == 64, keys.contains(where: { $0.isValidSignature(signature, for: payload) }) else {
     fail("the signature does not verify against the \(keys.count) compiled key(s)")
 }
+if let notes = manifest["notes"] as? String, !notes.isEmpty,
+   let notesSigText = manifest["notesSignature"] as? String,
+   let notesSig = Data(base64Encoded: notesSigText) {
+    let notesPayload = Data("netisland-update-notes v1\n\(notes)".utf8)
+    guard notesSig.count == 64,
+          keys.contains(where: { $0.isValidSignature(notesSig, for: notesPayload) }) else {
+        fail("the notes signature does not verify")
+    }
+}
 print("OK latest.json: version \(version), build \(build); signature verifies against \(keys.count) compiled key(s)")

@@ -20,7 +20,9 @@ An install happens only when ALL of these hold:
 
 1. The manifest's Ed25519 signature verifies against the compiled public
    key. Everything that decides an install (version, build, hash, URL) is
-   inside the signature; release notes are display-only.
+   inside that signature. Release notes are covered by an optional second
+   signature (`notesSignature`) when present; manifests published before
+   that field existed (for example v0.6.1) remain valid with unsigned notes.
 2. The manifest format is known (`format: 1`), so old apps refuse manifest
    shapes they cannot judge.
 3. The release URL is https **on the feed's own host** — a leaked signing
@@ -28,7 +30,9 @@ An install happens only when ALL of these hold:
    Security refuses plain http regardless).
 4. The downloaded zip's SHA-256 matches the signed manifest byte for byte.
 5. The unpacked bundle is named NetIsland.app, carries our bundle ID, and
-   passes `codesign --verify --strict`.
+   passes `codesign --verify --strict`. When the running copy carries a Team
+   Identifier, the staged bundle must also pass Gatekeeper (`spctl -a -t
+   execute`).
 6. The swap is a same-volume atomic rename beside the running app, and only
    a strictly newer version is ever offered — no rollback, no replay.
 7. Once the running copy carries a Team Identifier, the update has to carry

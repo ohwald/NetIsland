@@ -67,8 +67,17 @@
   let currentEdge = 'fullscreen';
   function renderEdge() {
     const [title, desc] = COPY.edges[lang][currentEdge];
-    $('edge-panel').innerHTML = `<p class="edge-cause"><strong>${title}</strong></p>
-      <p class="edge-fix">${desc}</p>`;
+    const panel = $('edge-panel');
+    panel.replaceChildren();
+    const cause = document.createElement('p');
+    cause.className = 'edge-cause';
+    const strong = document.createElement('strong');
+    strong.textContent = title;
+    cause.appendChild(strong);
+    const fix = document.createElement('p');
+    fix.className = 'edge-fix';
+    fix.textContent = desc;
+    panel.append(cause, fix);
     document.querySelectorAll('[data-edge]').forEach((btn) => {
       const on = btn.dataset.edge === currentEdge;
       btn.classList.toggle('is-active', on);
@@ -85,21 +94,34 @@
     const labels = lang === 'en'
       ? ['Reset totals', 'Confirm', 'Cancel']
       : ['清零', '确认清零', '取消'];
+    box.replaceChildren();
     if (!confirming) {
-      box.innerHTML = `<button type="button" class="inline-action" id="wb-reset-btn">${labels[0]}</button>`;
-      $('wb-reset-btn').addEventListener('click', () => renderResetBox(true));
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'inline-action';
+      btn.id = 'wb-reset-btn';
+      btn.textContent = labels[0];
+      box.appendChild(btn);
+      btn.addEventListener('click', () => renderResetBox(true));
       return;
     }
-    box.innerHTML = `
-      <button type="button" class="inline-action is-danger" id="wb-confirm-reset">${labels[1]}</button>
-      <button type="button" class="inline-action" id="wb-cancel-reset">${labels[2]}</button>
-    `;
-    $('wb-confirm-reset').addEventListener('click', () => {
+    const confirm = document.createElement('button');
+    confirm.type = 'button';
+    confirm.className = 'inline-action is-danger';
+    confirm.id = 'wb-confirm-reset';
+    confirm.textContent = labels[1];
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'inline-action';
+    cancel.id = 'wb-cancel-reset';
+    cancel.textContent = labels[2];
+    box.append(confirm, cancel);
+    confirm.addEventListener('click', () => {
       totalsZeroed = true;
       renderWorkbench();
       renderResetBox(false);
     });
-    $('wb-cancel-reset').addEventListener('click', () => renderResetBox(false));
+    cancel.addEventListener('click', () => renderResetBox(false));
   }
 
   function renderWorkbench() {

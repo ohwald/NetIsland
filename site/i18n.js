@@ -397,7 +397,10 @@
 
     document.querySelectorAll('[data-i18n]').forEach(function (el) {
       var v = d[el.getAttribute('data-i18n')];
-      if (v !== undefined) el.innerHTML = v;
+      if (v === undefined) return;
+      // Static catalog strings only; use textContent unless markup is required.
+      if (v.indexOf('<') === -1) el.textContent = v;
+      else el.innerHTML = v;
     });
     document.querySelectorAll('[data-i18n-alt]').forEach(function (el) {
       var v = d[el.getAttribute('data-i18n-alt')];

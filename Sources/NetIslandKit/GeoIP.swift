@@ -61,9 +61,13 @@ public enum GeoIP {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 5
         let (data, response) = try await ephemeralSession.data(for: request)
+        guard let finalURL = response.url, finalURL.scheme?.lowercased() == "https" else {
+            throw URLError(.unsupportedURL)
+        }
         if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             throw URLError(.badServerResponse)
         }
+        try throwIfOverLimit(data.count, limit: NetworkByteLimit.geoIP)
         return try parse(data)
     }
 
@@ -77,9 +81,13 @@ public enum GeoIP {
         guard let (data, response) = try? await ephemeralSession.data(for: request) else {
             return nil
         }
+        guard let finalURL = response.url, finalURL.scheme?.lowercased() == "https" else {
+            return nil
+        }
         if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             return nil
         }
+        guard data.count <= NetworkByteLimit.geoIP else { return nil }
         return parseCountryCode(data)
     }
 

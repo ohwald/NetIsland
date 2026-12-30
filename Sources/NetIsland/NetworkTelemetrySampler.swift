@@ -256,6 +256,32 @@ actor NetworkTelemetrySampler {
 
     // MARK: - Subprocess & probes (nonisolated static)
 
+    private static let nettopTimeoutSeconds: TimeInterval = 15
+
+    /// Thread-safe stdout accumulation for the `nettop` child process.
+    private final class NettopOutputCollector: @unchecked Sendable {
+        private let lock = OSAllocatedUnfairLock(initialState: (Data(), false))
+
+        func append(_ chunk: Data) {
+            lock.withLock { state in
+                state.0.append(chunk)
+                if state.0.count > NetworkByteLimit.nettopSample { state.1 = true }
+            }
+        }
+
+        func markFailed() {
+            lock.withLock { state in state.1 = true }
+        }
+
+        func failed() -> Bool {
+            lock.withLock { state in state.1 }
+        }
+
+        func snapshot() -> (Data, Bool) {
+            lock.withLock { state in state }
+        }
+    }
+
     private static func runNettop() -> String? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/nettop")
@@ -263,15 +289,44 @@ actor NetworkTelemetrySampler {
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
+        let handle = pipe.fileHandleForReading
+        let collector = NettopOutputCollector()
+
         do {
             try process.run()
         } catch {
             return nil
         }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+
+        let readerFinished = DispatchSemaphore(value: 0)
+        let reader = Thread {
+            defer { readerFinished.signal() }
+            while true {
+                let chunk: Data
+                do { chunk = try handle.read(upToCount: 65_536) ?? Data() }
+                catch { collector.markFailed(); break }
+                if chunk.isEmpty { break }
+                collector.append(chunk)
+                if collector.failed() { break }
+            }
+        }
+        reader.start()
+
+        let deadline = Date().addingTimeInterval(nettopTimeoutSeconds)
+        while process.isRunning && Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        if process.isRunning {
+            process.terminate()
+        }
+        _ = readerFinished.wait(timeout: .now() + 2)
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { return nil }
-        return String(data: data, encoding: .utf8)
+        try? handle.close()
+
+        let (collected, readFailed) = collector.snapshot()
+        let tooBig = readFailed || collected.count > NetworkByteLimit.nettopSample
+        guard process.terminationStatus == 0, !tooBig else { return nil }
+        return String(data: collected, encoding: .utf8)
     }
 
     private static func tcpConnectMs(host: String, port: UInt16, timeoutSeconds: Double) async -> Int? {

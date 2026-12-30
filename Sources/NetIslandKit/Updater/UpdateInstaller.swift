@@ -16,12 +16,19 @@ public enum UpdateInstaller {
         let (location, response) = try await session.download(from: offer.zipURL)
         if offer.zipURL.scheme != "file" {
             guard response.url?.scheme == "https" else { throw UpdateError.insecureRelease }
+            if let http = response as? HTTPURLResponse, http.expectedContentLength > 0 {
+                try throwIfOverLimit(Int(http.expectedContentLength), limit: NetworkByteLimit.updateArchive)
+            }
         }
         let zip = FileManager.default.temporaryDirectory
             .appendingPathComponent("NetIsland-update-\(UUID().uuidString).zip")
         do {
             try? FileManager.default.removeItem(at: zip)
             try FileManager.default.moveItem(at: location, to: zip)
+            if offer.zipURL.scheme != "file" {
+                let bytes = try zip.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                try throwIfOverLimit(bytes, limit: NetworkByteLimit.updateArchive)
+            }
             let hash = try sha256Hex(of: zip)
             guard hash == offer.sha256.lowercased() else { throw UpdateError.hashMismatch }
             return zip
@@ -76,7 +83,8 @@ public enum UpdateInstaller {
     public static func install(_ offer: UpdateOffer,
                                runningBundle: URL = Bundle.main.bundleURL,
                                bundleID: String = Bundle.main.bundleIdentifier ?? "",
-                               teamIdentifier: @Sendable (URL) -> String? = UpdateInstaller.teamIdentifier(of:))
+                               teamIdentifier: @Sendable (URL) -> String? = UpdateInstaller.teamIdentifier(of:),
+                               assessGatekeeper: @Sendable (URL) throws -> Void = UpdateInstaller.assessGatekeeper)
         async throws -> URL {
         guard runningBundle.pathExtension == "app" else { throw UpdateError.notAppBundle }
         // A quarantined copy launched from Downloads runs App Translocated
@@ -108,6 +116,11 @@ public enum UpdateInstaller {
         guard sameDeveloper(running: teamIdentifier(runningBundle), staged: teamIdentifier(staged)) else {
             throw UpdateError.differentDeveloper
         }
+        // Production Developer ID builds are notarized; ad-hoc/local copies
+        // have no team to enforce against and skip this check.
+        if teamIdentifier(runningBundle) != nil {
+            try assessGatekeeper(staged)
+        }
         do {
             guard let replaced = try FileManager.default.replaceItemAt(runningBundle, withItemAt: staged) else {
                 throw UpdateError.replaceFailed
@@ -138,6 +151,16 @@ public enum UpdateInstaller {
         }
         let team = line.dropFirst("TeamIdentifier=".count).trimmingCharacters(in: .whitespaces)
         return (team.isEmpty || team == "not set") ? nil : team
+    }
+
+    /// Gatekeeper assessment for a staged app (`spctl -a -t execute`).
+    public static func assessGatekeeper(_ app: URL) throws {
+        do {
+            try run("/usr/sbin/spctl", ["-a", "-t", "execute", app.path])
+        } catch let error as UpdateError {
+            if case .toolFailed(tool: "spctl", _) = error { throw UpdateError.notNotarized }
+            throw error
+        }
     }
 
     /// Runs a tool with an argument array — never a shell.

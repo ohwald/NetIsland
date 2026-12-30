@@ -5,6 +5,22 @@ All notable changes to NetIsland are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+- Diagnostics path scrubbing now collapses full `/Users/<name>` segments
+  (usernames with spaces, quotes, or non-ASCII) and the process home
+  directory via `NSHomeDirectory()`, so usernames do not leak into issue
+  bodies or shared crash archives.
+- Update manifests can carry an optional `notesSignature` so release notes
+  are Ed25519-covered without invalidating already-published `latest.json`
+  files; `tools/sign_update.sh` signs notes on new releases.
+- The self-updater refuses oversize manifests, GeoIP bodies, and release
+  zips; GeoIP responses must stay on HTTPS after redirects; staged updates
+  from Developer ID builds pass `spctl` before replacement; `nettop` samples
+  time out and cap stdout size.
+- CI/GitHub Pages workflows declare minimal `permissions`; the static site
+  sends a Content-Security-Policy and prefers `textContent` over `innerHTML`
+  where markup is not required.
+
 ### Changed
 - README, the site, the string catalogs, the bug-report form, and
   `docs/APP-STORE.md` now describe the 0.6.1 capsule, its panel, and
