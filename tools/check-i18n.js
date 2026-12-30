@@ -19,7 +19,14 @@ for (const m of html.matchAll(/data-i18n-alt="([^"]+)"/g)) altKeys.add(m[1]);
 function makeEnv(saved) {
   const els = [];
   for (const key of textKeys) {
-    els.push({ key, alt: false, innerHTML: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute() { return this.key; } });
+    els.push({
+      key, alt: false, innerHTML: '', _text: '',
+      get textContent() { return this._text; },
+      set textContent(v) { this._text = v; },
+      attrs: {},
+      setAttribute(k, v) { this.attrs[k] = v; },
+      getAttribute() { return this.key; },
+    });
   }
   for (const key of altKeys) {
     els.push({ key, alt: true, innerHTML: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute() { return this.key; } });
@@ -50,7 +57,7 @@ function makeEnv(saved) {
 function value(env, key) {
   const e = env.els.find(x => x.key === key);
   if (!e) return null;
-  return e.alt ? e.attrs.alt : e.innerHTML;
+  return e.alt ? e.attrs.alt : (e._text || e.innerHTML);
 }
 
 let failed = 0;

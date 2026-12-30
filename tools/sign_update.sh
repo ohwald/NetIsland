@@ -75,16 +75,30 @@ printf 'netisland-update v1\nversion:%s\nbuild:%s\nsha256:%s\nurl:%s/NetIsland-%
 openssl pkeyutl -sign -inkey "$key" -rawin -in "$payload" -out "$work/signature.bin"
 sig=$(openssl base64 -A -in "$work/signature.bin")
 
+notes_sig=""
+if [[ -n "$notes" ]]; then
+  notes_payload="$work/notes-payload.txt"
+  printf 'netisland-update-notes v1\n%s' "$notes" > "$notes_payload"
+  openssl pkeyutl -sign -inkey "$key" -rawin -in "$notes_payload" -out "$work/notes-signature.bin"
+  notes_sig=$(openssl base64 -A -in "$work/notes-signature.bin")
+fi
+
 # Self-check: what we just signed must verify against the key's public half.
 openssl pkey -in "$key" -pubout -out "$work/pub.pem"
 openssl pkeyutl -verify -pubin -inkey "$work/pub.pem" -rawin -in "$payload" \
   -sigfile "$work/signature.bin" >/dev/null
+if [[ -n "$notes" ]]; then
+  openssl pkeyutl -verify -pubin -inkey "$work/pub.pem" -rawin -in "$work/notes-payload.txt" \
+    -sigfile "$work/notes-signature.bin" >/dev/null
+fi
 
 jq -n --arg version "$version" --argjson build "$installed_build" \
       --arg sha256 "$sha" --arg url "$feed_dir/NetIsland-$version.zip" \
-      --arg notes "$notes" --arg signature "$sig" \
+      --arg notes "$notes" --arg signature "$sig" --arg notes_signature "$notes_sig" \
       '{format: 1, version: $version, build: $build, sha256: $sha256, url: $url,
-        notes: (if $notes == "" then null else $notes end), signature: $signature}' \
+        notes: (if $notes == "" then null else $notes end),
+        notesSignature: (if $notes_signature == "" then null else $notes_signature end),
+        signature: $signature}' \
   > "$staging/latest.json"
 
 echo "signed  $zip"

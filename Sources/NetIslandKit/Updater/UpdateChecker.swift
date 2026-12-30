@@ -40,6 +40,9 @@ public enum UpdateError: Error, Equatable, Sendable, LocalizedError {
     case versionMismatch
     case differentDeveloper
     case translocated
+    case feedTooLarge
+    case releaseTooLarge
+    case notNotarized
 
     public var errorDescription: String? {
         switch self {
@@ -75,6 +78,12 @@ public enum UpdateError: Error, Equatable, Sendable, LocalizedError {
             return "The downloaded app is signed by a different developer than this copy."
         case .translocated:
             return "This copy runs from a temporary App Translocation path. Move NetIsland to your Applications folder, relaunch, and update again."
+        case .feedTooLarge:
+            return "The update feed returned more data than expected."
+        case .releaseTooLarge:
+            return "The downloaded release is larger than expected."
+        case .notNotarized:
+            return "The downloaded app is not accepted by Gatekeeper."
         }
     }
 }
@@ -120,6 +129,7 @@ public struct UpdateChecker: Sendable {
         guard let finalURL = response.url, finalURL.scheme == "https",
               let http = response as? HTTPURLResponse else { throw UpdateError.insecureFeed }
         guard http.statusCode == 200 else { throw UpdateError.feedStatus(http.statusCode) }
+        try throwIfOverLimit(data.count, limit: NetworkByteLimit.updateManifest)
         let manifest = try UpdateManifest.decode(data, keys: keys)
         return try Self.evaluate(manifest, feedURL: feedURL,
                                  currentVersion: currentVersion, currentBuild: currentBuild)

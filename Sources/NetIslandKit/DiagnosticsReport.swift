@@ -40,13 +40,28 @@ public struct DiagnosticsContext: Sendable, Equatable {
                                   lastExitUnexpected: lastExitUnexpected)
     }
 
-    /// Replaces `/Users/<name>` prefixes with `~` so local usernames are not
+    /// Replaces home-directory prefixes with `~` so local usernames are not
     /// pasted into public issues or packed into shared archives. Leaves
     /// `/usr`, `/System` and relative paths alone.
     public static func scrubPaths(_ text: String) -> String {
-        guard let regex = try? NSRegularExpression(pattern: #"/Users/[^/\s"']+"#) else { return text }
-        let range = NSRange(text.startIndex..., in: text)
-        return regex.stringByReplacingMatches(in: text, options: [], range: range, withTemplate: "~")
+        var result = text
+        let home = NSHomeDirectory()
+        if !home.isEmpty {
+            result = result.replacingOccurrences(of: home, with: "~")
+            // Crash reports sometimes omit `/private` while `NSHomeDirectory()` keeps it.
+            if home.hasPrefix("/private") {
+                let sansPrivate = String(home.dropFirst("/private".count))
+                result = result.replacingOccurrences(of: sansPrivate, with: "~")
+            }
+        }
+        for rootHome in ["/private/var/root", "/var/root"] {
+            result = result.replacingOccurrences(of: rootHome, with: "~")
+        }
+        // Any other `/Users/<name>` segment (usernames may contain spaces,
+        // quotes, or non-ASCII); match through the next slash only.
+        guard let regex = try? NSRegularExpression(pattern: #"/Users/[^/]+"#) else { return result }
+        let range = NSRange(result.startIndex..., in: result)
+        return regex.stringByReplacingMatches(in: result, options: [], range: range, withTemplate: "~")
     }
 
     /// Keys of a macOS crash report (`.ips`) whose values identify the Mac,

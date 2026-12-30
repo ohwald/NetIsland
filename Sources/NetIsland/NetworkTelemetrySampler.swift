@@ -256,6 +256,8 @@ actor NetworkTelemetrySampler {
 
     // MARK: - Subprocess & probes (nonisolated static)
 
+    private static let nettopTimeoutSeconds: TimeInterval = 15
+
     private static func runNettop() -> String? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/nettop")
@@ -263,15 +265,48 @@ actor NetworkTelemetrySampler {
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
+        let handle = pipe.fileHandleForReading
+        var collected = Data()
+        let readLock = NSLock()
+        var readError = false
+
         do {
             try process.run()
         } catch {
             return nil
         }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+
+        let reader = Thread {
+            while true {
+                let chunk: Data
+                do { chunk = try handle.read(upToCount: 65_536) ?? Data() }
+                catch { readLock.withLock { readError = true }; break }
+                if chunk.isEmpty { break }
+                readLock.withLock {
+                    collected.append(chunk)
+                    if collected.count > NetworkByteLimit.nettopSample {
+                        readError = true
+                    }
+                }
+                if readError { break }
+            }
+        }
+        reader.start()
+
+        let deadline = Date().addingTimeInterval(nettopTimeoutSeconds)
+        while process.isRunning && Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        if process.isRunning {
+            process.terminate()
+        }
+        reader.join()
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { return nil }
-        return String(data: data, encoding: .utf8)
+        try? handle.close()
+
+        let tooBig = readLock.withLock { readError || collected.count > NetworkByteLimit.nettopSample }
+        guard process.terminationStatus == 0, !tooBig else { return nil }
+        return String(data: collected, encoding: .utf8)
     }
 
     private static func tcpConnectMs(host: String, port: UInt16, timeoutSeconds: Double) async -> Int? {
