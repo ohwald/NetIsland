@@ -17,6 +17,10 @@ import Testing
         #expect(DiagnosticsContext.scrubPaths("/var/root/Library/Logs") == "~/Library/Logs")
     }
 
+    @Test func scrubsPathsInJSONWithoutEatingClosingQuotes() {
+        #expect(DiagnosticsContext.scrubPaths(#""path":"/Users/bob""#) == #""path":"~""#)
+    }
+
     @Test func scrubsUserHomePathsWithoutTouchingSystemPaths() {
         let raw = #"{"thread":"/Users/alice/Library/App","other":"/usr/bin/ditto","json":"/Users/bob"}"#
         let scrubbed = DiagnosticsContext.scrubPaths(raw)

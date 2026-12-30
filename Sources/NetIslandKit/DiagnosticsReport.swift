@@ -57,9 +57,10 @@ public struct DiagnosticsContext: Sendable, Equatable {
         for rootHome in ["/private/var/root", "/var/root"] {
             result = result.replacingOccurrences(of: rootHome, with: "~")
         }
-        // Any other `/Users/<name>` segment (usernames may contain spaces,
-        // quotes, or non-ASCII); match through the next slash only.
-        guard let regex = try? NSRegularExpression(pattern: #"/Users/[^/]+"#) else { return result }
+        // Any other `/Users/<name>` path prefix: the segment may contain
+        // spaces, apostrophes, or non-ASCII, but stops at `/` or `"` so JSON
+        // and other quoted text keep their closing delimiters.
+        guard let regex = try? NSRegularExpression(pattern: #"/Users/[^/"]+"#) else { return result }
         let range = NSRange(result.startIndex..., in: result)
         return regex.stringByReplacingMatches(in: result, options: [], range: range, withTemplate: "~")
     }
