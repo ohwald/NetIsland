@@ -785,6 +785,19 @@ enum SelfTest {
                     let afterCrash = DiagnosticsSupport.markSessionStart(defaults: isolated)
                     check("feedback E2E: missing clean-exit marker reports unexpected previous exit",
                           afterCrash && DiagnosticsSupport.lastExitWasUnexpected())
+                    // A second instance must not treat the running copy's
+                    // in-flight sentinel as a crash, and must not mark that
+                    // copy clean when the second instance quits.
+                    DiagnosticsSupport.markCleanExit(defaults: isolated)
+                    _ = DiagnosticsSupport.markSessionStart(defaults: isolated)
+                    let secondInstance = DiagnosticsSupport.markSessionStart(
+                        defaults: isolated, otherInstanceRunning: true)
+                    check("feedback E2E: a second instance does not report an unexpected exit",
+                          !secondInstance && !DiagnosticsSupport.lastExitWasUnexpected())
+                    DiagnosticsSupport.markCleanExit(defaults: isolated, otherInstanceRunning: true)
+                    check("feedback E2E: a second instance quitting leaves the running copy marked dirty",
+                          isolated.object(forKey: "sessionCleanExit") != nil
+                              && !isolated.bool(forKey: "sessionCleanExit"))
                     // Restore clean cached flag so selftest leaves clean state
                     DiagnosticsSupport.markCleanExit(defaults: isolated)
                     _ = DiagnosticsSupport.markSessionStart(defaults: isolated)

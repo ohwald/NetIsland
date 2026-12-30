@@ -58,6 +58,16 @@ import Testing
                                          lastExitUnexpected: true)
         #expect(crashed.issueBody().contains("Previous session exited cleanly: No (crashed or force-quit)"))
         #expect(crashed.issueBody().contains("2 (NetIsland-1.ips, NetIsland-2.ips)"))
+        #expect(clean.issueBody(chineseGuidance: false).contains("Describe what you expected"))
+        #expect(clean.issueBody(chineseGuidance: false).contains("Nothing is uploaded automatically"))
+
+        let chinese = clean.issueBody(chineseGuidance: true)
+        #expect(chinese.contains("Previous session exited cleanly: Yes"))
+        #expect(chinese.contains("App version: 0.6 (20261226)"))
+        #expect(chinese.contains("请描述你期望发生什么"))
+        #expect(chinese.contains("不会自动上传"))
+        #expect(DiagnosticsContext.prefersChineseGuidance(languages: ["zh-Hans-CN", "en"]))
+        #expect(!DiagnosticsContext.prefersChineseGuidance(languages: ["en-US", "zh-Hans"]))
 
         // File URLs with /Users/<name> must also scrub cleanly.
         let fileURLRaw = "file:///Users/alice/Desktop/NetIsland.app"

@@ -11,6 +11,17 @@ All notable changes to NetIsland are documented here. The format follows
   macOS 27.3. Unused Settings screenshots and Dynamic Island spec drawings
   that still showed the old notch surfaces are removed from `site/shots/`.
 
+### Fixed
+- Settings > More > Updates now shows, in the page itself, that diagnostics
+  stay on this Mac and that Report a Problem opens a public GitHub issue.
+  The bug-report form, README, and contributing notes point at that path.
+  English and Chinese copy for a dirty last session and for the Wi-Fi
+  Location prompt now match, and a Chinese system locale gets Chinese
+  instructions in the pre-filled issue. The site no longer reads as if the
+  local traffic breakdown were off by default. A second launch no longer
+  reports that the last session crashed while the first copy is still
+  running.
+
 ## [0.6.1] - 2026-12-30
 
 NetIsland is now the Live Activity capsule in the menu bar and nothing else.

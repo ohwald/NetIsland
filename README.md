@@ -49,6 +49,7 @@ Releases are cut with `tools/release.sh`. It stops unless Apple has notarized th
 - It stays: the capsule is replaced a quarter of an hour before the system's eight-hour limit ends it, and comes back when the system loses it. macOS refuses a capsule asked for while the Mac is asleep, so after a night it is asked for again the moment you return. If you remove it twice in a row it stays away; Settings > Display brings it back.
 - `⌘,` opens Settings. Opening NetIsland again in Finder or Spotlight opens Settings too.
 - Settings: speed unit, refresh interval, which changes the capsule announces, accent and appearance, launch at login, local notifications, and the optional network services below.
+- **Export Diagnostics…** and **Report a Problem…** are in Settings > More > Updates. The same commands are in the app menu when a NetIsland window is focused. Diagnostics stay on this Mac until you attach them; Report a Problem opens a public GitHub issue in your browser.
 - Region refreshes when the network changes. Sampling pauses while a fullscreen app covers the capsule's display, and after a sleep.
 
 ## Privacy

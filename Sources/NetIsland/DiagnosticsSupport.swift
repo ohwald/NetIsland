@@ -14,10 +14,31 @@ enum DiagnosticsSupport {
     /// while the app is alive would always report an unexpected exit.
     private static var previousSessionUnexpected = false
 
+    /// True when another copy of this bundle is already running. A second
+    /// launch would otherwise see the first copy's in-flight `false` sentinel
+    /// and report a dirty exit that never happened.
+    static func otherInstanceIsRunning(
+        bundleIdentifier: String? = Bundle.main.bundleIdentifier
+    ) -> Bool {
+        guard let bundleIdentifier else { return false }
+        let pid = ProcessInfo.processInfo.processIdentifier
+        return NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
+            .contains { $0.processIdentifier != pid && !$0.isTerminated }
+    }
+
     /// Records process start and returns whether the previous session ended
     /// without going through normal termination. First launch reports false.
+    /// A second instance leaves the running copy's sentinel alone and reports
+    /// a clean previous exit.
     @discardableResult
-    static func markSessionStart(defaults: UserDefaults = .standard) -> Bool {
+    static func markSessionStart(
+        defaults: UserDefaults = .standard,
+        otherInstanceRunning: Bool = false
+    ) -> Bool {
+        if otherInstanceRunning {
+            previousSessionUnexpected = false
+            return false
+        }
         let hadPrevious = defaults.object(forKey: cleanExitKey) != nil
         let unexpected = hadPrevious && !defaults.bool(forKey: cleanExitKey)
         previousSessionUnexpected = unexpected
@@ -25,7 +46,12 @@ enum DiagnosticsSupport {
         return unexpected
     }
 
-    static func markCleanExit(defaults: UserDefaults = .standard) {
+    static func markCleanExit(
+        defaults: UserDefaults = .standard,
+        otherInstanceRunning: Bool = false
+    ) {
+        // A second instance quitting must not mark the still-running copy clean.
+        guard !otherInstanceRunning else { return }
         defaults.set(true, forKey: cleanExitKey)
     }
 

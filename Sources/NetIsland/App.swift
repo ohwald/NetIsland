@@ -116,7 +116,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         // Automation runs do not touch the user's session-exit marker.
         if !SelfTest.requested && !Snapshot.isActive {
-            DiagnosticsSupport.markSessionStart()
+            DiagnosticsSupport.markSessionStart(
+                otherInstanceRunning: DiagnosticsSupport.otherInstanceIsRunning()
+            )
         }
     }
 
@@ -142,7 +144,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {
         IslandModel.shared.flushUsageLedger()
-        if !SelfTest.requested && !Snapshot.isActive { DiagnosticsSupport.markCleanExit() }
+        if !SelfTest.requested && !Snapshot.isActive {
+            DiagnosticsSupport.markCleanExit(
+                otherInstanceRunning: DiagnosticsSupport.otherInstanceIsRunning()
+            )
+        }
         SystemIslandHook.deactivate?()
         if SelfTest.requested { exit(SelfTest.exitCode) }
     }

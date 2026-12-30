@@ -3,7 +3,7 @@ import NetIslandKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Support row inside Settings > Updates: local diagnostics export and
+/// Support row inside Settings > More > Updates: local diagnostics export and
 /// pre-filled GitHub issue link. Both act only on explicit clicks and upload
 /// nothing on their own. Shared with the menu item (Export Diagnostics, ⌥⌘R).
 struct SupportSettings: View {
@@ -11,7 +11,7 @@ struct SupportSettings: View {
 
     var body: some View {
         if DiagnosticsSupport.lastExitWasUnexpected() {
-            Text("Last session did not exit cleanly.")
+            Text("Last session did not exit cleanly. You can export diagnostics to include with a report.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -28,6 +28,10 @@ struct SupportSettings: View {
             }
             .help("Opens a pre-filled GitHub issue in your browser. Nothing is sent until you submit it.")
         }
+        Text("Diagnostics are saved on this Mac and never uploaded automatically. Report a Problem opens a public GitHub issue in your browser; a GitHub account is required, and nothing is sent until you submit. Drag in a diagnostics zip if you exported one.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         if let savedName {
             Text("Saved: \(savedName)")
                 .font(.caption)

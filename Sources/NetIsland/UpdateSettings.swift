@@ -2,7 +2,7 @@
 import NetIslandKit
 import SwiftUI
 
-/// Settings > Updates: the auto-check toggle, the running version, and the
+/// Settings > More > Updates: the auto-check toggle, the running version, and the
 /// check → download → restart flow, all inline. The state behind it lives
 /// in UpdateCenter, shared with the menu bar item and the launch check.
 struct UpdateSettings: View {

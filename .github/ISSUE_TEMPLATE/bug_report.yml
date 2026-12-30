@@ -11,7 +11,7 @@ body:
     id: version
     attributes:
       label: NetIsland version
-      description: In Settings > Updates, under "Version".
+      description: In Settings > More > Updates, under "Version".
       placeholder: "x.y"
     validations:
       required: true
@@ -64,7 +64,7 @@ body:
       value: |
         ### Attaching diagnostics
 
-        The app menu > **Export Diagnostics…** (⌥⌘R) saves a zip with your app version, macOS version and recent crash reports. Local user names and device identifiers are removed before the zip is written. Please still check attached files for anything personal, such as IP addresses, Wi-Fi network names or file paths, before uploading.
+        **Settings > More > Updates > Export Diagnostics…** saves a zip with your app version, macOS version and recent crash reports. The same command is in the app menu (⌥⌘R) when a NetIsland window is focused; the app has no Dock icon, so that menu is otherwise hidden. Local user names and device identifiers are removed before the zip is written. Please still check attached files for anything personal, such as IP addresses, Wi-Fi network names or file paths, before uploading. The zip stays on your Mac until you drag it into this issue.
   - type: checkboxes
     id: privacy-check
     attributes:

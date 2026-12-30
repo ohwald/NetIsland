@@ -95,9 +95,10 @@
 "Saved: %@" = "已保存：%@";
 "Export Diagnostics…" = "导出诊断报告…";
 "Report a Problem…" = "反馈问题…";
-"Last session did not exit cleanly." = "上次会话未正常退出，你可以导出诊断报告随反馈提供。";
+"Last session did not exit cleanly. You can export diagnostics to include with a report." = "上次会话未正常退出，你可以导出诊断报告随反馈提供。";
 "Prepared locally. Nothing is uploaded automatically." = "均在本机生成，不会自动上传。";
 "Opens a pre-filled GitHub issue in your browser. Nothing is sent until you submit it." = "在浏览器中打开预填好的 GitHub 反馈页面，你提交前不会发送任何内容。";
+"Diagnostics are saved on this Mac and never uploaded automatically. Report a Problem opens a public GitHub issue in your browser; a GitHub account is required, and nothing is sent until you submit. Drag in a diagnostics zip if you exported one." = "诊断报告保存在本机，不会自动上传。反馈问题会在浏览器中打开公开的 GitHub 议题页面，提交需要 GitHub 账号，你提交前不会发送任何内容。若已导出诊断压缩包，可把它拖进该页面。";
 "Could not export diagnostics" = "无法导出诊断报告";
 
 /* 提示与更新状态 */
@@ -193,7 +194,7 @@
 
 /* Wi-Fi 信号详情 */
 "Wi-Fi signal details" = "Wi-Fi 信号详情";
-"Off by default. Shows RSSI, channel, and link rate in the capsule's panel using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name." = "默认关闭。通过 CoreWLAN 在胶囊面板中显示信号强度、信道与协商速率；仅当你手动允许时才请求定位权限以显示 Wi-Fi 名称。";
+"Off by default. Shows RSSI, channel, and link rate in the capsule's panel using CoreWLAN. Only requests Location permission if you choose to show the Wi-Fi network name." = "默认关闭。通过 CoreWLAN 在胶囊面板中显示信号强度、信道与协商速率；仅当你选择显示 Wi-Fi 名称时才请求定位权限。";
 "Wi-Fi network name (SSID)" = "Wi-Fi 名称（SSID）";
 "Allow Location Access…" = "允许定位以显示名称…";
 "macOS requires Location permission to read the SSID. RSSI, channel, and link rate work without it." = "macOS 要求授予位置权限才能读取 Wi-Fi 名称；不授权也可正常显示信号、信道与速率。";

@@ -94,7 +94,7 @@
     'f_privacy_t': 'Private by default',
     'f_privacy_d': 'Zero third-party requests by default, no account, no analytics. Accessibility is never requested. Location Services is asked for only if you turn on the Wi-Fi network name; the app never reads your location. Usage history is one local file with one row per day.',
     'f_editions_t': 'Two editions',
-    'f_editions_d': 'The Mac App Store build is sandboxed and updates from the App Store; it has no self-updater and no network diagnostics sampler. The GitHub release is a Developer ID signed, Apple notarized zip: it adds the breakdowns (a local nettop sample) and the optional services, public IP and region, peer IP country, reverse DNS, and a latency probe, all off by default. Its self-updater checks at most once a day, and every update is verified against an Ed25519 signature compiled into the app.',
+    'f_editions_d': 'The Mac App Store build is sandboxed and updates from the App Store; it has no self-updater and no network diagnostics sampler. The GitHub release is a Developer ID signed, Apple notarized zip. It adds the breakdowns from a local nettop sample, which stay on by default. It also adds the optional services public IP and region, peer IP country, reverse DNS, and a latency probe, which are off by default. Its self-updater checks at most once a day, and every update is verified against an Ed25519 signature compiled into the app.',
 
     'p6_heading': 'Everyday macOS behavior',
     'p6_intro': 'What NetIsland does during everyday macOS moments:',
@@ -115,11 +115,11 @@
     'p8_heading': 'Download NetIsland',
     'p8_store_note': 'The Mac App Store edition is the primary download: free, sandboxed, and updated through the App Store.',
     'p8_gh_h': 'GitHub release',
-    'p8_gh_p': 'A Developer ID signed, Apple notarized zip that opens with no Gatekeeper workaround. It adds a self-updater, checked at most once a day or with Check for Updates (⌘U); every update is verified against an Ed25519 signature compiled into the app. It also adds the traffic breakdowns by route, app, domain and protocol, and the optional network services: public IP and region, peer IP country, reverse DNS, and a latency probe, all off by default.',
+    'p8_gh_p': 'A Developer ID signed, Apple notarized zip that opens with no Gatekeeper workaround. It adds a self-updater, checked at most once a day or with Check for Updates (⌘U); every update is verified against an Ed25519 signature compiled into the app. It also adds the traffic breakdowns by route, app, domain and protocol from a local nettop sample, which stay on by default, and the optional network services: public IP and region, peer IP country, reverse DNS, and a latency probe. Those optional services are off by default.',
     'p8_download': 'Download latest .zip',
     'p8_build_h': 'Build from source',
     'p8_build_p': 'Clone the repository and run <code>./build.sh</code>; it builds, signs, and installs <code>NetIsland.app</code> into <code>~/Applications</code>.',
-    'p8_editions': 'Both editions show the same capsule and panel. The store build is sandboxed with no self-updater and no network diagnostics sampler; the GitHub build adds the breakdowns and the optional services, all off by default.',
+    'p8_editions': 'Both editions show the same capsule and panel. The store build is sandboxed with no self-updater and no network diagnostics sampler; the GitHub build adds the breakdowns, which stay on by default, and the optional services, which are off by default.',
     'copy_cmd': 'Copy',
 
     'footer_privacy': 'Privacy'
@@ -207,7 +207,7 @@
     'f_privacy_t': '默认保护隐私',
     'f_privacy_d': '默认零第三方请求，无账号、无分析。绝不请求辅助功能。只有开启 Wi-Fi 网络名称时才会请求定位服务；应用绝不读取你的位置。用量记录是本机一个每天一行的文件。',
     'f_editions_t': '两个版本',
-    'f_editions_d': 'Mac App Store 版经过沙盒约束，通过 App Store 更新；没有自更新器，也没有网络诊断采样器。GitHub 版是 Developer ID 签名、经 Apple 公证的 zip：额外提供流量拆解（本地 nettop 采样）与可选服务，公网 IP 与归属地、对端 IP 国家、反向 DNS、延迟探测，全部默认关闭。自更新器至多每天检查一次，每次更新都会用编译进应用的 Ed25519 签名校验。',
+    'f_editions_d': 'Mac App Store 版经过沙盒约束，通过 App Store 更新；没有自更新器，也没有网络诊断采样器。GitHub 版是 Developer ID 签名、经 Apple 公证的 zip：额外提供流量拆解（本地 nettop 采样，默认开启），以及可选服务：公网 IP 与归属地、对端 IP 国家、反向 DNS、延迟探测。这些可选服务默认关闭。自更新器至多每天检查一次，每次更新都会用编译进应用的 Ed25519 签名校验。',
 
     'p6_heading': '日常 macOS 场景',
     'p6_intro': 'NetIsland 在日常 macOS 场景中的表现：',
@@ -228,11 +228,11 @@
     'p8_heading': '下载 NetIsland',
     'p8_store_note': 'Mac App Store 版是主要下载渠道：免费、沙盒约束、通过 App Store 更新。',
     'p8_gh_h': 'GitHub 版',
-    'p8_gh_p': 'Developer ID 签名、经 Apple 公证的 zip，无需任何 Gatekeeper 绕过操作即可打开。它额外提供自更新器（至多每天自动检查一次，也可用「检查更新」（⌘U）手动触发；每次更新都会用编译进应用的 Ed25519 签名校验）、按路由、应用、域名与协议的流量拆解，以及可选网络服务：公网 IP 与归属地、对端 IP 国家、反向 DNS、延迟探测，全部默认关闭。',
+    'p8_gh_p': 'Developer ID 签名、经 Apple 公证的 zip，无需任何 Gatekeeper 绕过操作即可打开。它额外提供自更新器（至多每天自动检查一次，也可用「检查更新」（⌘U）手动触发；每次更新都会用编译进应用的 Ed25519 签名校验）、按路由、应用、域名与协议的流量拆解（本地 nettop 采样，默认开启），以及可选网络服务：公网 IP 与归属地、对端 IP 国家、反向 DNS、延迟探测。这些可选服务默认关闭。',
     'p8_download': '下载最新 .zip',
     'p8_build_h': '从源码构建',
     'p8_build_p': '克隆仓库并运行 <code>./build.sh</code>；它会构建、签名并把 <code>NetIsland.app</code> 安装到 <code>~/Applications</code>。',
-    'p8_editions': '两个版本的胶囊与面板完全一致。商店版经过沙盒约束，没有自更新器与网络诊断采样器；GitHub 版额外提供流量拆解与可选服务，全部默认关闭。',
+    'p8_editions': '两个版本的胶囊与面板完全一致。商店版经过沙盒约束，没有自更新器与网络诊断采样器；GitHub 版额外提供流量拆解（默认开启）与可选服务。这些可选服务默认关闭。',
     'copy_cmd': '复制',
 
     'footer_privacy': '隐私'
